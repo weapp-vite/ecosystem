@@ -82,21 +82,7 @@ export function hasReleaseArtifactsForPackage(changedFiles: string[], packageDir
   return changedFiles.some(file => expectedFiles.has(file.replaceAll('\\', '/')))
 }
 
-export function hasNonReleaseArtifactTemplateChange(changedFiles: string[]) {
-  return changedFiles.some((file) => {
-    const normalizedFile = file.replaceAll('\\', '/')
-    if (!normalizedFile.startsWith('templates/')) {
-      return false
-    }
-
-    const baseName = path.posix.basename(normalizedFile)
-    return baseName !== 'package.json' && baseName !== 'CHANGELOG.md'
-  })
-}
-
-/**
- * 列出 changeset 目录中除 README 外的 markdown 文件。
- */
+/** 列出 changeset 目录中除 README 外的 markdown 文件。 */
 export async function listChangesetMarkdownFiles(changesetDir = CHANGESET_DIR) {
   try {
     const entries = await fs.readdir(changesetDir, { withFileTypes: true })
@@ -112,16 +98,12 @@ export async function listChangesetMarkdownFiles(changesetDir = CHANGESET_DIR) {
   }
 }
 
-/**
- * 读取全部现有 changeset 中的包名，不排除自动生成文件。
- */
+/** 读取全部现有 changeset 中的包名，不排除自动生成文件。 */
 export async function collectAllChangesetPackages(changesetDir = CHANGESET_DIR) {
   return collectChangesetPackages(await listChangesetMarkdownFiles(changesetDir))
 }
 
-/**
- * 把时间格式化成本地 `YYYYMMDD-HHmmss`，用于自动 changeset 文件名。
- */
+/** 把时间格式化成本地 `YYYYMMDD-HHmmss`，用于自动 changeset 文件名。 */
 export function formatChangesetTimestamp(date: Date) {
   const pad = (value: number) => String(value).padStart(2, '0')
   return [
@@ -130,9 +112,7 @@ export function formatChangesetTimestamp(date: Date) {
   ].join('-')
 }
 
-/**
- * 为自动生成的 changeset 分配不会覆盖已有文件的路径。
- */
+/** 为自动生成的 changeset 分配不会覆盖已有文件的路径。 */
 export function allocateUniqueChangesetPath(options: {
   changesetDir?: string
   prefix: string
@@ -154,25 +134,17 @@ export function allocateUniqueChangesetPath(options: {
   return path.join(changesetDir, `${options.prefix}-${timestamp}-${suffix}.md`)
 }
 
-/**
- * 组装 changeset markdown，frontmatter 按包名排序。
- */
+/** 组装 changeset markdown，frontmatter 按包名排序。 */
 export function formatChangesetMarkdown(packages: string[], bumpType: string, body: string) {
   const frontmatter = [...new Set(packages)]
     .sort()
     .map(pkg => `'${pkg}': ${bumpType}`)
     .join('\n')
   const normalizedBody = body.endsWith('\n') ? body : `${body}\n`
-  return `---
-${frontmatter}
----
-
-${normalizedBody}`
+  return `---\n${frontmatter}\n---\n\n${normalizedBody}`
 }
 
-/**
- * 写入一份新的自动 changeset，绝不覆盖或删除已有文件。
- */
+/** 写入一份新的自动 changeset，绝不覆盖或删除已有文件。 */
 export async function writeUniqueChangeset(options: {
   changesetDir?: string
   prefix: string

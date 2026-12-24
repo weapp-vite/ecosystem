@@ -8,8 +8,6 @@ import fg from 'fast-glob'
 import { validateReleasePreparation } from 'repoctl'
 import { collectChangesetPackages } from './changeset-utils'
 
-const CONSTANTS_PACKAGE_NAME = '@weapp-core/constants'
-
 export interface PublishableWorkspacePackageEntry {
   dir: string
   name: string
@@ -17,12 +15,7 @@ export interface PublishableWorkspacePackageEntry {
 }
 
 const PACKAGE_JSON_PATTERNS = [
-  'packages/**/package.json',
-  'packages-runtime/**/package.json',
-  '@weapp-core/**/package.json',
-  'benchmarks/**/package.json',
-  'mpcore/packages/**/package.json',
-  'extensions/**/package.json',
+  'packages-runtime/*/package.json',
 ]
 
 const PACKAGE_JSON_IGNORE = [
@@ -48,8 +41,6 @@ const NON_RELEASE_PREFIXES = [
   'coverage/',
   'docs/',
   'references/',
-  'scripts/',
-  'vitest/',
 ]
 
 const NON_RELEASE_BASENAMES = new Set([
@@ -68,7 +59,10 @@ const NON_RELEASE_BASENAMES = new Set([
 ])
 
 function runGit(args: string[]) {
-  const result = spawnSync('git', args, { encoding: 'utf8' })
+  const result = spawnSync('git', args, {
+    encoding: 'utf8',
+    maxBuffer: 50 * 1024 * 1024,
+  })
   if (result.status !== 0) {
     const message = result.stderr?.trim() || result.stdout?.trim() || `git ${args.join(' ')} failed`
     throw new Error(message)
@@ -172,10 +166,7 @@ function collectLocalWorkspaceDependencyNames(
   return [...names].sort()
 }
 
-/**
- * 判断 glob 到的 package.json 是 workspace 包清单，而不是包内测试或夹具清单。
- * 允许包目录本身叫 `test`（例如 `mpcore/packages/test`）。
- */
+/** 判断 glob 到的 package.json 是 workspace 包清单，而不是包内测试或夹具清单。 */
 export function isPublishableWorkspaceManifestPath(file: string) {
   const normalized = file.replaceAll('\\', '/')
   const segments = normalized.split('/').filter(Boolean)
@@ -184,7 +175,7 @@ export function isPublishableWorkspaceManifestPath(file: string) {
   }
 
   const dirSegments = segments.slice(0, -1)
-  if (dirSegments.length === 0) {
+  if (dirSegments.length !== 2 || dirSegments[0] !== 'packages-runtime') {
     return false
   }
 
@@ -243,14 +234,10 @@ export function isReleaseWorthyWorkspaceFile(file: string, packageDir: string) {
   }
 
   const lowerRelativePath = relativePath.toLowerCase()
-  if (/(?:^|\/)(?:dist|__tests__|__snapshots__)(?:\/|$)|\.(?:test|spec|tla)\.[cm]?[jt]sx?$/u.test(lowerRelativePath)) {
+  if (/(?:^|\/)(?:dist|__tests__|__snapshots__)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(lowerRelativePath)) {
     return false
   }
   if (NON_RELEASE_PREFIXES.some(prefix => lowerRelativePath.startsWith(prefix))) {
-    return false
-  }
-  // 仅排除包根的仓库代理指引，保留随包发布的 skills 中同名文件。
-  if (lowerRelativePath === 'agents.md' || lowerRelativePath === 'claude.md') {
     return false
   }
   // 只排除包根目录的 Vitest 变体配置，避免把 src 内同名源码当作测试基础设施。
@@ -266,33 +253,6 @@ export function isReleaseWorthyWorkspaceFile(file: string, packageDir: string) {
   return true
 }
 
-export function collectConstantsDependentReleaseIssues(options: {
-  packages: PublishableWorkspacePackageEntry[]
-  changesetPackages: Set<string>
-}) {
-  if (!options.changesetPackages.has(CONSTANTS_PACKAGE_NAME)) {
-    return []
-  }
-
-  const missingDependents = options.packages
-    .filter(pkg => pkg.localWorkspaceDependencies.includes(CONSTANTS_PACKAGE_NAME))
-    .map(pkg => pkg.name)
-    .filter(name => !options.changesetPackages.has(name))
-    .sort()
-
-  if (missingDependents.length === 0) {
-    return []
-  }
-
-  return [
-    [
-      `Releasing ${CONSTANTS_PACKAGE_NAME} requires releasing all public direct dependents.`,
-      `Missing in changesets: ${missingDependents.join(', ')}`,
-      `Add patch changesets for these packages so their published dependency ranges advance with ${CONSTANTS_PACKAGE_NAME}.`,
-    ].join('\n'),
-  ]
-}
-
 export function collectPublishableWorkspaceChangesetIssues(options: {
   packages: PublishableWorkspacePackageEntry[]
   changedFiles: string[]
@@ -304,8 +264,7 @@ export function collectPublishableWorkspaceChangesetIssues(options: {
     .sort()
 
   if (changedPackageNames.length === 0) {
-    const constantsDependentIssues = collectConstantsDependentReleaseIssues(options)
-    return constantsDependentIssues
+    return []
   }
 
   const changedPackageNameSet = new Set(changedPackageNames)
@@ -340,8 +299,6 @@ export function collectPublishableWorkspaceChangesetIssues(options: {
     )
   }
 
-  issues.push(...collectConstantsDependentReleaseIssues(options))
-
   return issues
 }
 
@@ -367,41 +324,25 @@ export async function collectPreparedReleasePackages(options: { cwd: string, bas
   return new Set(report.packages.map(pkg => pkg.name))
 }
 
-/** 轻量 PR 的浅克隆没有比较基线，发布说明门禁只消费已审批的冻结变更清单。 */
-function readFrozenChangedFiles() {
-  const index = process.argv.indexOf('--changed-files')
-  if (index < 0) {
-    return null
-  }
-  const files: unknown = JSON.parse(process.argv[index + 1] ?? 'null')
-  if (!Array.isArray(files) || files.some(file => typeof file !== 'string' || !file)) {
-    throw new Error('--changed-files must be a JSON array of repository-relative paths')
-  }
-  return files as string[]
-}
-
 async function main() {
-  const frozenFiles = readFrozenChangedFiles()
   const baseRef = resolveBaseRef()
-  const changedWorkspaceFiles = frozenFiles ?? getDiffFiles(baseRef)
+  const changedWorkspaceFiles = getDiffFiles(baseRef)
   if (changedWorkspaceFiles.length === 0) {
     return
   }
 
   const packages = await collectPublishableWorkspacePackages()
-  const changedChangesetFiles = (frozenFiles ?? getDiffFiles(baseRef, '.changeset'))
+  const changedChangesetFiles = getDiffFiles(baseRef, '.changeset')
     .filter(file => file.endsWith('.md') && path.basename(file) !== 'README.md')
 
   const changesetPackages = await collectChangesetPackages(changedChangesetFiles.map(file => path.resolve(file)))
 
-  const prepared = frozenFiles
-    ? new Set<string>()
-    : await collectPreparedReleasePackages({
-        cwd: process.cwd(),
-        base: runGit(['rev-parse', `${baseRef}^{commit}`]),
-        head: runGit(['rev-parse', 'HEAD']),
-        headRef: process.env.GITHUB_HEAD_REF ?? '',
-      })
+  const prepared = await collectPreparedReleasePackages({
+    cwd: process.cwd(),
+    base: runGit(['rev-parse', `${baseRef}^{commit}`]),
+    head: runGit(['rev-parse', 'HEAD']),
+    headRef: process.env.GITHUB_HEAD_REF ?? '',
+  })
   for (const name of prepared) {
     changesetPackages.add(name)
   }

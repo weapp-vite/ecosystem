@@ -1,3 +1,4 @@
+/* eslint-disable e18e/ban-dependencies -- policy guard scans IDE tests with fast-glob, consistent with release checks. */
 import type { NodePath } from '@babel/traverse'
 import type { CallExpression } from '@babel/types'
 import fs from 'node:fs/promises'

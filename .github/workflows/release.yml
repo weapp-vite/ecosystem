@@ -1,4 +1,3 @@
-# repoctl-managed: release/v2
 name: Release
 
 on:
@@ -9,9 +8,6 @@ on:
       - beta
       - rc
       - next
-  # 每天 06:17（Asia/Shanghai），与完整性能采样错峰。
-  schedule:
-    - cron: '17 22 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -26,41 +22,21 @@ on:
           - publish-unpublished
           - reconcile
           - oidc-audit
-          - nightly
-          - bootstrap
       package:
-        description: Exact package for recovery, OIDC audit or bootstrap
+        description: Exact package for recovery or OIDC audit
         required: false
         type: string
       version:
-        description: Exact version for unpublished-version recovery or bootstrap
+        description: Exact version for unpublished-version recovery
         required: false
         type: string
       dry-run:
-        description: Preview reconciliation, nightly or bootstrap without changes
+        description: Preview reconciliation without changes
         required: false
         default: false
         type: boolean
       source-sha:
-        description: Original main commit to recover (publish modes only)
-        required: false
-        type: string
-      native-run-id:
-        description: Reuse all six native builds from a completed main Release (publish with source-sha only)
-        required: false
-        type: string
-      acknowledge-marketplace-hook:
-        description: Recovery only, after verifying the published Marketplace version and original source tag
-        required: false
-        default: false
-        type: boolean
-      tag:
-        description: Non-latest bootstrap dist-tag
-        required: false
-        default: alpha
-        type: string
-      verify-run-id:
-        description: Verify an existing bootstrap publication without republishing
+        description: Original commit to recover (publish modes only)
         required: false
         type: string
 
@@ -74,303 +50,54 @@ permissions:
   pull-requests: write
   id-token: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  native-publication-gate:
-    name: Decide whether native packages need building
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    timeout-minutes: 10
-    outputs:
-      required: ${{ steps.gate.outputs.required }}
-      build: ${{ steps.gate.outputs.build }}
-      reason: ${{ steps.gate.outputs.reason }}
-    steps:
-      - name: Check out release tooling and history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up release planning tools
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          node-version: lts-1
-          install-dependencies: 'false'
-          freeze-toolchain: 'false'
-      - name: Install planning dependencies without lifecycle scripts
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Check npm publication state for native platform packages
-        id: gate
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          REPO_RELEASE_MODE: ${{ inputs.mode || 'auto' }}
-          REPO_RELEASE_NATIVE_RUN_ID: ${{ inputs.native-run-id }}
-          REPO_RELEASE_PACKAGE: ${{ inputs.package }}
-          REPO_RELEASE_VERSION: ${{ inputs.version }}
-          REPO_RELEASE_RECOVERY_SOURCE_SHA: ${{ inputs.source-sha }}
-        run: node .github/scripts/release-native-publication-gate.mjs
-
-  native-addon-build:
-    name: Build native addon (${{ matrix.id }})
-    needs: native-publication-gate
-    if: ${{ needs.native-publication-gate.result == 'success' && needs.native-publication-gate.outputs.build == 'true' }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - id: darwin-arm64
-            runner: macos-15
-          - id: darwin-x64
-            runner: macos-15-intel
-          - id: linux-arm64-gnu
-            runner: ubuntu-24.04-arm
-          - id: linux-x64-gnu
-            runner: ubuntu-latest
-          - id: win32-arm64-msvc
-            runner: windows-11-arm
-          - id: win32-x64-msvc
-            runner: windows-latest
-    steps:
-      - name: Check out release source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.source-sha || github.sha }}
-          persist-credentials: false
-      - name: Check out native artifact receipt tooling
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          path: release-tools
-          sparse-checkout: scripts/nativeAddonPublication
-          persist-credentials: false
-      - name: Set up Node.js
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          node-version: lts
-          install-dependencies: 'false'
-          freeze-toolchain: 'false'
-      - name: Install dependencies without lifecycle builds
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Install the package Rust toolchain
-        working-directory: packages/ast-native
-        run: rustup show active-toolchain
-      - name: Build and stage the target addon
-        run: pnpm --filter @weapp-vite/ast-native native:build
-      - name: Validate the target package
-        run: node scripts/nativeAddonPublication/validate.mjs --target=${{ matrix.id }} --require-binaries --assert-runtime
-      - name: Record native artifact source and digest
-        run: node release-tools/scripts/nativeAddonPublication/artifactReceipt.mjs --target=${{ matrix.id }} --root="$GITHUB_WORKSPACE"
-      - name: Upload the target package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ast-native-${{ matrix.id }}
-          path: packages/ast-native-${{ matrix.id }}
-          if-no-files-found: error
-          retention-days: 14
-
   release:
-    needs: [native-publication-gate, native-addon-build]
-    if: >-
-      ${{ !cancelled() && github.repository == 'weapp-vite/weapp-vite' &&
-      github.event_name != 'schedule' && inputs.mode != 'nightly' && inputs.mode != 'oidc-audit' && inputs.mode != 'bootstrap' &&
-      needs.native-publication-gate.result == 'success' &&
-      (needs.native-addon-build.result == 'success' ||
-      (needs.native-addon-build.result == 'skipped' && needs.native-publication-gate.outputs.build != 'true')) }}
-    permissions:
-      actions: read
-      contents: write
-      pull-requests: write
-      id-token: write
-    # npm 发布完成即释放互斥，文档部署使用自己的队列。
-    concurrency:
-      group: npm-release-${{ github.ref }}
-      cancel-in-progress: false
-    outputs:
-      release-record: ${{ steps.release-finalize.outputs.release-record }}
-      docs-sites: ${{ steps.release-finalize.outputs.docs-sites }}
     name: Release
+    if: ${{ github.repository == 'weapp-vite/ecosystem' }}
     runs-on: ubuntu-latest
-    # plan/preflight/verify 共享 45 分钟，成功后发布四阶段另共享 45 分钟。
-    # 安装、缓存、归档和清理另留 30 分钟。
     timeout-minutes: 120
     env:
       GIT_AUTHOR_NAME: github-actions[bot]
       GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       GIT_COMMITTER_NAME: github-actions[bot]
       GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      GITHUB_TOKEN: ${{ github.token }}
       REPO_RELEASE_MODE: ${{ inputs.mode || 'auto' }}
       REPO_RELEASE_PACKAGE: ${{ inputs.package }}
       REPO_RELEASE_VERSION: ${{ inputs.version }}
       REPO_RELEASE_DRY_RUN: ${{ inputs.dry-run }}
       REPO_RELEASE_RECOVERY_SOURCE_SHA: ${{ inputs.source-sha }}
-      REPO_RELEASE_NATIVE_RUN_ID: ${{ inputs.native-run-id }}
-      REPO_RELEASE_NATIVE_REQUIRED: ${{ needs.native-publication-gate.outputs.required }}
-      REPO_RELEASE_ACKNOWLEDGE_HOOKS: ${{ inputs.acknowledge-marketplace-hook && 'release:vscode-marketplace' || '' }}
-      REPOCTL_RELEASE_BUDGET_SECONDS: 2700
-      TURBO_CACHE: local:rw
     steps:
-      - name: Checkout Repo
+      - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # Git 与发布 API 统一复用内置令牌；自动 PR 的运行仍需要 GitHub 原生审批。
+          submodules: recursive
           token: ${{ github.token }}
-
-      - name: Setup Node.js environment
+      - name: Setup Node and pnpm
         uses: ./.github/actions/setup-node-pnpm
         with:
-          # 发布工具固定在上一支持线（lts-1）并随 LTS 安全补丁浮动；发布内容由锁文件与构建产物固定。
-          node-version: lts-1
+          node-version: '24'
           install-dependencies: 'false'
           freeze-toolchain: 'false'
-          registry-url: 'https://registry.npmjs.org'
-
+          registry-url: https://registry.npmjs.org
       - name: Validate release recovery inputs
         run: node .github/scripts/release-recovery-inputs.mjs
-
-      - name: Select native artifacts from a completed Release
-        id: native-source
-        if: ${{ inputs.native-run-id != '' && needs.native-publication-gate.outputs.required == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node .github/scripts/release-native-run.mjs select
-
-      - name: Prepare GNU timeout for current and historical release checks
-        run: bash .github/scripts/prepare-release-timeout.sh
-
       - name: Install npm with trusted publishing support
         run: npm install --global npm@11.16.0 --registry=https://registry.npmjs.org
-
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Download native addon packages
-        if: ${{ inputs.native-run-id == '' && needs.native-publication-gate.outputs.build == 'true' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: ast-native-*
-          path: packages
-          merge-multiple: false
-
-      - name: Download selected native artifacts
-        if: ${{ inputs.native-run-id != '' && needs.native-publication-gate.outputs.required == 'true' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.native-run-id }}
-          artifact-ids: ${{ steps.native-source.outputs.ids }}
-          path: ${{ runner.temp }}/release-native/packages
-          merge-multiple: false
-          digest-mismatch: error
-
-      - name: Verify and restore native binaries
-        if: ${{ inputs.native-run-id != '' && needs.native-publication-gate.outputs.required == 'true' }}
-        run: node .github/scripts/release-native-run.mjs restore
-
-      - name: Record release cache toolchain
-        run: |
-          {
-            echo "REPOCTL_RELEASE_PLATFORM=$(node --print process.platform)"
-            echo "REPOCTL_RELEASE_ARCH=$(node --print process.arch)"
-            echo "REPOCTL_RELEASE_NODE_VERSION=$(node --version)"
-            echo "REPOCTL_RELEASE_PNPM_VERSION=$(pnpm --version)"
-          } >> "$GITHUB_ENV"
-
-      - name: Restore release build and lint cache
-        id: release-cache
-        continue-on-error: true
-        timeout-minutes: 2
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo/cache
-          # 最终缓存契约使用新命名空间，隔离升级验证期间的候选缓存。
-          key: release-turbo-v2-${{ env.REPOCTL_RELEASE_PLATFORM }}-${{ env.REPOCTL_RELEASE_ARCH }}-node-${{ env.REPOCTL_RELEASE_NODE_VERSION }}-pnpm-${{ env.REPOCTL_RELEASE_PNPM_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            release-turbo-v2-${{ env.REPOCTL_RELEASE_PLATFORM }}-${{ env.REPOCTL_RELEASE_ARCH }}-node-${{ env.REPOCTL_RELEASE_NODE_VERSION }}-pnpm-${{ env.REPOCTL_RELEASE_PNPM_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-
-
-      - name: Start quality deadline
-        run: echo "REPOCTL_RELEASE_DEADLINE_EPOCH=$(($(date +%s) + REPOCTL_RELEASE_BUDGET_SECONDS))" >> "$GITHUB_ENV"
-
-      - name: Release plan
-        id: release-plan
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: bash .github/scripts/release-stage.sh plan
-
-      - name: Release preflight
-        id: release-preflight
-        if: ${{ steps.release-plan.outputs.run == 'true' }}
-        run: bash .github/scripts/release-stage.sh preflight
-
-      - name: Release verify
-        id: release-verify
-        if: ${{ steps.release-plan.outputs.run == 'true' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: bash .github/scripts/release-stage.sh verify
-
-      - name: Start publication deadline
-        if: ${{ steps.release-plan.outputs.run == 'true' }}
-        run: echo "REPOCTL_RELEASE_DEADLINE_EPOCH=$(($(date +%s) + REPOCTL_RELEASE_BUDGET_SECONDS))" >> "$GITHUB_ENV"
-
-      - name: Release prepare
-        id: release-prepare
-        if: ${{ steps.release-plan.outputs.run == 'true' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: bash .github/scripts/release-stage.sh prepare
-
-      - name: Release upload
-        id: release-upload
-        if: ${{ steps.release-prepare.outputs.publish == 'true' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: bash .github/scripts/release-stage.sh upload
-
-      - name: Release confirm
-        id: release-confirm
-        if: ${{ steps.release-prepare.outputs.publish == 'true' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: bash .github/scripts/release-stage.sh confirm
-
-      - name: Configure Git credentials for release hooks
-        if: ${{ steps.release-prepare.outputs.publish == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh auth setup-git --hostname github.com
-
-      - name: Release finalize
-        id: release-finalize
-        if: ${{ steps.release-prepare.outputs.publish == 'true' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: bash .github/scripts/release-stage.sh finalize
-
-      - name: Save release build and lint cache
-        if: ${{ success() && steps.release-plan.outputs.run == 'true' && steps.release-cache.outputs.cache-primary-key != '' && contains(fromJSON('["refs/heads/main", "refs/heads/alpha", "refs/heads/beta", "refs/heads/rc", "refs/heads/next"]'), github.ref) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
-        continue-on-error: true
-        timeout-minutes: 2
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo/cache
-          key: ${{ steps.release-cache.outputs.cache-primary-key }}
-
-      - name: Preserve npm publish progress
+      - name: Run release
+        run: pnpm exec repo release ci
+      - name: Preserve release progress
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: npm-publish-progress-${{ github.run_id }}
+          name: release-progress-${{ github.run_id }}
           path: |
             pnpm-publish-summary.json
             repoctl-publish-progress.json
@@ -378,347 +105,4 @@ jobs:
             repoctl-ci-progress.json
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 14
-
-  mirror:
-    name: Sync confirmed release to npmmirror
-    needs: release
-    if: ${{ !cancelled() && needs.release.outputs.release-record != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    continue-on-error: true
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - name: Checkout frozen release tooling
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - name: Setup Node.js environment
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          # 镜像同步复用发布工具同一条上一支持线（lts-1），版本随 LTS 安全补丁浮动。
-          node-version: lts-1
-          install-dependencies: 'false'
-          freeze-toolchain: 'false'
-
-      - name: Install release tooling without lifecycle scripts
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Download confirmed publication summary
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: npm-publish-progress-${{ github.run_id }}
-          path: ${{ runner.temp }}/confirmed-release
-
-      - name: Sync only the confirmed publication
-        timeout-minutes: 16
-        env:
-          REPO_RELEASE_PUBLISH_SUMMARY: ${{ runner.temp }}/confirmed-release/pnpm-publish-summary.json
-        run: |
-          test -s "$REPO_RELEASE_PUBLISH_SUMMARY"
-          pnpm release:sync-npmmirror
-
-      - name: Record mirror retry instructions
-        if: ${{ !cancelled() && failure() }}
-        env:
-          WORKFLOW_RUN_ID: ${{ github.run_id }}
-        run: |
-          echo '::warning::npmmirror synchronization failed or timed out. Release completion and documentation deployment remain valid.'
-          {
-            echo '### npmmirror retry'
-            echo "Download npm-publish-progress-$WORKFLOW_RUN_ID from this run, then use its pnpm-publish-summary.json:"
-            echo "\`REPO_RELEASE_PUBLISH_SUMMARY=<downloaded-summary> pnpm release:sync-npmmirror\`"
-            echo 'Retry mirror synchronization only; do not republish npm packages or edit release records.'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  docs:
-    needs: release
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.outputs.release-record != '' && needs.release.outputs.docs-sites != '' && needs.release.outputs.docs-sites != '[]' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        site: ${{ fromJSON(needs.release.outputs.docs-sites) }}
-    uses: ./.github/workflows/repoctl-docs-deploy.yml
-    with:
-      site: ${{ matrix.site }}
-      channel: stable
-      release: ${{ needs.release.outputs.release-record }}
-    secrets: inherit
-
-  nightly:
-    needs: native-addon-build
-    name: Publish nightly
-    if: ${{ (github.event_name == 'schedule' && github.event.schedule == '17 22 * * *') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'nightly') }}
-    # Nightly quality/build/consumer work can take hours. Keep duplicate nightly
-    # runs serialized without making the long-running job block formal releases.
-    concurrency:
-      group: npm-nightly-${{ github.ref }}
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    # 全部公开包逐个打包、上传及消费检查；90 分钟曾在最后一个包上传时终止。
-    # 质量门禁仍共享 45 分钟，其余时间覆盖发布确认、消费检查与诊断。
-    timeout-minutes: 240
-    env:
-      REPOCTL_NIGHTLY_PROVIDER: npm
-      REPOCTL_NIGHTLY_SCHEDULE: '17 22 * * *'
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Validate nightly source
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          if [ -z "$DEFAULT_BRANCH" ] || [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
-            echo '::error::Nightly publication requires the repository default branch.'
-            exit 1
-          fi
-
-      - name: Checkout nightly source
-        id: nightly-checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Setup Node.js environment
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          node-version: lts
-          install-dependencies: 'false'
-          freeze-toolchain: 'false'
-
-      - name: Install npm with trusted publishing support
-        id: nightly-npm
-        run: npm install --global npm@11.16.0 --registry=https://registry.npmjs.org
-
-      - name: Install Dependencies without lifecycle scripts
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Download native addon packages
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: ast-native-*
-          path: packages
-          merge-multiple: false
-
-      - name: Publish nightly packages
-        id: nightly-publish
-        env:
-          REPOCTL_SNAPSHOT_PUBLISH: '1'
-          REPO_RELEASE_PACKAGE: ${{ inputs.package }}
-          REPO_RELEASE_VERSION: ${{ inputs.version }}
-          REPO_RELEASE_DRY_RUN: ${{ inputs.dry-run }}
-          REPO_RELEASE_RECOVERY_SOURCE_SHA: ${{ inputs.source-sha }}
-        run: |
-          if [ -n "$REPO_RELEASE_PACKAGE$REPO_RELEASE_VERSION$REPO_RELEASE_RECOVERY_SOURCE_SHA" ]; then
-            echo '::error::Nightly always publishes all public packages at the current default-branch commit; recovery inputs are not supported.'
-            exit 1
-          fi
-          args=(--publish --output "$RUNNER_TEMP/repoctl-nightly" --json)
-          if [ "$REPO_RELEASE_DRY_RUN" = 'true' ]; then
-            args+=(--dry-run)
-          fi
-          # 质量检查共享 45 分钟，后续打包、上传、consumer 和诊断仍受 job 总预算约束。
-          export REPOCTL_NIGHTLY_QUALITY_DEADLINE_EPOCH="$(( $(date +%s) + 2700 ))"
-          node scripts/repoctl-nightly-native-artifacts.mjs "${args[@]}"
-
-      - name: Preserve nightly diagnostics
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: nightly-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/repoctl-nightly/*.json
-            ${{ runner.temp }}/repoctl-nightly/repoctl-nightly-*/*.json
-            ${{ runner.temp }}/repoctl-nightly/repoctl-nightly-*/repoctl-snapshot-*/*.json
-            ${{ runner.temp }}/repoctl-nightly/repoctl-nightly-*/repoctl-snapshot-*/publication/*.json
-            ${{ runner.temp }}/repoctl-nightly/repoctl-nightly-*/repoctl-snapshot-*/tarballs/*/*.tgz
-          if-no-files-found: ignore
-          retention-days: 14
-
-  oidc-audit:
-    name: Audit npm OIDC
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' && github.event_name == 'workflow_dispatch' && inputs.mode == 'oidc-audit' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Validate audit source
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          if [ -z "$DEFAULT_BRANCH" ] || [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
-            echo '::error::npm OIDC audit requires the repository default branch.'
-            exit 1
-          fi
-
-      - name: Checkout Repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js environment
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          node-version: lts
-          install-dependencies: 'false'
-          freeze-toolchain: 'false'
-
-      - name: Install Dependencies without lifecycle scripts
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Audit selected publishable packages
-        env:
-          REPO_RELEASE_PACKAGE: ${{ inputs.package }}
-          REPO_RELEASE_VERSION: ${{ inputs.version }}
-          REPO_RELEASE_DRY_RUN: ${{ inputs.dry-run }}
-          REPO_RELEASE_RECOVERY_SOURCE_SHA: ${{ inputs.source-sha }}
-        run: pnpm exec repo release ci --mode oidc-audit
-  bootstrap-prepare:
-    name: Prepare bootstrap package
-    needs: bootstrap-toolchain
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'bootstrap' && inputs.verify-run-id == '' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout bootstrap source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Setup Node.js environment
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          node-version: lts
-          install-dependencies: 'false'
-          freeze-toolchain: 'false'
-
-      - name: Install Dependencies without lifecycle scripts
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Prepare bootstrap package
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          BOOTSTRAP_PACKAGE: ${{ inputs.package }}
-          BOOTSTRAP_VERSION: ${{ inputs.version }}
-          BOOTSTRAP_TAG: ${{ inputs.tag || 'alpha' }}
-          BOOTSTRAP_DRY_RUN: ${{ inputs.dry-run }}
-          BOOTSTRAP_SOURCE_SHA: ${{ inputs.source-sha }}
-        run: |
-          if [ -n "$BOOTSTRAP_SOURCE_SHA" ]; then
-            echo 'Bootstrap does not accept source-sha recovery.' >&2
-            exit 1
-          fi
-          args=(release bootstrap --stage prepare --package "$BOOTSTRAP_PACKAGE" --version "$BOOTSTRAP_VERSION" --tag "$BOOTSTRAP_TAG" --output "$RUNNER_TEMP/repoctl-bootstrap" --json)
-          if [ "$BOOTSTRAP_DRY_RUN" = 'true' ]; then
-            args+=(--dry-run)
-          fi
-          pnpm exec repo "${args[@]}"
-
-      - name: Preserve bootstrap package
-        if: ${{ !inputs.dry-run }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: repoctl-bootstrap-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/repoctl-bootstrap/bootstrap-manifest.json
-            ${{ runner.temp }}/repoctl-bootstrap/tarballs/
-          if-no-files-found: error
-          retention-days: 14
-  bootstrap-toolchain:
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' && github.event_name == 'workflow_dispatch' && inputs.mode == 'bootstrap' }}
-    uses: ./.github/workflows/reusable-repoctl-toolchain.yml
-  bootstrap-publish:
-    name: Publish bootstrap package
-    needs: [bootstrap-prepare, bootstrap-toolchain]
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.mode == 'bootstrap' && inputs.verify-run-id == '' && !inputs.dry-run && needs.bootstrap-toolchain.result == 'success' && needs.bootstrap-prepare.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    env:
-      REPOCTL_BOOTSTRAP_TOOL_VERSION: ${{ needs.bootstrap-toolchain.outputs.repoctl_version }}
-    steps:
-      - name: Setup Node.js environment
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          # 引导发布工具只依赖 Node.js 运行环境，固定在 lts/-1 并随其安全补丁浮动。
-          node-version: lts/-1
-
-      - name: Install official bootstrap publisher
-        id: bootstrap-tool
-        run: npm install --prefix "$RUNNER_TEMP/repoctl-bootstrap-tool" --ignore-scripts --no-package-lock --no-audit --no-fund "repoctl@$REPOCTL_BOOTSTRAP_TOOL_VERSION" --registry=https://registry.npmjs.org
-
-      - name: Install npm with trusted publishing support
-        run: npm install --global npm@11.16.0 --registry=https://registry.npmjs.org
-
-      - name: Publish bootstrap package
-        working-directory: ${{ runner.temp }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          BOOTSTRAP_PACKAGE: ${{ inputs.package }}
-          BOOTSTRAP_VERSION: ${{ inputs.version }}
-          BOOTSTRAP_TAG: ${{ inputs.tag || 'alpha' }}
-        run: node "$RUNNER_TEMP/repoctl-bootstrap-tool/node_modules/repoctl/bin/repo.js" release bootstrap --stage publish --package "$BOOTSTRAP_PACKAGE" --version "$BOOTSTRAP_VERSION" --tag "$BOOTSTRAP_TAG" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --output "$RUNNER_TEMP/repoctl-bootstrap-publication" --json
-
-      - name: Preserve bootstrap publication evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: repoctl-bootstrap-publication-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/repoctl-bootstrap-publication/
-          if-no-files-found: error
-          retention-days: 14
-    concurrency:
-      group: npm-release-${{ github.ref }}
-      cancel-in-progress: false
-  bootstrap-verify:
-    name: Verify bootstrap publication
-    needs: [bootstrap-prepare, bootstrap-publish, bootstrap-toolchain]
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.mode == 'bootstrap' && !inputs.dry-run && needs.bootstrap-toolchain.result == 'success' && (inputs.verify-run-id != '' || needs.bootstrap-publish.result == 'success') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    env:
-      REPOCTL_BOOTSTRAP_TOOL_VERSION: ${{ needs.bootstrap-toolchain.outputs.repoctl_version }}
-    steps:
-      - name: Setup Node.js environment
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          # 引导校验与发布共用同一 lts/-1 运行环境，保证核对到的正是本轮发布所用工具链。
-          node-version: lts/-1
-
-      - name: Install official bootstrap verifier
-        id: bootstrap-tool
-        run: npm install --prefix "$RUNNER_TEMP/repoctl-bootstrap-tool" --ignore-scripts --no-package-lock --no-audit --no-fund "repoctl@$REPOCTL_BOOTSTRAP_TOOL_VERSION" --registry=https://registry.npmjs.org
-
-      - name: Verify existing bootstrap publication
-        working-directory: ${{ runner.temp }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          BOOTSTRAP_PACKAGE: ${{ inputs.package }}
-          BOOTSTRAP_VERSION: ${{ inputs.version }}
-          BOOTSTRAP_TAG: ${{ inputs.tag || 'alpha' }}
-          BOOTSTRAP_VERIFY_RUN_ID: ${{ inputs.verify-run-id || github.run_id }}
-        run: node "$RUNNER_TEMP/repoctl-bootstrap-tool/node_modules/repoctl/bin/repo.js" release bootstrap --stage verify --package "$BOOTSTRAP_PACKAGE" --version "$BOOTSTRAP_VERSION" --tag "$BOOTSTRAP_TAG" --verify-run-id "$BOOTSTRAP_VERIFY_RUN_ID" --output "$RUNNER_TEMP/repoctl-bootstrap-verification" --json
-
-      - name: Preserve bootstrap verification evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: repoctl-bootstrap-verification-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/repoctl-bootstrap-verification/
-          if-no-files-found: error
           retention-days: 14
