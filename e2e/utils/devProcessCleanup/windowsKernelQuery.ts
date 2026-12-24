@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 // eslint-disable-next-line e18e/ban-dependencies -- 查询使用有界、受持有句柄管理的子进程。
 import { execa } from 'execa'
-import { resolveWechatInspectionTimeout } from '../../../packages/weapp-ide-cli/src/devtoolsTarget/inspection'
+import { resolveWechatInspectionTimeout } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/inspection'
 import { withWindowsInspectorDirectory } from './windowsInspectorOperation'
 import { readWindowsKernelInspector } from './windowsKernelArtifact'
 import { canDispatchWindowsKernelQuery, closeWindowsKernelQueryScope, currentWindowsKernelQueryScope, registerWindowsKernelOperation } from './windowsKernelQueryScope'

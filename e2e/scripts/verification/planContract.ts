@@ -1,6 +1,6 @@
 import type { VerificationPlan } from './types'
 import { createHash } from 'node:crypto'
-import { assertVerificationTopology } from '../../../scripts/verification/topology.ts'
+import { assertVerificationTopology } from '../../../weapp-vite/scripts/verification/topology.ts'
 import { isValidProviderCaseScope } from '../domAcceptanceReport/caseCoverage'
 import { isStrictDomAcceptanceSuite } from '../domAcceptanceReport/helpers'
 import { VERIFICATION_TOOL_VERSION } from './types'

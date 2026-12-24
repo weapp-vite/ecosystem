@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { HMR_RUNTIME_CAPABILITIES } from '../../packages/weapp-vite/src/runtime/hmrRuntimeCapabilities'
+import { HMR_RUNTIME_CAPABILITIES } from '../../weapp-vite/packages/weapp-vite/src/runtime/hmrRuntimeCapabilities'
 import { CAPABILITY_FALLBACK_TASKS } from '../ide/statefulHmrDom/capabilityFallbackCases'
 import { HMR_GUARD_ALL_TESTS } from './hmr-guard-manifest'
 

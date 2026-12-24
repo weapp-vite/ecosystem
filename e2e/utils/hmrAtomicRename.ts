@@ -1,1 +1,1 @@
-export { renameAtomicFile } from '../../scripts/utils/atomicRename'
+export { renameAtomicFile } from '../../weapp-vite/scripts/utils/atomicRename'

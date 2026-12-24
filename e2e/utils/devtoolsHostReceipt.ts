@@ -1,12 +1,12 @@
-import type { ManagedWechatHostIdentity } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
-import type { ResolvedWechatDevtoolsTarget } from '../../packages/weapp-ide-cli/src/devtoolsTarget'
+import type { ManagedWechatHostIdentity } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
+import type { ResolvedWechatDevtoolsTarget } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/index'
 import type { DevtoolsHostSnapshot } from './devtoolsHostLifecycle'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
-import { machineStateDirectory } from '../../packages/devtools-runtime/src/lease/machineContext'
-import { sameManagedProcess } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
+import { machineStateDirectory } from '../../weapp-vite/packages/devtools-runtime/src/lease/machineContext'
+import { sameManagedProcess } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
 
 const HOST_RECEIPT_PROTOCOL = 'weapp-vite-devtools-host-receipt-v1'
 

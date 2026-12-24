@@ -1,9 +1,9 @@
 import type { MiniProgram } from '@weapp-vite/miniprogram-automator'
-import type { ResolvedWechatDevtoolsTarget } from '../../packages/weapp-ide-cli/src/devtoolsTarget'
+import type { ResolvedWechatDevtoolsTarget } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/index'
 import path from 'node:path'
 import { withMachineE2ELease } from '@weapp-vite/devtools-runtime'
-import { assertManagedInstallation, inspectManagedProjectHost, sameManagedProcess } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
-import { readManagedRecord, withManagedJournalLock } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal'
+import { assertManagedInstallation, inspectManagedProjectHost, sameManagedProcess } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
+import { readManagedRecord, withManagedJournalLock } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal'
 import { AutomatorLaunchLifecycle } from './automatorLaunchLifecycle'
 import { attachManagedProjectSession, getManagedProjectSessionOwner } from './managedProjectSession'
 

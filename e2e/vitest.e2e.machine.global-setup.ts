@@ -1,7 +1,7 @@
-import type { MachineE2EChildScope } from '../packages/devtools-runtime/src/lease/machine'
+import type { MachineE2EChildScope } from '@weapp-vite/devtools-runtime'
 import process from 'node:process'
-import { acquireMachineE2ELease } from '../packages/devtools-runtime/src/lease/machine'
-import { MANAGED_PROJECT_JOURNAL_ENV } from '../packages/weapp-ide-cli/src/devtoolsProjectOwnership'
+import { acquireMachineE2ELease } from '@weapp-vite/devtools-runtime'
+import { MANAGED_PROJECT_JOURNAL_ENV } from 'weapp-ide-cli'
 import { createDevtoolsProjectJournal } from './utils/devtoolsProcessOwnership'
 import { cleanupDevtoolsCommandScope } from './utils/devtoolsScopeCleanup'
 

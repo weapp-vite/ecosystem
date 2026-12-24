@@ -6,7 +6,7 @@ import { runWeappViteBuildWithLogCapture } from '../utils/buildLog'
 import { createDomAcceptance } from '../utils/domAcceptance'
 import { EMIT_CASES, EMIT_CHECKPOINTS, EMIT_ROUTE } from './emitMatrixDom'
 
-const CLI_PATH = path.resolve(import.meta.dirname, '../../packages/weapp-vite/bin/weapp-vite.js')
+const CLI_PATH = path.resolve(import.meta.dirname, '../../weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
 const APP_ROOT = path.resolve(import.meta.dirname, '../../apps/wevu-vue-demo')
 const DIST_ROOT = path.join(APP_ROOT, 'dist')
 

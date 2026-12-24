@@ -8,7 +8,7 @@
   },
   "include": [
     "**/*",
-    "../packages/weapp-ide-cli/src/types/pngjs.d.ts"
+    "../weapp-vite/packages/weapp-ide-cli/src/types/pngjs.d.ts"
   ],
   "exclude": [
     "node_modules",

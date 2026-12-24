@@ -5,8 +5,8 @@ import process from 'node:process'
 import fg from 'fast-glob'
 // 只读取环境变量常量；直接依赖 ownership 入口会在冻结普通 CI 计划时加载
 // @weapp-vite/devtools-runtime，而该包由 build job 产出，计划 job 不应依赖它。
-import { MANAGED_PROJECT_MAX_WINDOWS_ENV } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/constants'
-import { resolveVerificationTopology, TDESIGN_AGGREGATE_LABEL, TDESIGN_SOURCE_LABELS, topologyEnvironment } from '../../scripts/verification/topology.ts'
+import { MANAGED_PROJECT_MAX_WINDOWS_ENV } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/constants'
+import { resolveVerificationTopology, TDESIGN_AGGREGATE_LABEL, TDESIGN_SOURCE_LABELS, topologyEnvironment } from '../../weapp-vite/scripts/verification/topology.ts'
 import { GITHUB_ISSUES_BUILD_BASELINE_LABEL, GITHUB_ISSUES_BUILD_TASK_LABELS, includesGithubIssuesBuildTask } from '../ci/githubIssuesBuild/groups'
 import { TEMPLATE_DEV_OPEN_CASES } from '../ide/template-dev-open-cases'
 import { E2E_TARGET_FILE_ENV } from '../utils/vitestTargetFile'
@@ -280,7 +280,6 @@ const IDE_GITHUB_ISSUES_PATTERNS = [
   'ide/github-issues.runtime.issue1009.test.ts',
   'ide/github-issues.runtime.issue1049.test.ts',
   'ide/github-issues.runtime.issue1496.test.ts',
-  'ide/github-issues.runtime.issue1555.test.ts',
   'ide/github-issues.runtime.feature1087.test.ts',
   'ide/github-issues.runtime.issue1011.test.ts',
   'ide/github-issues.runtime.issue1012.test.ts',
@@ -532,7 +531,6 @@ const IDE_HEADLESS_FULL_TESTS = [...new Set([
   path.resolve(ROOT, 'ide/github-issues.runtime.issue1009.test.ts'),
   path.resolve(ROOT, 'ide/github-issues.runtime.issue1049.test.ts'),
   path.resolve(ROOT, 'ide/github-issues.runtime.issue1496.test.ts'),
-  path.resolve(ROOT, 'ide/github-issues.runtime.issue1555.test.ts'),
   path.resolve(ROOT, 'ide/chunk-modes.runtime.hoist.test.ts'),
   path.resolve(ROOT, 'ide/shared-styles.runtime.test.ts'),
   path.resolve(ROOT, 'ide/wevu-jsx-tsx.runtime.test.ts'),

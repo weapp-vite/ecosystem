@@ -1,6 +1,6 @@
-import type { HeadlessTestingSessionHandle } from '../../mpcore/packages/simulator/src/testing'
-import type { HeadlessTestingLaunchOptions } from '../../mpcore/packages/simulator/src/testing/launch'
-import { launch as launchHeadlessSession } from '../../mpcore/packages/simulator/src/testing/launch'
+import type { HeadlessTestingSessionHandle } from '../../weapp-vite/mpcore/packages/simulator/src/testing/index'
+import type { HeadlessTestingLaunchOptions } from '../../weapp-vite/mpcore/packages/simulator/src/testing/launch'
+import { launch as launchHeadlessSession } from '../../weapp-vite/mpcore/packages/simulator/src/testing/launch'
 
 export interface HeadlessAutomatorLaunchOptions {
   projectPath: string

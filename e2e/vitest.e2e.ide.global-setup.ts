@@ -12,8 +12,8 @@ import {
 } from './utils/ideWarningReport'
 import { resolveRuntimeProviderName } from './utils/runtimeProvider'
 
-const DEFAULT_LOGIN_CHECK_PROJECT = path.resolve(import.meta.dirname, '../e2e-apps/base')
-const CLI_PATH = path.resolve(import.meta.dirname, '../packages/weapp-vite/bin/weapp-vite.js')
+const DEFAULT_LOGIN_CHECK_PROJECT = path.resolve(import.meta.dirname, '../apps/wevu-a2ui-demo')
+const CLI_PATH = path.resolve(import.meta.dirname, '../weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
 const WHITESPACE_RE = /\s+/g
 
 function readJsonObject(filePath: string): Record<string, any> | undefined {

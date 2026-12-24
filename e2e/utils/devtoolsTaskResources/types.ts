@@ -1,5 +1,5 @@
-import type { ManagedWechatProjectRecord } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
-import type { ResolvedWechatDevtoolsTarget } from '../../../packages/weapp-ide-cli/src/devtoolsTarget'
+import type { ManagedWechatProjectRecord } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
+import type { ResolvedWechatDevtoolsTarget } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget'
 import type { DevtoolsHostExitEvidence, DevtoolsHostSnapshot } from '../devtoolsHostLifecycle'
 import type { NativeAbsoluteFrameEvidence, NativeAbsoluteRowEvidence, VerifiedAnchorForeignProcess, VerifiedForeignCredentialProcess, VerifiedPlatformDaemonProcess, VerifiedPostAnchorForeignProcess } from './nativeEvidenceTypes'
 

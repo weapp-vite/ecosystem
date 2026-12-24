@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
-import { acquireMachineE2ELease } from '../../../packages/devtools-runtime/src/lease/machine'
-import { INHERITED_LEASE_ENV } from '../../../packages/devtools-runtime/src/lease/machineScope'
+import { acquireMachineE2ELease } from '../../../weapp-vite/packages/devtools-runtime/src/lease/machine'
+import { INHERITED_LEASE_ENV } from '../../../weapp-vite/packages/devtools-runtime/src/lease/machineScope'
 import { assertNoUnreleasedDevtoolsProjects } from '../devtoolsProcessOwnership'
 import { inventoryScanResult } from './protocol'
 

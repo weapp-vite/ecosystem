@@ -11,15 +11,15 @@ import { replaceFileByRename, waitForFileContains } from './hmr-helpers'
 import { resolveRuntimeProviderName } from './runtimeProvider'
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../..')
-const BASE_APP_ROOT = path.resolve(WORKSPACE_ROOT, 'e2e-apps/base')
+const BASE_APP_ROOT = path.resolve(WORKSPACE_ROOT, 'apps/wevu-a2ui-demo')
 const COMPANION_ROOT = path.resolve(WORKSPACE_ROOT, '.tmp/e2e-ide-hmr-companion')
-const CLI_PATH = path.resolve(WORKSPACE_ROOT, 'packages/weapp-vite/bin/weapp-vite.js')
-const INDEX_WXML = 'src/pages/index/index.wxml'
-const INDEX_TS = 'src/pages/index/index.ts'
-const INDEX_WXSS = 'src/pages/index/index.wxss'
+const CLI_PATH = path.resolve(WORKSPACE_ROOT, 'weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
+const INDEX_VUE = 'src/pages/index/index.vue'
 const DIST_INDEX_WXML = 'dist/pages/index/index.wxml'
 const DIST_INDEX_JS = 'dist/pages/index/index.js'
 const DIST_INDEX_WXSS = 'dist/pages/index/index.wxss'
+const INITIAL_BACKGROUND = '#f5f4ef'
+const UPDATED_BACKGROUND = '#dcfce7'
 const HMR_COMPANION_ENABLED_ENV = 'WEAPP_VITE_E2E_IDE_HMR_COMPANION'
 const HMR_COMPANION_SENTINEL_ENV = 'WEAPP_VITE_E2E_IDE_HMR_COMPANION_SENTINEL'
 const TARGET_FILE_ENV = 'WEAPP_VITE_E2E_TARGET_FILE'
@@ -133,28 +133,48 @@ async function writePassedHmrCompanionSentinel(sentinelPath: string, targetLabel
   await fs.writeFile(sentinelPath, `${targetLabel}\n`, 'utf8')
 }
 
+function replaceFixtureText(source: string, search: string, replacement: string) {
+  if (!source.includes(search)) {
+    throw new Error(`HMR companion fixture anchor missing: ${search}`)
+  }
+  return source.replace(search, replacement)
+}
+
+function createFixtureVue(source: string, options: { marker: string, heading: string, background: string }) {
+  let updated = replaceFixtureText(
+    source,
+    'const session = createDemoSession()',
+    `const session = createDemoSession()\nconst hmrCompanionData = '${options.marker}'`,
+  )
+  updated = replaceFixtureText(
+    updated,
+    '<view class="page">',
+    '<view class="page" :data-hmr-companion="hmrCompanionData">',
+  )
+  updated = replaceFixtureText(updated, '让每一次购物都有回应。', options.heading)
+  updated = replaceFixtureText(updated, INITIAL_BACKGROUND, options.background)
+  return updated
+}
+
 async function runIdeHmrCompanionAttempt(targetLabel: string, attempt: number) {
   process.stdout.write(`[ide-hmr-companion] start target=${targetLabel} attempt=${attempt}\n`)
-  const projectRoot = path.join(COMPANION_ROOT, targetLabel.replace(/[\\/]/g, '__'))
-  const indexWxmlPath = path.join(projectRoot, INDEX_WXML)
-  const indexTsPath = path.join(projectRoot, INDEX_TS)
-  const indexWxssPath = path.join(projectRoot, INDEX_WXSS)
+  const projectRoot = path.join(COMPANION_ROOT, targetLabel.replace(/[/\\]/g, '__'))
+  const indexPath = path.join(projectRoot, INDEX_VUE)
   let devProcess: ReturnType<typeof startDevProcess> | undefined
 
   await copyBaseFixture(projectRoot)
 
-  const originalWxml = await fs.readFile(indexWxmlPath, 'utf8')
-  const originalTs = await fs.readFile(indexTsPath, 'utf8')
-  const originalWxss = await fs.readFile(indexWxssPath, 'utf8')
+  const originalVue = await fs.readFile(indexPath, 'utf8')
   const initialText = `HMR companion initial ${Date.now()}`
   const updatedText = `HMR companion updated ${Date.now()}`
   const initialData = `hmr-companion-data-initial-${Date.now()}`
   const updatedData = `hmr-companion-data-updated-${Date.now()}`
 
   try {
-    await replaceFileByRename(indexWxmlPath, originalWxml.replace('Hello', initialText))
-    await replaceFileByRename(indexTsPath, originalTs.replace('target: \'index snapshot\'', `target: '${initialData}'`))
-    await replaceFileByRename(indexWxssPath, originalWxss.replace('background: #f8fafc;', 'background: #f8fafc;'))
+    await replaceFileByRename(
+      indexPath,
+      createFixtureVue(originalVue, { marker: initialData, heading: initialText, background: INITIAL_BACKGROUND }),
+    )
 
     devProcess = startDevProcess(process.execPath, [CLI_PATH, 'dev', '--non-interactive'], {
       cwd: projectRoot,
@@ -172,9 +192,12 @@ async function runIdeHmrCompanionAttempt(targetLabel: string, attempt: number) {
         'HMR companion initial JS emit',
       ),
     ])
-    expect(await fs.readFile(path.join(projectRoot, DIST_INDEX_WXSS), 'utf8')).toContain('#f8fafc')
+    expect(await fs.readFile(path.join(projectRoot, DIST_INDEX_WXSS), 'utf8')).toContain(INITIAL_BACKGROUND)
 
-    await replaceFileByRename(indexWxmlPath, originalWxml.replace('Hello', updatedText))
+    await replaceFileByRename(
+      indexPath,
+      createFixtureVue(originalVue, { marker: initialData, heading: updatedText, background: INITIAL_BACKGROUND }),
+    )
     await devProcess.waitFor(
       waitForFileContains(path.join(projectRoot, DIST_INDEX_WXML), updatedText, HMR_COMPANION_TIMEOUT_MS),
       'HMR companion updated WXML emit',
@@ -184,7 +207,10 @@ async function runIdeHmrCompanionAttempt(targetLabel: string, attempt: number) {
       'HMR companion stale WXML removal',
     )
 
-    await replaceFileByRename(indexTsPath, originalTs.replace('target: \'index snapshot\'', `target: '${updatedData}'`))
+    await replaceFileByRename(
+      indexPath,
+      createFixtureVue(originalVue, { marker: updatedData, heading: updatedText, background: INITIAL_BACKGROUND }),
+    )
     await devProcess.waitFor(
       waitForFileContains(path.join(projectRoot, DIST_INDEX_JS), updatedData, HMR_COMPANION_TIMEOUT_MS),
       'HMR companion updated JS emit',
@@ -194,13 +220,16 @@ async function runIdeHmrCompanionAttempt(targetLabel: string, attempt: number) {
       'HMR companion stale JS removal',
     )
 
-    await replaceFileByRename(indexWxssPath, originalWxss.replace('background: #f8fafc;', 'background: #dcfce7;'))
+    await replaceFileByRename(
+      indexPath,
+      createFixtureVue(originalVue, { marker: updatedData, heading: updatedText, background: UPDATED_BACKGROUND }),
+    )
     await devProcess.waitFor(
-      waitForFileContains(path.join(projectRoot, DIST_INDEX_WXSS), '#dcfce7', HMR_COMPANION_TIMEOUT_MS),
+      waitForFileContains(path.join(projectRoot, DIST_INDEX_WXSS), UPDATED_BACKGROUND, HMR_COMPANION_TIMEOUT_MS),
       'HMR companion updated WXSS emit',
     )
     await devProcess.waitFor(
-      waitForFileExcludes(path.join(projectRoot, DIST_INDEX_WXSS), '#f8fafc', HMR_COMPANION_TIMEOUT_MS),
+      waitForFileExcludes(path.join(projectRoot, DIST_INDEX_WXSS), INITIAL_BACKGROUND, HMR_COMPANION_TIMEOUT_MS),
       'HMR companion stale WXSS removal',
     )
     process.stdout.write(`[ide-hmr-companion] pass target=${targetLabel} attempt=${attempt}\n`)

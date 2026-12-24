@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
-import { excludedE2ETestPatterns } from '../scripts/e2eProjectScope.ts'
+import { excludedE2ETestPatterns } from '../weapp-vite/scripts/e2eProjectScope.ts'
 import { DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS } from './utils/devProcessCleanup/shutdown.ts'
 import { ensureIdeWarningReportEnv } from './utils/ideWarningReport.ts'
 import { resolveE2EMaxWorkers } from './utils/max-workers.ts'

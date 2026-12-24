@@ -1,4 +1,4 @@
-import type { VerificationTopology } from '../../../scripts/verification/topology.ts'
+import type { VerificationTopology } from '../../../weapp-vite/scripts/verification/topology.ts'
 import type { PlannedTaskCase } from '../domAcceptanceReport/taskCases'
 
 export const VERIFICATION_TOOL_VERSION = 1

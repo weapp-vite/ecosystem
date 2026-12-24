@@ -1,7 +1,7 @@
 import { acquireAutomatorPortLease } from '@weapp-vite/miniprogram-automator'
-import { startWechatIdeAgent } from '../../packages/weapp-ide-cli/src/cli/agentStart'
-import { beginManagedWechatProject } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership'
-import { resolveWechatDevtoolsTarget } from '../../packages/weapp-ide-cli/src/devtoolsTarget'
+import { startWechatIdeAgent } from '../../weapp-vite/packages/weapp-ide-cli/src/cli/agentStart'
+import { beginManagedWechatProject } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/index'
+import { resolveWechatDevtoolsTarget } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/index'
 import { inspectDevtoolsHost } from './devtoolsHostLifecycle'
 import { recordDevtoolsHostReceipt } from './devtoolsHostReceipt'
 

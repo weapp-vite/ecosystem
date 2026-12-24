@@ -6,7 +6,7 @@ import process from 'node:process'
 import path from 'pathe'
 import postcss from 'postcss'
 import { expect } from 'vitest'
-import { extractConfigFromVue } from '../packages/weapp-vite/src/utils/file'
+import { extractConfigFromVue } from '../weapp-vite/packages/weapp-vite/src/utils/file'
 import { launchAutomator } from './utils/automator'
 import { runWeappViteBuildWithLogCapture } from './utils/buildLog'
 import { createDomAcceptance } from './utils/domAcceptance'
@@ -14,7 +14,7 @@ import { resolveRuntimeProviderName } from './utils/runtimeProvider'
 import { assertTemplateRouteCoverage, resolveTemplateDomPlan, tapTemplateNode } from './utils/templateAcceptance'
 import { canonicalWxml, canonicalWxss } from './utils/templateAcceptance/format'
 
-const CLI_PATH = path.resolve(import.meta.dirname, '../packages/weapp-vite/bin/weapp-vite.js')
+const CLI_PATH = path.resolve(import.meta.dirname, '../weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
 const APP_JSON_PATH = 'src/app.json'
 const APP_VUE_PATH = 'src/app.vue'
 const TEMPLATE_E2E_DEBUG = process.env.WEAPP_VITE_TEMPLATE_E2E_DEBUG === '1'

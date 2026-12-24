@@ -41,7 +41,7 @@ async function bytes(directory: string): Promise<number> {
 describe('Wevu json-render runtime', { concurrent: false }, () => {
   beforeAll(async () => {
     await runWeappViteBuildWithLogCapture({
-      cliPath: path.resolve(import.meta.dirname, '../../packages/weapp-vite/bin/weapp-vite.js'),
+      cliPath: path.resolve(import.meta.dirname, '../../weapp-vite/packages/weapp-vite/bin/weapp-vite.js'),
       projectRoot: APP_ROOT,
       platform: 'weapp',
       cwd: APP_ROOT,

@@ -1,5 +1,3 @@
-import type { OxcOptions, Plugin } from 'vite'
-import type { TestProjectInlineConfiguration } from 'vitest/config'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -7,8 +5,6 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import YAML from 'yaml'
 import { DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS } from './e2e/utils/devProcessCleanup/shutdown.ts'
-import { REPOSITORY_SUBPROCESS_TEST_FILES, ROOT_REPOSITORY_TEST_GLOBS } from './scripts/verification/toolTests.ts'
-import { localReporters, localTestPolicy } from './scripts/verificationBenchmark/localReporterConfig.mjs'
 
 const ROOT_DIR = path.dirname(fileURLToPath(new URL(import.meta.url)))
 const WORKSPACE_FILE = path.resolve(ROOT_DIR, 'pnpm-workspace.yaml')
@@ -90,6 +86,11 @@ function resolveProjects(): string[] {
   const projects: string[] = []
 
   for (const folder of PROJECT_ROOTS) {
+    // 子模块内包的测试由原仓 CI 负责，生态仓根部只运行自有项目。
+    if (folder === 'weapp-vite' || folder.startsWith('weapp-vite/')) {
+      continue
+    }
+
     const rootPath = path.resolve(ROOT_DIR, folder)
     if (!fs.existsSync(rootPath)) {
       continue
@@ -114,54 +115,15 @@ function resolveProjects(): string[] {
     }
   }
 
+  const scriptsConfig = path.resolve(ROOT_DIR, 'scripts/vitest.config.mjs')
+  if (fs.existsSync(scriptsConfig)) {
+    projects.push(scriptsConfig)
+  }
+
   return projects
 }
 
-// Vite 的类型省略 tsconfig，但非 bundled 转换仍将它传给 Rolldown，需保留原有禁用行为。
-const repositoryScriptTransform: OxcOptions & { tsconfig: false } = { tsconfig: false }
-
-const repositoryScriptProject = {
-  extends: false,
-  // 脚本项目只剥离类型，不加载 workspace 的应用 solution references。
-  oxc: repositoryScriptTransform,
-  plugins: [{
-    name: 'repo-scripts:published-node-conditions',
-    config: {
-      order: 'post',
-      handler(config) {
-        // 工具脚本沿用原生 Node 的发布入口，避免 development 条件选择依赖包中的未编译源码。
-        config.environments ??= {}
-        config.environments.ssr ??= {}
-        config.environments.ssr.resolve ??= {}
-        config.environments.ssr.resolve.conditions = ['node']
-      },
-    },
-  } satisfies Plugin],
-  // 只限制测试发现范围；保留 Vite 默认转换，让跨目录导入的 TypeScript 依赖同样完成类型剥离。
-  test: {
-    name: 'repo-scripts',
-    setupFiles: [path.resolve(ROOT_DIR, 'e2e/vitest.e2e.dev-process.setup.ts')],
-    hookTimeout: DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS,
-    include: ROOT_REPOSITORY_TEST_GLOBS,
-    exclude: ['**/node_modules/**', '**/.git/**', ...REPOSITORY_SUBPROCESS_TEST_FILES],
-  },
-} satisfies TestProjectInlineConfiguration
-
 const projects = [
-  repositoryScriptProject,
-  {
-    ...repositoryScriptProject,
-    test: {
-      ...repositoryScriptProject.test,
-      name: 'repo-scripts-subprocess',
-      include: REPOSITORY_SUBPROCESS_TEST_FILES,
-      exclude: ['**/node_modules/**', '**/.git/**'],
-      // 等待普通项目与编译器的 100/101 分组结束，保留原有默认测试时限。
-      sequence: { groupOrder: 200 },
-      maxWorkers: 1,
-      fileParallelism: false,
-    },
-  },
   {
     extends: false,
     test: {
@@ -177,110 +139,11 @@ const projects = [
       testTimeout: 60_000,
       hookTimeout: DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS,
       include: [
-        'e2e/utils/capabilityFallbackDiagnostics.test.ts',
-        'e2e/utils/capabilityFallbackRuntime.test.ts',
-        'e2e/scripts/e2e-suite-manifest.test.ts',
-        'e2e/scripts/devtoolsMatrix.test.ts',
-        'e2e/utils/devtoolsSelection.test.ts',
         'e2e/scripts/domAcceptanceReport/**/*.test.ts',
-        'e2e/scripts/githubIssuesRouteScope.test.ts',
-        'e2e/scripts/hmr-guard-manifest.test.ts',
-        'e2e/scripts/hmr-acceptance-manifest.test.ts',
-        'e2e/scripts/hmr-launch-mode.test.ts',
         'e2e/scripts/hmrAcceptance/**/*.test.ts',
-        'e2e/scripts/run-hmr-acceptance.test.ts',
-        'e2e/scripts/run-e2e-suite.test.ts',
-        'e2e/scripts/run-e2e-suite.acceptance.test.ts',
-        'e2e/scripts/run-e2e-suite/**/*.test.ts',
-        'e2e/scripts/run-e2e-commands.test.ts',
-        'e2e/scripts/suiteRunner.test.ts',
         'e2e/scripts/suiteRunner/**/*.test.ts',
-        'e2e/utils/agentAcceptanceLifecycle.test.ts',
-        'e2e/utils/automator.cli-bridge.test.ts',
-        'e2e/utils/automatorBridgeFiles.test.ts',
-        'e2e/utils/automator.test.ts',
-        'e2e/utils/automator.relaunch.test.ts',
-        'e2e/utils/automator.rootBudget.test.ts',
-        'e2e/utils/automator.runtime-logs.test.ts',
-        'e2e/utils/automator.reconnect-logs.test.ts',
-        'e2e/utils/runtimeLogSubscription.test.ts',
-        'e2e/utils/runtimeLogDiagnostics.test.ts',
-        'e2e/utils/terminalRuntimeFailure.test.ts',
-        'e2e/utils/terminalRuntimeLaunchGuard.process.test.ts',
-        'e2e/utils/productionRuntime.test.ts',
-        'e2e/utils/productionRuntimeCleanup.test.ts',
-        'e2e/utils/automatorBridgeCleanup.test.ts',
-        'e2e/utils/automatorReconnect.test.ts',
-        'e2e/utils/automatorLaunchEvidence.test.ts',
-        'e2e/utils/automatorCliProcess.test.ts',
-        'e2e/utils/automatorWarmup.test.ts',
-        'e2e/utils/cleanupSteps.test.ts',
-        'e2e/utils/dev-process.capture.test.ts',
-        'e2e/utils/dev-process.trace.test.ts',
-        'e2e/utils/devProcessOutput.test.ts',
-        'e2e/utils/dev-process-cleanup-budget.test.ts',
-        'e2e/utils/dev-process.preflight.test.ts',
-        'e2e/utils/dev-process.cleanup.integration.test.ts',
-        'e2e/utils/dev-process.cleanup.test.ts',
-        'e2e/utils/dev-process.crash.test.ts',
-        'e2e/utils/dev-process.root-exit.test.ts',
-        'e2e/utils/dev-process.graceful.test.ts',
-        'e2e/utils/dev-process.watch-close.test.ts',
-        'e2e/utils/runtimeDevProcess.integration.test.ts',
-        'e2e/utils/nativeBatchSettlementPlugin.test.ts',
-        'e2e/utils/devtoolsTaskResources/index.test.ts',
         'e2e/utils/devtoolsTaskResources/nativeInventory/**/*.test.ts',
-        'e2e/utils/devProcessCleanup/crash.test.ts',
-        'e2e/utils/devProcessCleanup/darwinProcesses.test.ts',
-        'e2e/utils/devProcessCleanup/processes.test.ts',
-        'e2e/utils/devProcessCleanup/windowsGenerationCapture.test.ts',
-        'e2e/utils/devProcessCleanup/windowsGenerationReporting.test.ts',
-        'e2e/utils/devProcessCleanup/windowsTermination.test.ts',
-        'e2e/utils/devProcessCleanup/windowsCompilerChildTrace.test.ts',
-        'e2e/utils/devProcessCleanup/windowsKernelArtifact.test.ts',
-        'e2e/utils/devProcessCleanup/windowsKernelQuery.cancellation.test.ts',
-        'e2e/utils/devProcessCleanup/windowsKernelQuery.compiler.test.ts',
-        'e2e/utils/devProcessCleanup/workerCloseConfig.test.ts',
-        'e2e/utils/dev-memory.test.ts',
-        'e2e/utils/devBuildCompletion.test.ts',
-        'e2e/utils/devBuildCompletion.nativeIdentity.test.ts',
-        'e2e/utils/devBuildCompletion/**/*.test.ts',
-        'e2e/utils/devProcessDiagnostics.test.ts',
-        'e2e/utils/devProcessShutdownTrace.test.ts',
-        'e2e/utils/nativePublication/**/*.test.ts',
-        'e2e/utils/domAcceptance/coreHmrPlan.test.ts',
-        'e2e/utils/domAcceptance/coreHmrSession.test.ts',
-        'e2e/utils/domAcceptance/scopeTrace.test.ts',
-        'e2e/utils/domAcceptance/checkpointTrace.test.ts',
-        'e2e/utils/hmr-helpers.test.ts',
-        'e2e/utils/layoutPowerSession.test.ts',
-        'e2e/utils/hmrRuntimeDiagnostics.test.ts',
-        'e2e/utils/hmrOutputDiagnostics.test.ts',
-        'e2e/utils/classicAssetScriptContract.test.ts',
-        'e2e/utils/ide-devtools-cleanup.test.ts',
-        'e2e/utils/machineGlobalSetup.test.ts',
-        'e2e/utils/managedAutomatorBridge.test.ts',
-        'e2e/utils/managedProjectSession.test.ts',
-        'e2e/utils/testSupport/machineLease.test.ts',
-        'e2e/utils/devtoolsCli.test.ts',
-        'e2e/utils/devtoolsHostLifecycle.test.ts',
-        'e2e/utils/devtoolsProcessOwnership.test.ts',
-        'e2e/utils/issue963Project.test.ts',
-        'e2e/utils/opened-automator.test.ts',
-        'e2e/utils/pluginOpenEvidence.test.ts',
-        'e2e/utils/pluginTemplateDevOpen.test.ts',
-        'e2e/utils/queryRequestTransport.test.ts',
-        'e2e/utils/requestGlobalsMock.test.ts',
-        'e2e/utils/statefulHmrProject.test.ts',
-        'e2e/utils/vendorPublication/**/*.test.ts',
-        'e2e/utils/wevuTailwindHmrProject/**/*.test.ts',
-        'e2e/utils/statefulHmrTransport.test.ts',
-        'e2e/utils/recoverableSession.test.ts',
-        'e2e/utils/shared-hmr-fixture.test.ts',
         'e2e/utils/templateAcceptance/**/*.test.ts',
-        'e2e/utils/vitestTargetFile.test.ts',
-        'e2e/utils/wevu-root-hmr-exports.test.ts',
-        'e2e/utils/wevu-vendor.test.ts',
       ],
       exclude: ['**/node_modules/**', '**/.git/**'],
     },
@@ -292,8 +155,6 @@ export default defineConfig(() => {
   return {
     test: {
       maxWorkers: workspaceMaxWorkers,
-      reporters: localReporters(),
-      ...localTestPolicy(),
       projects,
       sharedViteServer: false,
       coverage: {

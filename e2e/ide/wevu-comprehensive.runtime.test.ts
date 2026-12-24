@@ -5,8 +5,10 @@ import { launchAutomator } from '../utils/automator'
 import { runWeappViteBuildWithLogCapture } from '../utils/buildLog'
 import { createDomAcceptance } from '../utils/domAcceptance'
 
+declare const wx: { loadSubPackage?: unknown }
+
 const APP_ROOT = path.resolve(import.meta.dirname, '../../apps/wevu-comprehensive-demo')
-const CLI_PATH = path.resolve(import.meta.dirname, '../../packages/weapp-vite/bin/weapp-vite.js')
+const CLI_PATH = path.resolve(import.meta.dirname, '../../weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
 let miniProgram: any
 
 describe('comprehensive demo public runtime contracts', { concurrent: false }, () => {

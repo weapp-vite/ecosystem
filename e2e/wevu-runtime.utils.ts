@@ -4,7 +4,7 @@ import path from 'pathe'
 import { formatWxml, formatWxss } from './template-e2e.utils'
 import { runWeappViteBuildWithLogCapture } from './utils/buildLog'
 
-export const CLI_PATH = path.resolve(import.meta.dirname, '../packages/weapp-vite/bin/weapp-vite.js')
+export const CLI_PATH = path.resolve(import.meta.dirname, '../weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
 export const APP_ROOT = path.resolve(import.meta.dirname, '../e2e-apps/wevu-runtime-e2e')
 export const DIST_ROOT = path.join(APP_ROOT, 'dist')
 

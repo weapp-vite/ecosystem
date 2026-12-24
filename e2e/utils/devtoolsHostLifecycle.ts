@@ -1,14 +1,14 @@
-import type { ManagedWechatHostIdentity, ManagedWechatInstallationExitEvidence } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
-import type { ResolvedWechatDevtoolsTarget } from '../../packages/weapp-ide-cli/src/devtoolsTarget'
+import type { ManagedWechatHostIdentity, ManagedWechatInstallationExitEvidence } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
+import type { ResolvedWechatDevtoolsTarget } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/index'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { runWechatCliCommand } from '../../packages/weapp-ide-cli/src/cli/run-wechat-cli'
-import { detectWechatDevtoolsServicePort } from '../../packages/weapp-ide-cli/src/cli/wechatDevtoolsSettings'
-import { readManagedProcessIdentity, sameManagedProcess } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
-import { resolveWechatDevtoolsTarget } from '../../packages/weapp-ide-cli/src/devtoolsTarget'
-import { isWechatDevtoolsTargetExecutable, listWindowsWechatDevtoolsProcesses } from '../../packages/weapp-ide-cli/src/devtoolsTarget/host'
+import { runWechatCliCommand } from '../../weapp-vite/packages/weapp-ide-cli/src/cli/run-wechat-cli'
+import { detectWechatDevtoolsServicePort } from '../../weapp-vite/packages/weapp-ide-cli/src/cli/wechatDevtoolsSettings'
+import { readManagedProcessIdentity, sameManagedProcess } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
+import { isWechatDevtoolsTargetExecutable, listWindowsWechatDevtoolsProcesses } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/host'
+import { resolveWechatDevtoolsTarget } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/index'
 import { selectWechatE2EInstallation } from './devtoolsCli'
 import { matchesDevtoolsHostReceipt, removeDevtoolsHostReceipt } from './devtoolsHostReceipt'
 
@@ -178,7 +178,7 @@ function createHostWaitBudget(timeoutMs: number) {
 
 async function inspectClaimedInstallationExit(lease: DevtoolsHostLease, remaining: () => number): Promise<DevtoolsHostExitEvidence['installationInspection']> {
   if (process.platform === 'darwin' && lease.target.appPath.includes('/Contents/')) {
-    const { inspectExitedWechatInstallation } = await import('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/installationExit/processes')
+    const { inspectExitedWechatInstallation } = await import('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/installationExit/processes')
     const inspection = await inspectExitedWechatInstallation(lease.target, process.platform, { timeoutMs: remaining() })
     remaining()
     return inspection
