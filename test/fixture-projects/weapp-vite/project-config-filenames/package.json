@@ -1,8 +1,0 @@
-{
-  "name": "fixture-project-config-filenames",
-  "type": "module",
-  "private": true,
-  "devDependencies": {
-    "weapp-vite": "workspace:*"
-  }
-}

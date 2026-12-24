@@ -1,7 +1,0 @@
-{
-  "$schema": "https://vite.weapp.dev/page.json",
-  "navigationBarTitleText": "多平台模板",
-  "usingComponents": {
-    "PlatformCard": "/components/PlatformCard/index"
-  }
-}

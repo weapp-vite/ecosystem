@@ -152,8 +152,8 @@ src/
 
 ## 相关链接
 
-- [WeVu 文档](../../docs/wevu/)
-- [weapp-vite 文档](../../website/)
+- [WeVu 文档](https://vite.weapp.dev/)
+- [weapp-vite 文档](https://vite.weapp.dev/)
 - [微信小程序文档](https://developers.weixin.qq.com/miniprogram/dev/framework/)
 
 ## 实现进度

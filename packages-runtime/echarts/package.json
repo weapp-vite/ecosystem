@@ -4,14 +4,14 @@
   "version": "0.1.1",
   "description": "Apache ECharts component and runtime for Wevu mini programs and web",
   "license": "MIT",
-  "homepage": "https://vite.weapp.dev/packages/wevu-echarts",
+  "homepage": "https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/echarts#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/weapp-vite/weapp-vite.git",
+    "url": "git+https://github.com/weapp-vite/ecosystem.git",
     "directory": "packages-runtime/echarts"
   },
   "bugs": {
-    "url": "https://github.com/weapp-vite/weapp-vite/issues"
+    "url": "https://github.com/weapp-vite/ecosystem/issues"
   },
   "keywords": [
     "wevu",
@@ -121,8 +121,8 @@
   "peerDependencies": {
     "vite": "^8.0.0",
     "vue": "^3.5.0",
-    "weapp-vite": "workspace:*",
-    "wevu": "workspace:*"
+    "weapp-vite": "workspace:^",
+    "wevu": "workspace:^"
   },
   "dependencies": {
     "echarts": "catalog:",

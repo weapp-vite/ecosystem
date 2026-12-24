@@ -1,3 +1,0 @@
-<view id="shared-styles-normal-page" class="foo-page main-shared main-page-shared">
-  <app-card title="{{title}}" />
-</view>

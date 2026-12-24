@@ -379,7 +379,7 @@ async function verifyAndroid(apk, scratch, { sdk, env: inherited }, signal) {
 
 const toolchain = androidToolchain()
 if (verify) {
-  const { withMachineE2ELease } = await import('../../../packages/devtools-runtime/src/lease/machine.ts')
+  const { withMachineE2ELease } = await import('@weapp-vite/devtools-runtime')
   const { createSuiteSignalScope } = await import('../../../e2e/scripts/suiteRunner/signals.ts')
   const scope = createSuiteSignalScope()
   const scratch = await mkdtemp(path.join(os.tmpdir(), 'wevu-android-'))

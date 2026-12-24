@@ -1,3 +1,0 @@
-import './tailwind.css'
-
-App({})

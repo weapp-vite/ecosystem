@@ -1,3 +1,0 @@
-<view class="issue564-native-tabbar-item" data-issue564-label="{{label}}">
-  <slot />
-</view>

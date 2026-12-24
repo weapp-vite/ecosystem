@@ -1,4 +1,0 @@
-.button-example {
-  display: flex;
-  margin: 32rpx;
-}

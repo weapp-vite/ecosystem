@@ -4,18 +4,18 @@
   "version": "0.2.12",
   "description": "Precompiled mini-program components for @wevu/json-render",
   "license": "MIT",
-  "homepage": "https://github.com/weapp-vite/weapp-vite#readme",
+  "homepage": "https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/json-render-components#readme",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/weapp-vite/weapp-vite.git",
+    "url": "git+https://github.com/weapp-vite/ecosystem.git",
     "directory": "packages-runtime/json-render-components"
   },
   "bugs": {
-    "url": "https://github.com/weapp-vite/weapp-vite/issues"
+    "url": "https://github.com/weapp-vite/ecosystem/issues"
   },
   "keywords": [
     "wevu",
@@ -55,7 +55,7 @@
     "lint": "eslint ."
   },
   "peerDependencies": {
-    "wevu": "workspace:*"
+    "wevu": "workspace:^"
   },
   "devDependencies": {
     "miniprogram-api-typings": "catalog:",

@@ -193,7 +193,7 @@ try {
   const app = path.join(scratch, appFile)
   await buildApp(app)
   if (verify) {
-    const { withMachineE2ELease } = await import('../../../packages/devtools-runtime/src/lease/machine.ts')
+    const { withMachineE2ELease } = await import('@weapp-vite/devtools-runtime')
     const { createSuiteSignalScope } = await import('../../../e2e/scripts/suiteRunner/signals.ts')
     const scope = createSuiteSignalScope()
     try {

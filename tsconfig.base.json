@@ -7,7 +7,7 @@
     "moduleResolution": "Bundler",
     "paths": {
       "@/*": [
-        "./packages/weapp-vite/src/*"
+        "./weapp-vite/packages/weapp-vite/src/*"
       ]
     },
     "resolveJsonModule": true,

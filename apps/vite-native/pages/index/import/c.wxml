@@ -1,5 +1,0 @@
-<import src="b.wxml" />
-<template is="B" />
-<template name="C">
-  <view class="text-pink-600">From C</view>
-</template>

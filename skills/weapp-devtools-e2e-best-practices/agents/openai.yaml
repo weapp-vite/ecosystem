@@ -1,7 +1,0 @@
-interface:
-  display_name: 'Weapp DevTools E2E Best Practices'
-  short_description: 'DevTools 与 Headless Runtime E2E、Parity 和验收'
-  default_prompt: 'Use $weapp-devtools-e2e-best-practices to verify a mini-program scenario in DevTools and compare its observable behavior with headless.'
-
-policy:
-  allow_implicit_invocation: true

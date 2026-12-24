@@ -1,6 +1,0 @@
-.button-example {
-  display: flex;
-  justify-content: space-between;
-  padding: 32rpx;
-  background-color: #181818;
-}

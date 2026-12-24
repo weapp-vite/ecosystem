@@ -1,7 +1,0 @@
-{
-  "$schema": "https://vite.weapp.dev/page.json",
-  "navigationBarTitleText": "Analyze Fixture",
-  "usingComponents": {
-    "SignalCard": "/components/SignalCard/SignalCard"
-  }
-}

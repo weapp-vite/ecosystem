@@ -1,4 +1,0 @@
-<view class="page">
-  <view class="result">{{ result }}</view>
-  <view class="error">{{ error }}</view>
-</view>

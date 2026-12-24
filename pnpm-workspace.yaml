@@ -1,22 +1,46 @@
 packages:
   - apps/*
-  - packages-private/*
-  - e2e-apps/*
-  - templates/*
-  - test/fixture-projects/weapp-vite/*
-  - '!test/fixture-projects/weapp-vite/.tmp-*'
-  - packages/*
   - packages-runtime/*
-  - benchmarks/*
-  - mpcore/packages/*
-  - mpcore/demos/*
-  - '@weapp-core/*'
-  - extensions/*
-  - website
-  - '!packages/**/test/**'
+  - weapp-vite/packages/weapp-vite
+  - weapp-vite/packages/acceptance
+  - weapp-vite/packages/ast
+  - weapp-vite/packages/ast-native*
+  - weapp-vite/packages/create-weapp-vite
+  - weapp-vite/packages/hmr
+  - weapp-vite/packages/rolldown-require
+  - weapp-vite/packages/wxml
+  - weapp-vite/packages/eslint
+  - weapp-vite/packages/language-service
+  - weapp-vite/packages/volar
+  - weapp-vite/packages/mcp
+  - weapp-vite/packages/tailwindcss
+  - weapp-vite/packages/upload
+  - weapp-vite/packages/vite-plugin-performance
+  - weapp-vite/packages/weapp-ide-cli
+  - weapp-vite/packages/miniprogram-automator
+  - weapp-vite/packages/devtools-runtime
+  - weapp-vite/packages/agent-cli
+  - weapp-vite/packages/agent-core
+  - weapp-vite/packages/agent-mini-program
+  - weapp-vite/packages/agent-providers
+  - weapp-vite/packages/dashboard
+  - weapp-vite/packages/oxfmt
+  - weapp-vite/packages/oxlint
+  - weapp-vite/packages/qr
+  - weapp-vite/packages-runtime/wevu
+  - weapp-vite/packages-runtime/wevu-compiler
+  - weapp-vite/packages-runtime/i18n
+  - weapp-vite/packages-runtime/weapi
+  - weapp-vite/packages-runtime/web-apis
+  - weapp-vite/packages-runtime/react
+  - weapp-vite/packages-runtime/web
+  - weapp-vite/packages-runtime/glass-easel-web-adapter
+  - weapp-vite/packages-runtime/wevu-test-utils
+  - weapp-vite/packages-runtime/wevu-query
+  - weapp-vite/mpcore/packages/*
+  - weapp-vite/mpcore/demos/*
+  - weapp-vite/@weapp-core/*
   - '!packages-runtime/**/test/**'
-  - '!benchmarks/**/test/**'
-  - '!@weapp-core/**/test/**'
 
 versioning:
   fixed:
@@ -218,10 +242,6 @@ overrides:
   '@rushstack/node-core-library@5.26.0>semver': 7.8.6
   '@microsoft/api-extractor@7.61.2>semver': 7.8.6
 
-peerDependencyRules:
-  allowedVersions:
-    '@vitest/browser-playwright': 5.1.2
-
 allowBuilds:
   '@parcel/watcher': false
   '@swc/core': true
@@ -241,5 +261,3 @@ allowBuilds:
   workerd: true
 
 shamefullyHoist: true
-patchedDependencies:
-  vite@8.4.5: patches/vite@8.4.5.patch

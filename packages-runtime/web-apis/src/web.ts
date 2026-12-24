@@ -1,5 +1,0 @@
-export type { BlobLikePart, BlobPart } from './web/blob'
-export { BlobPolyfill } from './web/blob'
-export { FilePolyfill } from './web/file'
-export type { FormDataEntryValue } from './web/formData'
-export { FormDataPolyfill } from './web/formData'

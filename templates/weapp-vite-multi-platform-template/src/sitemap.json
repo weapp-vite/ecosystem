@@ -1,9 +1,0 @@
-{
-  "$schema": "https://vite.weapp.dev/sitemap.json",
-  "rules": [
-    {
-      "action": "allow",
-      "page": "*"
-    }
-  ]
-}

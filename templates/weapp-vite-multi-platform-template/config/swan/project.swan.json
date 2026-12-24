@@ -1,8 +1,0 @@
-{
-  "smartProgramRoot": "dist",
-  "appid": "your_appid",
-  "compileType": "miniprogram",
-  "setting": {
-    "urlCheck": false
-  }
-}

@@ -1,6 +1,0 @@
-<Navbar/>
-<view class="text-[200rpx] text-[#4343ff] ">
- 11212123111111
-</view>
-<t-button theme="primary" @tap="showSuccessToast">按钮</t-button>
-<t-toast id="t-toast" />

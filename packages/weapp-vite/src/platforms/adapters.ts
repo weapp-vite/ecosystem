@@ -1,1 +1,0 @@
-export { MINI_PROGRAM_PLATFORM_DESCRIPTORS as MINI_PROGRAM_PLATFORM_ADAPTERS } from '@weapp-core/shared'

@@ -5,12 +5,7 @@
     "pnpm-workspace.yaml",
     "tsconfig.json",
     "tsconfig.base.json",
-    ".npmrc",
-    "scripts/vite/**",
-    "e2e-apps/shared/**",
-    "e2e/utils/requestClientsRealHostTraceRuntime.ts",
-    "e2e/utils/requestClientsRealWebSocketProbe.ts",
-    "patches/**"
+    ".npmrc"
   ],
   "globalEnv": [
     "CI",
@@ -41,7 +36,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/eslint.config.js",
         "$TURBO_ROOT$/stylelint.config.js",
-        "$TURBO_ROOT$/packages/eslint/src/**"
+        "$TURBO_ROOT$/weapp-vite/packages/eslint/src/**"
       ],
       "outputs": []
     },
@@ -106,22 +101,6 @@
     },
     "sync": {
       "cache": false
-    },
-    "website-weapp-vite#build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "env": [
-        "REPO_DOCS_CHANNEL",
-        "REPO_DOCS_URL"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/website/**/*.md"
-      ],
-      "outputs": [
-        "dist/**"
-      ]
     }
   }
 }

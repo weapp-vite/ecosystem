@@ -1,6 +1,0 @@
-export * from './controller'
-export * from './generationValue'
-export * from './output'
-export * from './roots'
-export * from './sources'
-export type { Compiler, CompilerGenerateRequest, CompilerGenerateResult, CompilerSnapshot, CreateCompilerOptions } from 'weapp-tailwindcss/core'

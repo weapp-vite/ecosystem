@@ -4,14 +4,14 @@
   "version": "0.1.1",
   "description": "面向 Wevu 小程序的响应式组合式函数",
   "license": "MIT",
-  "homepage": "https://github.com/weapp-vite/weapp-vite#readme",
+  "homepage": "https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/wevu-hooks#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/weapp-vite/weapp-vite.git",
+    "url": "git+https://github.com/weapp-vite/ecosystem.git",
     "directory": "packages-runtime/wevu-hooks"
   },
   "bugs": {
-    "url": "https://github.com/weapp-vite/weapp-vite/issues"
+    "url": "https://github.com/weapp-vite/ecosystem/issues"
   },
   "keywords": [
     "wevu",
@@ -44,7 +44,7 @@
     "lint": "eslint ."
   },
   "peerDependencies": {
-    "wevu": "workspace:*"
+    "wevu": "workspace:^"
   },
   "dependencies": {
     "@weapp-core/api": "workspace:*"

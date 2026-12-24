@@ -1,6 +1,0 @@
-{
-  "pages": ["pages/index/index", "pages/type-tags/index"],
-  "window": {
-    "navigationBarTitleText": "Issue 1417"
-  }
-}
