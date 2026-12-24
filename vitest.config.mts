@@ -4,7 +4,6 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import YAML from 'yaml'
-import { DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS } from './e2e/utils/devProcessCleanup/shutdown.ts'
 
 const ROOT_DIR = path.dirname(fileURLToPath(new URL(import.meta.url)))
 const WORKSPACE_FILE = path.resolve(ROOT_DIR, 'pnpm-workspace.yaml')
@@ -123,33 +122,7 @@ function resolveProjects(): string[] {
   return projects
 }
 
-const projects = [
-  {
-    extends: false,
-    test: {
-      name: 'e2e-hmr-infra',
-      // 冷启动外部工具在普通项目和串行构建结束后独占执行，不与其他项目争用预算。
-      sequence: { groupOrder: 300 },
-      maxWorkers: 1,
-      fileParallelism: false,
-      // 此项目仅验证模拟会话与 runner 基础设施；不能向其他单测项目传播真实 IDE 日志。
-      globalSetup: [path.resolve(ROOT_DIR, 'e2e/vitest.e2e.machine-lease.global-setup.ts')],
-      setupFiles: [path.resolve(ROOT_DIR, 'e2e/vitest.e2e.dev-process.setup.ts')],
-      // 真实子进程和冷身份检查分多阶段执行；保留各查询自己的预算，避免外层默认超时截断收尾。
-      testTimeout: 60_000,
-      hookTimeout: DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS,
-      include: [
-        'e2e/scripts/domAcceptanceReport/**/*.test.ts',
-        'e2e/scripts/hmrAcceptance/**/*.test.ts',
-        'e2e/scripts/suiteRunner/**/*.test.ts',
-        'e2e/utils/devtoolsTaskResources/nativeInventory/**/*.test.ts',
-        'e2e/utils/templateAcceptance/**/*.test.ts',
-      ],
-      exclude: ['**/node_modules/**', '**/.git/**'],
-    },
-  },
-  ...resolveProjects(),
-]
+const projects = resolveProjects()
 
 export default defineConfig(() => {
   return {

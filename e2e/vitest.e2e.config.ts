@@ -6,10 +6,6 @@ import { ensureIdeWarningReportEnv } from './utils/ideWarningReport.ts'
 import { resolveE2EMaxWorkers } from './utils/max-workers.ts'
 import { resolveVitestIncludePatterns } from './utils/vitestTargetFile.ts'
 
-const RETAIL_PARITY_TEST_PATH = path.resolve(
-  import.meta.dirname,
-  './ide/template-weapp-vite-wevu-tailwindcss-tdesign-retail-template.test.ts',
-)
 const DEVTOOLS_GLOBAL_SETUP = path.resolve(import.meta.dirname, './vitest.e2e.ide.global-setup.ts')
 
 ensureIdeWarningReportEnv()
@@ -22,7 +18,7 @@ export default defineConfig({
       path.resolve(import.meta.dirname, './ci/**/*.test.ts'),
       path.resolve(import.meta.dirname, './ide/**/*.test.ts'),
     ]),
-    exclude: [RETAIL_PARITY_TEST_PATH, ...excludedE2ETestPatterns()],
+    exclude: excludedE2ETestPatterns(),
     testTimeout: 36_000_000,
     globals: true,
     pool: 'threads',

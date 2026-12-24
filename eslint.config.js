@@ -44,11 +44,6 @@ export default await defineEslintConfig({
       '**/.wevu-config/**',
       'apps/**/project.config.json',
       'apps/**/project.private.config.json',
-      'e2e-apps/**/project.config.json',
-      'e2e-apps/**/project.private.config.json',
-      'e2e-apps/**/dist/**',
-      'e2e-apps/**/dist-*/**',
-      'e2e-apps/**/miniprogram_dist/**',
       '.qoder/**',
       'weapp-vite/**',
     ],
@@ -72,8 +67,6 @@ export default await defineEslintConfig({
       ...createMiniProgramRuntimeConfig({
         files: [
           ...miniProgramSourceFiles,
-          'e2e-apps/*/src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,vue}',
-          'templates/*/src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,vue}',
         ],
       }),
     }, {
@@ -94,8 +87,6 @@ export default await defineEslintConfig({
       files: [
         'packages-runtime/**/src/**/*.{js,ts,mjs,cjs,vue}',
         'apps/**/src/**/*.{js,ts,mjs,cjs,vue}',
-        'e2e-apps/**/src/**/*.{js,ts,mjs,cjs,vue}',
-        'templates/**/src/**/*.{js,ts,mjs,cjs,vue}',
       ],
       rules: {
         'e18e/prefer-object-has-own': 'off',

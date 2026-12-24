@@ -60,8 +60,7 @@
         "^test:pure"
       ],
       "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/vitest.coverage.ts"
+        "$TURBO_DEFAULT$"
       ],
       "outputs": []
     },

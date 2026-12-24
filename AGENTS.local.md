@@ -12,8 +12,8 @@
 - quick 只承担静态与适用配置/生成契约、直接变更和相邻单测、包级源码类型；`test:pure` 同样只运行直接相关范围。完整包测试、消费者、公开类型和 E2E 工具/runtime 通过 review / CI 的既有入口完成，不由 pre-push 扩大启动。生成 `AGENTS.md`、public skill 合约及其规则输入仍须执行对应 `agents:check` / `skills:check`，包含删除和 rename 旧端点。
 - 推送重试仅复用候选 SHA、基线、工具链、环境、拓扑和策略均一致且全部适用 quick 任务成功的本地回执；失败、取消、未执行或缺少适用 quick 任务结果的回执不可复用为成功。该回执不替代原生 CI 审批、完整消费者/公开类型检查及目标 runtime 验收；保留全部适用 CI 与后置汇总，不以 `--no-verify`、通用 skip 或本地 `partial` 宣称充分验证。
 - 只有专门执行全面测试时发现的修复，才沿用直接在同步后的最新 `main` 验证、提交和推送的授权；不得据此将独立 Issue 或功能任务改为主线直推。Issue 或功能任务自身的回归测试不触发此例外，仍须通过 worktree 和 PR 交付。
-- 全仓正式全面真实 IDE 验收（包括 `pnpm e2e:ide:gate`、`pnpm e2e:ide:full`、`pnpm e2e:ide:full:exhaustive` 及直接覆盖既定完整清单的 Vitest 运行）安排在 PR 合并到最新 `main` 后执行，作为合并后的全量验收，不作为该 PR 的合并前门槛。运行必须从仓库根目录的 `main` 工作树启动：先 `git fetch origin main`、`git switch main`、`git pull --ff-only origin main`，确认 `HEAD == origin/main` 且工作树干净；运行期间不得切换分支或修改源码。PR 合并前仍须在任务 worktree 完成目标改动对应的专项真实 IDE 验证，包括完整运行目标 Issue suite；worktree 允许启动和验收真实 DevTools，专项结果不得计为全仓全面验收。两种验证均保留全机同用户串行、机器租约、宿主身份、端口归属和项目清理门禁。
-- 修改 `packages/*/src/**` 或 `packages-runtime/*/src/**` 后，运行下游 app、headless 或 IDE 验证前必须先重建受影响 package 的 `dist`。
+- 全仓正式全面真实 IDE 验收（包括 `pnpm e2e:devtools` 及直接覆盖既定完整清单的 Vitest 运行）安排在 PR 合并到最新 `main` 后执行，作为合并后的全量验收，不作为该 PR 的合并前门槛。运行必须从仓库根目录的 `main` 工作树启动：先 `git fetch origin main`、`git switch main`、`git pull --ff-only origin main`，确认 `HEAD == origin/main` 且工作树干净；运行期间不得切换分支或修改源码。PR 合并前仍须在任务 worktree 完成目标改动对应的专项真实 IDE 验证，包括完整运行目标 Issue suite；worktree 允许启动和验收真实 DevTools，专项结果不得计为全仓全面验收。两种验证均保留全机同用户串行、机器租约、宿主身份、端口归属和项目清理门禁。
+- 修改 `weapp-vite/packages/*/src/**` 或 `packages-runtime/*/src/**` 后，运行下游 app、headless 或 IDE 验证前必须先重建受影响 package 的 `dist`。
 - 任何 E2E 入口都全机、同用户、跨 worktree 串行运行。启动前检查 DevTools、automator、dev-watch 和验证 server；只释放本任务明确登记且仍持有的资源。其他任务等待，手动项目和归属未知的实例保留；已核验的空闲共享宿主可按下述恢复条件正常重启。禁止按进程名、命令行子串或镜像名全局清理。发现问题时可先用 `--allow-failures`；最终验收保留每个正式 suite 的既定策略，要求全部计划内 task、case、checkpoint 完成，严格 suite 必须保持严格模式。局部筛选、partial 或未执行任务不能计为全量通过。
 - 真实 IDE E2E 默认使用本机已安装的最新 Stable，渠道和产品版本以实际应用元数据为准。启动前自动解析并固定具体 CLI，预检、启动、构建、连接和恢复共用同一安装；保留 `WEAPP_VITE_E2E_DEVTOOLS_CLI_PATH`、公共路径环境变量及旧 `cliPath` 固定行为。显式渠道或版本参数可覆盖继承配置，同层路径、渠道、版本冲突必须停止。
 - RC/nightly 只按用户明确选择执行，包括显式渠道、固定版本或安装路径；不得因测试失败自行换版。本地目标缺失、渠道未知或未登录时记录未完成，不静默回退、不绕过登录。用户可以明确接受官方最新 RC 作为本轮 Stable 等效验收目标，执行时必须选择官方 RC 安装，并在报告和 PR 说明中同时记录 `selectedChannel=rc`、实际 IDE 版本、官方 Stable 版本、官方 RC 版本、官方查询时间及等效验收授权。该结果只能表述为“用户授权的 RC 等效验收”，不能省略 RC 渠道或改写成 Stable 原生结果。官方版本查询用于更新提示和报告，离线失败不阻塞默认选择；仅 `--require-official-latest` 或 `WEAPP_VITE_E2E_REQUIRE_OFFICIAL_LATEST=1` 恢复所选渠道的严格官方最新版本检查。报告保留请求目标、实际安装、查询状态、实际 IDE 及基础库版本，不能用所选元数据代替 runtime 观察。
@@ -23,7 +23,7 @@
 - 启动失败不是终止全部 IDE 的授权。恢复、重试、超时和 teardown 共用会话资源所有权；不得删除全局 session、port-lease、登录数据或用户缓存目录。已退出的 CLI PID 不能作为宿主 PID 复用，清理应可重复调用且仅释放一次。
 - suite runner 的资源收尾必须分阶段执行：child scope/journal 清理失败时仍要独立尝试退出本任务已认领的 DevTools 宿主，并合并保留两类错误；不得因前一清理异常跳过宿主退出、吞掉首错或记录为已回收。
 - 不启动 IDE 的基础设施测试只共享外层机器互斥，不向普通单测 worker 发布真实 IDE journal。测试租约、嵌套 runner 或中断恢复时使用独立临时 state 与 journal，子进程显式继承同一测试状态目录；不能把测试记录挂到外层真实 IDE scope。环境隔离须原样恢复继承值，正式 IDE 的 journal、child scope 与清理门禁保持完整。
-- 涉及 IDE journal 或 managed ownership 的测试清理时，必须从 `packages/weapp-ide-cli` 的正式导出导入 `MANAGED_PROJECT_JOURNAL_ENV` 等共享常量；禁止从未导出的本地模块导入并依赖 `undefined` 触发默认 scope。测试 mock 必须显式覆盖 `process` scope 与 journal scope，并验证 CLI 子进程创建的 child journal 能递归释放，避免只清理父 scope 后残留受管项目、端口或 watcher。
+- 涉及 IDE journal 或 managed ownership 的测试清理时，必须从 `weapp-vite/packages/weapp-ide-cli` 的正式导出导入 `MANAGED_PROJECT_JOURNAL_ENV` 等共享常量；禁止从未导出的本地模块导入并依赖 `undefined` 触发默认 scope。测试 mock 必须显式覆盖 `process` scope 与 journal scope，并验证 CLI 子进程创建的 child journal 能递归释放，避免只清理父 scope 后残留受管项目、端口或 watcher。
 - 同一 fixture 的 suite 复用一个受管 IDE 项目窗口，切页使用 `reLaunch`。HMR 完整重载后若只需恢复协议连接，使用已有窗口 owner 和 endpoint 重连；`disconnect()` 只断开 WebSocket，不能随后再次启动 IDE。重连前后核对 journal、安装、宿主进程身份和端口，失败保留原 owner，不隐式编译、导航或改用新窗口。
 - 文件写出或协议重连成功不代表 IDE 自动重载完成。后续导航前等待可观察的新运行状态和页面就绪，保留原有导航次数与最终断言；不得用固定等待或重复导航掩盖重载竞争。HMR 验收同时核对实际页面数据、指定节点文本和可见性；`getCurrentPages()` 包装对象可能保留旧数据，出现分歧时先比较原生页面协议与真实渲染结果，再判断是否为 runtime 缺陷。
 - 创建启动意图前及实际派发 CLI 前均核对剩余预算，扣除已有退避与必经连接阶段；预算不足不得再开窗口。取消 CLI 不证明共享宿主已撤销请求。临时项目必须保留到当前会话及登记资源全部完成清理，即使启动尚未返回 session；清理失败时保留目录、journal 与机器租约供精确恢复。
@@ -39,7 +39,7 @@
 - bundle 断言只匹配稳定运行语义：扫描实际 emitted JS、公开 marker、相对路径和对象结构；不要绑定 `common.js`、hash、压缩变量名或内部 helper 名。
 - 构建产物持久化必须由 Vite/Rolldown emit/write 负责，不得使用手写 `writeFile` 绕过构建所有权。
 - Issue E2E 只使用用户提供的代码、fixture 和复现输入，不自行编写或合成代码替代用户场景；唯一允许为 E2E 宿主适配的配置改动是将 `project.config.json` 的 AppID 固定为我的通用 AppID `wxb3d842a4a7e3440d`，不得使用用户项目提供的 AppID。
-- 在 `e2e-apps/github-issues` 或等价 fixture 中保留原场景；Issue 只以真实 DevTools 的观察作为最终验收。覆盖主路径和至少一个关键边界，核对产物路径及其存在性，并比较 headless 与真实宿主行为。若未跑到目标断言，报告“未完成最终验收”，保留阻塞原因和替代覆盖；构建、类型、单测及 headless 不得冒充真实宿主通过。
+- 在 `weapp-vite/e2e-apps/github-issues` 或等价主仓 fixture 中保留原场景；Issue 只以真实 DevTools 的观察作为最终验收。覆盖主路径和至少一个关键边界，核对产物路径及其存在性，并比较 headless 与真实宿主行为。若未跑到目标断言，报告“未完成最终验收”，保留阻塞原因和替代覆盖；构建、类型、单测及 headless 不得冒充真实宿主通过。
 - 当真实 DevTools/automator 因登录、服务端口、模拟器启动、`App.getCurrentPage`/`getPageMetaByWebviewId` 协议异常或日志订阅等基础设施问题失败时，必须优先使用 Computer Use 操作本机微信开发者工具：读取当前 AX 状态，确认登录、项目窗口、模拟器和服务端口状态，必要时重新打开本测试项目、恢复服务端口或完成正常登录流程。应用仍在运行时，每次 UI 操作后重新读取 AX 状态并记录结果；正常退出后改按下述非激活核验条款检查。
 - 用户已授权 IDE 测试、故障修复或环境恢复时，该授权包含符合以下全部条件的正常退出并重开；不因宿主曾由手动启动或多个测试复用而反复请求确认。操作前重新核对显式 CLI 对应的安装、版本、宿主 PID 与启动时间；跨 worktree 检查确认没有其他任务运行中的 E2E、automator、dev-watch、验证 server 或借用连接，旧运行的机器租约已释放，当前任务登记的项目窗口均已确认回收；Computer Use 确认该安装所有窗口仅剩项目列表，没有手动项目、调试窗口、对话框或未保存工作。正常退出与重开全过程须取得并持有本次恢复的机器串行租约，取得后再次检查上述条件，防止检查与操作之间出现并发。已正常退出后失败的恢复，适用下述精确续行条款。任一前提不能核实，保留宿主并说明具体缺失证据；需要影响其他任务或手动项目时才另行确认。
 - 空闲共享宿主恢复只使用已读取的正常退出菜单和同一安装的正常启动入口，不强制终止共享进程，不清除 session、租约、登录数据或用户缓存，不换版，不改用户设置。出现保存或其他会影响用户工作的提示时停止，不自动丢弃内容；操作前若出现新窗口、连接或活动租约，重新检查前提。正常退出未完成时不升级为全局 kill。

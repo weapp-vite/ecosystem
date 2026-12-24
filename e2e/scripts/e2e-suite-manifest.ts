@@ -569,14 +569,12 @@ const CI_PR_PATTERNS = [
   'ci/request-clients-real.request-runtime.build.test.ts',
   'ci/runtime-provider.test.ts',
   'ci/shared-styles.build.test.ts',
-  'ci/template-e2e.utils.test.ts',
   'ci/template-multi-platform-sfc.hmr.test.ts',
   'ci/wevu-features.build.test.ts',
   'ci/wevu-jsx-tsx.build.test.ts',
   'ci/wevu-runtime.npm-platforms.test.ts',
   'ci/wevu-runtime.platform-dependency-modes.test.ts',
   'ci/wevu-runtime.platforms.test.ts',
-  'ci/wevu-runtime.utils.test.ts',
   'ci/wevu-subpackage-placement.build.test.ts',
 ] as const
 export const SKIP_CI_HMR_GUARD_ENV = 'WEAPP_VITE_E2E_CI_SKIP_HMR_GUARD'

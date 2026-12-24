@@ -1,4 +1,3 @@
-import type { RuntimePlatform } from '../wevu-runtime.utils'
 import { randomUUID } from 'node:crypto'
 import { fs } from '@weapp-core/shared/node'
 import path from 'pathe'
@@ -6,7 +5,7 @@ import { WEAPP_VITE_STATEFUL_HMR_CONTROL_KEY } from '../../weapp-vite/@weapp-cor
 import { renameAtomicFile } from './hmrAtomicRename'
 import { resolvePlatformMatrix } from './platform-matrix'
 
-export type { RuntimePlatform }
+export type RuntimePlatform = 'weapp' | 'alipay' | 'tt'
 
 /**
  * 支持的小程序平台列表
