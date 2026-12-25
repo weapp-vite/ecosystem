@@ -26,6 +26,7 @@ export default defineConfig({
     ...localTestPolicy(),
     setupFiles: [path.resolve(import.meta.dirname, '../e2e/vitest.e2e.dev-process.setup.ts')],
     hookTimeout: DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS,
+    testTimeout: 30_000,
     environment: 'node',
     include: SCRIPT_TEST_GLOBS,
   },

@@ -2,10 +2,11 @@ import { Buffer } from 'node:buffer'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 import { expect, it } from 'vitest'
 import { readArtifactDocuments } from './artifacts.mjs'
 
-it('selects all dated reports by a frozen pattern and exact count', async () => {
+it('selects all dated reports by a frozen pattern and exact count', async (ctx) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'benchmark-artifact-'))
   try {
     for (const name of ['2026-10-18-a', '2026-10-19-b']) {
@@ -21,7 +22,16 @@ it('selects all dated reports by a frozen pattern and exact count', async () => 
     await expect(readArtifactDocuments({ ...selector, file: 'index.json' }, download)).rejects.toThrow(/exactly one/u)
     await expect(readArtifactDocuments({ ...selector, filePattern: '../**/index.json' }, download)).rejects.toThrow(/relative/u)
     await expect(readArtifactDocuments({ ...selector, filePattern: '**/{a,b}.json' }, download)).rejects.toThrow(/support/u)
-    await symlink(path.join(directory, 'dom-acceptance'), path.join(directory, 'linked'))
+    try {
+      await symlink(path.join(directory, 'dom-acceptance'), path.join(directory, 'linked'))
+    }
+    catch (error) {
+      // Windows 无开发者模式/管理员权限时无法创建符号链接，跳过符号链接防护分支。
+      if (process.platform === 'win32' && error?.code === 'EPERM') {
+        ctx.skip()
+      }
+      throw error
+    }
     await expect(readArtifactDocuments(selector, download)).rejects.toThrow(/symlink/u)
     await expect(readArtifactDocuments({ artifact: 'reports', file: 'linked/2026-10-18-a/index.json' }, download)).rejects.toThrow(/symlink/u)
     expect(Buffer.isBuffer((await readArtifactDocuments({ artifact: 'reports', file: 'dom-acceptance/2026-10-18-a/index.json' }, download))[0])).toBe(true)

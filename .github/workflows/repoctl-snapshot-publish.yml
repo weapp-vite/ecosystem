@@ -13,7 +13,7 @@ defaults:
     shell: bash
 
 env:
-  SNAPSHOT_BUILDER_SHA256: e60533dd735c7a6874e97a4f678da19e853d59acecc8e773c09daaba0eed335f
+  SNAPSHOT_BUILDER_SHA256: 1a4bbfd78e33b55330aa7cf528a1b9c6ec985b1817b2669bb4406cd9ec5fa878
   SNAPSHOT_BUILDER_WORKFLOW: .github/workflows/repoctl-snapshot-build.yml
   SNAPSHOT_PUBLISHER_WORKFLOW: .github/workflows/repoctl-snapshot-publish.yml
   SNAPSHOT_BUILD_ENVIRONMENT: pr-ci-approval

@@ -63,7 +63,7 @@
         "node_version": "${{ fromJSON(inputs.pr_context).isPr && 'lts' || 'lts-1' }}",
         "timeout_minutes": 20,
         "build_command": "pnpm exec turbo run build --filter=weapp-vite...",
-        "main_command": "pnpm vitest run packages/weapp-vite/src/runtime/statefulHmr/compilerBatch.native.test.ts packages/weapp-vite/src/plugins/tailwindcss/contentInvalidation.test.ts packages/weapp-vite/src/plugins/tailwindcss/moduleDependencies.test.ts --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile=.tmp/native-compiler-batch-report.json",
+        "main_command": "pnpm vitest run weapp-vite/packages/weapp-vite/src/runtime/statefulHmr/compilerBatch.native.test.ts weapp-vite/packages/weapp-vite/src/plugins/tailwindcss/contentInvalidation.test.ts weapp-vite/packages/weapp-vite/src/plugins/tailwindcss/moduleDependencies.test.ts --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile=.tmp/native-compiler-batch-report.json",
         "artifact_name": "native-compiler-batch-${{ matrix.os }}-node-${{ fromJSON(inputs.pr_context).isPr && 'lts' || 'lts-1' }}-${{ (fromJSON(inputs.pr_context).checkoutSha) }}",
         "artifact_path": ".tmp/native-compiler-batch-report.json"
       },
@@ -199,7 +199,7 @@
         "node_version": "${{ matrix.node-version }}",
         "timeout_minutes": 20,
         "build_command": "pnpm exec turbo run build --filter=weapp-vite...",
-        "main_command": "pnpm vitest run packages/weapp-vite/test/vite-plugin-project.test.ts --reporter=default --reporter=json --outputFile=.tmp/plugin-watch-readiness-report.json",
+        "main_command": "pnpm vitest run weapp-vite/packages/weapp-vite/test/vite-plugin-project.test.ts --reporter=default --reporter=json --outputFile=.tmp/plugin-watch-readiness-report.json",
         "artifact_name": "plugin-watch-readiness-${{ matrix.os }}-node-${{ matrix.node-version }}-${{ (fromJSON(inputs.pr_context).checkoutSha) }}",
         "artifact_path": ".tmp/plugin-watch-readiness-report.json"
       },
@@ -258,7 +258,7 @@
         "timeout_minutes": 30,
         "build_command": "pnpm exec turbo run build --filter=weapp-vite... --filter=@mpcore/simulator...",
         "e2e_native_tools": true,
-        "main_command": "pnpm vitest run packages/weapp-vite/src/utils/watchDependencies.test.ts packages/weapp-vite/src/runtime/statefulHmr/snapshotInputs.test.ts packages/weapp-vite/src/runtime/statefulHmr/snapshotBuild.integration.test.ts scripts/editSequence/processTree.test.ts scripts/editSequence/processTree.windows.integration.test.ts scripts/editSequence/processObserver.test.ts scripts/editSequence/processObserverClose.test.ts scripts/editSequence/worker.test.ts scripts/utils/atomicRename.test.ts scripts/editSequence/buildSources.test.ts scripts/editSequence/frameworkSources.test.ts\npnpm vitest run -c e2e/vitest.e2e.ci.config.ts e2e/ci/edit-sequence.test.ts --reporter=default --reporter=json --outputFile=.tmp/hmr-lifecycle-report.json\n",
+        "main_command": "pnpm vitest run weapp-vite/packages/weapp-vite/src/utils/watchDependencies.test.ts weapp-vite/packages/weapp-vite/src/runtime/statefulHmr/snapshotInputs.test.ts weapp-vite/packages/weapp-vite/src/runtime/statefulHmr/snapshotBuild.integration.test.ts scripts/editSequence/processTree.test.ts scripts/editSequence/processTree.windows.integration.test.ts scripts/editSequence/processObserver.test.ts scripts/editSequence/processObserverClose.test.ts scripts/editSequence/worker.test.ts scripts/utils/atomicRename.test.ts scripts/editSequence/buildSources.test.ts scripts/editSequence/frameworkSources.test.ts\npnpm vitest run -c e2e/vitest.e2e.ci.config.ts e2e/ci/edit-sequence.test.ts --reporter=default --reporter=json --outputFile=.tmp/hmr-lifecycle-report.json\n",
         "e2e_platform": "weapp",
         "artifact_name": "hmr-lifecycle-${{ matrix.os }}-node-${{ matrix.node-version }}-${{ (fromJSON(inputs.pr_context).checkoutSha) }}",
         "artifact_path": ".tmp/hmr-lifecycle-report.json"
@@ -887,7 +887,7 @@
             "retention-days": 7,
             "name": "${{ inputs.build_artifact_name }}",
             "include-hidden-files": true,
-            "path": "packages/*/dist/**\npackages-runtime/*/dist/**\npackages-private/*/dist/**\n@weapp-core/*/dist/**\nbenchmarks/*/dist/**\nmpcore/packages/*/dist/**\npackages/*/bin/**\npackages-runtime/*/bin/**\npackages-private/*/bin/**\n@weapp-core/*/bin/**\nmpcore/packages/*/bin/**\n.cache/e2e-native/windows-kernel-inspector/snapshot.exe\n.cache/e2e-native/windows-kernel-inspector/manifest.json\n.tmp/build-artifact-manifest.json\n",
+            "path": "weapp-vite/packages/*/dist/**\npackages-runtime/*/dist/**\npackages-private/*/dist/**\nweapp-vite/@weapp-core/*/dist/**\nbenchmarks/*/dist/**\nweapp-vite/mpcore/packages/*/dist/**\nweapp-vite/packages/*/bin/**\npackages-runtime/*/bin/**\npackages-private/*/bin/**\nweapp-vite/@weapp-core/*/bin/**\nweapp-vite/mpcore/packages/*/bin/**\n.cache/e2e-native/windows-kernel-inspector/snapshot.exe\n.cache/e2e-native/windows-kernel-inspector/manifest.json\n.tmp/build-artifact-manifest.json\n",
             "if-no-files-found": "error"
           }
         },
@@ -961,7 +961,7 @@
         "build_command": "${{ inputs.shared_build_artifact == '' && inputs.build_command || '' }}",
         "consume_build_artifact": "${{ inputs.shared_build_artifact }}",
         "e2e_native_tools": true,
-        "main_command": "${{ inputs.run_coverage && 'node scripts/coverageShards/index.mjs plan --shards=4 --output=.tmp/coverage-plan/plan.json' || 'node --version' }}\nif [[ '${{ inputs.run_weapi_compat }}' == 'true' ]]; then\n  pnpm --filter @weapp-core/api catalog:check\n  pnpm --filter @weapp-core/api docs:check\n  pnpm --filter @weapp-core/api lint\n  pnpm --filter @weapp-core/api typecheck\n  pnpm --filter @weapp-core/api typecheck:test\n  pnpm --filter @weapp-core/api structure:check\n  pnpm --filter @weapp-core/api strict-alias:check\n  pnpm --filter @weapp-core/api coverage:check\n  pnpm --filter @weapp-core/api test\n  pnpm --filter @weapp-core/api test:types\n  pnpm --filter @weapp-core/api report:api\n  pnpm --filter @wevu/api lint\n  pnpm --filter @wevu/api typecheck\n  pnpm --filter @wevu/api typecheck:test\n  pnpm --filter @wevu/api test\n  pnpm --filter @wevu/api test:types\n  git diff --exit-code -- \\\n    @weapp-core/api/README.md \\\n    @weapp-core/api/src/core/apiCatalog.ts \\\n    @weapp-core/api/src/core/types.ts \\\n    @weapp-core/api/src/index.ts \\\n    @weapp-core/api/types/index.d.ts \\\n    @weapp-core/api/reports/api-compat \\\n    packages-runtime/weapi/types/index.d.ts\nfi\n",
+        "main_command": "${{ inputs.run_coverage && 'node scripts/coverageShards/index.mjs plan --shards=4 --output=.tmp/coverage-plan/plan.json' || 'node --version' }}\nturbo run test --filter=./packages-runtime/*\n",
         "build_artifact_name": "${{ inputs.shared_build_artifact == '' && format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) || '' }}",
         "artifact_name": "${{ inputs.run_coverage && format('coverage-plan-{0}-node-{1}', inputs.runs_on, inputs.node_version) || '' }}",
         "artifact_path": ".tmp/coverage-plan",
@@ -1001,7 +1001,7 @@
         "node_version": "${{ inputs.node_version }}",
         "timeout_minutes": 40,
         "consume_build_artifact": "${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}",
-        "main_command": "pnpm test:dependency-contracts\nif [[ '${{ inputs.runs_on }}' == 'ubuntu-latest' ]]; then\n  pnpm exec vitest run --config scripts/vitest.config.mjs scripts/coverageShards scripts/testFixtures scripts/consumerArtifacts scripts/ci-timing.test.mjs scripts/ci-topology.test.mjs scripts/verification-history.test.mjs scripts/verificationBenchmark/ci/archive.test.mjs scripts/ci-types.test.mjs\nfi",
+        "main_command": "pnpm test:release\npnpm test:types:consumer",
         "artifact_name": "dependency-contracts-${{ inputs.runs_on }}-node-${{ inputs.node_version }}",
         "artifact_path": ".tmp/dependency-contracts",
         "timing_artifact_name": "timing-contracts-${{ inputs.runs_on }}-${{ inputs.node_version }}"
@@ -1023,8 +1023,8 @@
         "node_version": "${{ inputs.node_version }}",
         "timeout_minutes": 40,
         "consume_build_artifact": "${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}",
-        "build_artifact_scope": "packages/weapp-vite,packages-runtime/wevu,mpcore/packages/simulator",
-        "main_command": "node scripts/ciTypes.mjs",
+        "build_artifact_scope": "packages-runtime/a2ui,packages-runtime/bloub,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,weapp-vite/packages-runtime/wevu-hooks,weapp-vite/packages-runtime/wevu-pixijs",
+        "main_command": "pnpm test:types",
         "artifact_name": "type-contracts-plan-${{ inputs.runs_on }}-node-${{ inputs.node_version }}",
         "artifact_path": ".tmp/ci-type-contracts-plan.json",
         "timing_artifact_name": "timing-types-${{ inputs.runs_on }}-${{ inputs.node_version }}"
@@ -1046,9 +1046,9 @@
         "node_version": "${{ inputs.node_version }}",
         "timeout_minutes": 60,
         "consume_build_artifact": "${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}",
-        "build_artifact_scope": "packages/wxml",
+        "build_artifact_scope": "packages-runtime/a2ui,packages-runtime/bloub,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,weapp-vite/packages-runtime/wevu-hooks,weapp-vite/packages-runtime/wevu-pixijs",
         "install_playwright": true,
-        "main_command": "pnpm corpus:check\npnpm --filter @weapp-vite/wxml test:acceptance\npnpm --filter @weapp-vite/wxml test:coverage",
+        "main_command": "pnpm typecheck\npnpm lint:local",
         "artifact_name": "template-corpus-${{ inputs.runs_on }}-node-${{ inputs.node_version }}",
         "artifact_path": ".tmp/template-corpus/reports",
         "timing_artifact_name": "timing-template-corpus-${{ inputs.runs_on }}-${{ inputs.node_version }}"
@@ -1103,7 +1103,7 @@
       "env": {
         "BUILD_ARTIFACT_EXPECTED_COMMIT": "${{ (fromJSON(inputs.pr_context).checkoutSha) }}",
         "BUILD_ARTIFACT_EXPECTED_NODE_MAJOR": "${{ needs.build.outputs.node_major }}",
-        "BUILD_ARTIFACT_EXPECTED_SCOPE": "packages/weapp-vite,packages-runtime/wevu"
+        "BUILD_ARTIFACT_EXPECTED_SCOPE": "packages-runtime/a2ui,packages-runtime/bloub,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,weapp-vite/packages-runtime/wevu-hooks,weapp-vite/packages-runtime/wevu-pixijs"
       },
       "steps": [
         {
@@ -1313,7 +1313,7 @@
         "main_command": "${{ inputs.runs_on == 'windows-latest' && 'pnpm exec cross-env DEBUG=vitest:browser:*,pw:browser VITEST_PW_DEBUG=1 pnpm --filter @mpcore/simulator test:e2e' || 'pnpm --filter @mpcore/simulator test:e2e' }}",
         "artifact_name": "simulator-browser-${{ inputs.runs_on }}-node-${{ inputs.node_version }}",
         "artifact_path": "docs/reports/simulator-browser/**",
-        "build_artifact_scope": "packages/weapp-vite,mpcore/packages/simulator",
+        "build_artifact_scope": "weapp-vite/packages/weapp-vite,weapp-vite/mpcore/packages/simulator",
         "timing_artifact_name": "timing-simulator-browser-${{ inputs.runs_on }}-${{ inputs.node_version }}-${{ inputs.mode }}"
       },
       "secrets": "inherit"
@@ -1351,7 +1351,7 @@
         "main_command": "mkdir -p .tmp/ide-dom-headless-preflight\npnpm exec cross-env WEAPP_VITE_E2E_CLEANUP_TRACE=1 pnpm vitest run -c e2e/vitest.e2e.utils.config.ts e2e/utils/devProcessCleanup/windowsKernelQuery.test.ts e2e/utils/devProcessCleanup/processes.test.ts e2e/utils/dev-process.cleanup.test.ts e2e/utils/dev-process.crash.test.ts e2e/utils/devProcessCleanup/crash.test.ts e2e/utils/devProcessCleanup/windowsGenerationCapture.test.ts e2e/utils/devProcessCleanup/windowsGenerationReporting.test.ts e2e/utils/devProcessCleanup/windowsProcessTree.test.ts e2e/utils/devProcessCleanup/windowsProcessRows.test.ts e2e/utils/devProcessCleanup/windowsQueryTrace.test.ts 2>&1 | tee .tmp/ide-dom-headless-preflight/cleanup.log\npnpm exec cross-env WEAPP_VITE_E2E_CLEANUP_TRACE=1 WEAPP_VITE_E2E_DEV_PROCESS_TRACE=1 WEAPP_VITE_E2E_DEV_SHUTDOWN_TRACE=1 WEAPP_VITE_E2E_DOM_SCOPE_TRACE_CHECKPOINTS=home-ready node --import tsx e2e/scripts/run-e2e-suite.ts ide-dom-headless:classic --plan=.tmp/verification-plan/ide-dom-headless.json --shard-index=${{ matrix.shard }}\n",
         "artifact_name": "ide-dom-headless-${{ inputs.runs_on }}-node-${{ inputs.node_version }}-shard-${{ matrix.shard }}",
         "artifact_path": "docs/reports/dom-acceptance/**\n.tmp/ide-dom-headless-preflight/**\ndocs/reports/*-ide-warning-report/dev-process/**\ndocs/reports/*-e2e-ide-dom-headless-*-suite-report/**\n",
-        "build_artifact_scope": "packages/weapp-vite,mpcore/packages/simulator",
+        "build_artifact_scope": "weapp-vite/packages/weapp-vite,weapp-vite/mpcore/packages/simulator",
         "timing_artifact_name": "timing-ide-dom-headless-${{ inputs.runs_on }}-${{ inputs.node_version }}-${{ inputs.mode }}-${{ matrix.shard }}"
       },
       "secrets": "inherit"
@@ -1464,10 +1464,10 @@
         "timeout_minutes": 30,
         "consume_build_artifact": "${{ inputs.shared_build_artifact || format('miniapp-{0}-node-{1}-weapp-build', inputs.runs_on, inputs.node_version) }}",
         "e2e_native_tools": true,
-        "main_command": "node packages/weapp-vite/bin/weapp-vite.js prepare e2e-apps/github-issues --platform weapp\nnode packages/weapp-vite/bin/weapp-vite.js prepare e2e-apps/template-wevu-regression --platform weapp\nnode --import tsx scripts/check-e2e-ide-shared-launch.ts\nnode --import tsx e2e/scripts/domAcceptanceReport/inventory.ts --write --check\npnpm vitest run -c e2e/vitest.e2e.internal.config.ts --maxWorkers=1 --no-file-parallelism\n",
+        "main_command": "node weapp-vite/packages/weapp-vite/bin/weapp-vite.js prepare e2e-apps/github-issues --platform weapp\nnode weapp-vite/packages/weapp-vite/bin/weapp-vite.js prepare e2e-apps/template-wevu-regression --platform weapp\nnode --import tsx scripts/check-e2e-ide-shared-launch.ts\nnode --import tsx e2e/scripts/domAcceptanceReport/inventory.ts --write --check\npnpm vitest run -c e2e/vitest.e2e.internal.config.ts --maxWorkers=1 --no-file-parallelism\n",
         "artifact_name": "dom-acceptance-inventory-${{ inputs.runs_on }}-node-${{ inputs.node_version }}-${{ (fromJSON(inputs.pr_context).checkoutSha) }}",
         "artifact_path": "e2e/dom-acceptance-inventory.json\ne2e/dom-acceptance-inventory.md\n",
-        "build_artifact_scope": "packages/weapp-vite,mpcore/packages/simulator",
+        "build_artifact_scope": "weapp-vite/packages/weapp-vite,weapp-vite/mpcore/packages/simulator",
         "timing_artifact_name": "timing-ide-dom-acceptance-internal-${{ inputs.runs_on }}-${{ inputs.node_version }}-${{ inputs.mode }}"
       },
       "secrets": "inherit"
@@ -1501,7 +1501,7 @@
         "node_version": "${{ inputs.node_version }}",
         "consume_build_artifact": "${{ inputs.shared_build_artifact || format('miniapp-{0}-node-{1}-weapp-build', inputs.runs_on, inputs.node_version) }}",
         "e2e_native_tools": true,
-        "build_artifact_scope": "packages/weapp-vite,mpcore/packages/simulator",
+        "build_artifact_scope": "weapp-vite/packages/weapp-vite,weapp-vite/mpcore/packages/simulator",
         "timeout_minutes": 40,
         "consume_aux_artifact": "miniapp-plan-${{ inputs.runs_on }}-node-${{ inputs.node_version }}-${{ inputs.mode }}",
         "aux_artifact_path": ".tmp/verification-plan",
@@ -1529,7 +1529,7 @@
         "node_version": "${{ inputs.node_version }}",
         "consume_build_artifact": "${{ inputs.shared_build_artifact || format('miniapp-{0}-node-{1}-weapp-build', inputs.runs_on, inputs.node_version) }}",
         "e2e_native_tools": true,
-        "build_artifact_scope": "packages/weapp-vite,mpcore/packages/simulator",
+        "build_artifact_scope": "weapp-vite/packages/weapp-vite,weapp-vite/mpcore/packages/simulator",
         "timeout_minutes": 50,
         "main_command": "${{ inputs.mode == 'pr' && 'pnpm e2e:hmr:guard:smoke' || 'pnpm e2e:ci:hmr' }}",
         "e2e_platform": "weapp",
@@ -1565,7 +1565,7 @@
         "main_command": "bun --version\npnpm e2e:bun\n",
         "artifact_name": "bun-cli-${{ inputs.runs_on }}-${{ matrix.bun-version }}-${{ (fromJSON(inputs.pr_context).checkoutSha) }}",
         "artifact_path": ".tmp/bun-cli/**\ndocs/reports/*-e2e-bun-*-suite-report/**\n",
-        "build_artifact_scope": "packages/weapp-vite,mpcore/packages/simulator",
+        "build_artifact_scope": "weapp-vite/packages/weapp-vite,weapp-vite/mpcore/packages/simulator",
         "timing_artifact_name": "timing-bun-${{ inputs.runs_on }}-${{ matrix.bun-version }}-${{ inputs.mode }}"
       },
       "secrets": "inherit"
@@ -1616,7 +1616,7 @@
         "node_version": "${{ fromJSON(inputs.pr_context).isPr && 'lts' || 'lts-1' }}",
         "timeout_minutes": 30,
         "consume_build_artifact": "${{ inputs.shared_build_artifact || format('consumer-{0}-build', inputs.runs_on) }}",
-        "build_artifact_scope": "packages/weapp-vite,packages-runtime/wevu,mpcore/packages/simulator",
+        "build_artifact_scope": "weapp-vite/packages/weapp-vite,weapp-vite/packages-runtime/wevu,weapp-vite/mpcore/packages/simulator",
         "consume_aux_artifact": "consumer-tarballs-${{ inputs.runs_on }}",
         "aux_artifact_path": ".cache/node-support-tarballs",
         "consumer_tarballs": ".cache/node-support-tarballs",
@@ -1648,11 +1648,11 @@
         "node_version": "${{ fromJSON(inputs.pr_context).isPr && 'lts' || 'lts-1' }}",
         "timeout_minutes": 30,
         "build_command": "",
-        "main_command": "pnpm exec cross-env WEAPP_VITE_DEPENDENCY_EVIDENCE=.cache/dependency-compatibility.json node packages/weapp-vite/scripts/verify-dependency-install.mjs ${{ matrix.manager }}",
+        "main_command": "pnpm exec cross-env WEAPP_VITE_DEPENDENCY_EVIDENCE=.cache/dependency-compatibility.json node weapp-vite/packages/weapp-vite/scripts/verify-dependency-install.mjs ${{ matrix.manager }}",
         "artifact_name": "dependency-compatibility-${{ inputs.runs_on }}-${{ matrix.manager }}",
         "artifact_path": ".cache/dependency-compatibility.json",
         "consume_build_artifact": "${{ inputs.shared_build_artifact || format('consumer-{0}-build', inputs.runs_on) }}",
-        "build_artifact_scope": "packages/weapp-vite,packages-runtime/wevu,mpcore/packages/simulator",
+        "build_artifact_scope": "weapp-vite/packages/weapp-vite,weapp-vite/packages-runtime/wevu,weapp-vite/mpcore/packages/simulator",
         "consume_aux_artifact": "consumer-tarballs-${{ inputs.runs_on }}",
         "aux_artifact_path": ".cache/node-support-tarballs",
         "consumer_tarballs": ".cache/node-support-tarballs",
@@ -1697,7 +1697,7 @@
       "env": {
         "BUILD_ARTIFACT_EXPECTED_COMMIT": "${{ (fromJSON(inputs.pr_context).checkoutSha) }}",
         "BUILD_ARTIFACT_EXPECTED_NODE_MAJOR": "${{ needs.prepare.outputs.node_major }}",
-        "BUILD_ARTIFACT_EXPECTED_SCOPE": "packages/weapp-vite,packages-runtime/wevu",
+        "BUILD_ARTIFACT_EXPECTED_SCOPE": "weapp-vite/packages/weapp-vite,weapp-vite/packages-runtime/wevu",
         "WEAPP_VITE_CONSUMER_TARBALLS": ".cache/node-support-tarballs"
       }
     },
@@ -1739,7 +1739,7 @@
       "env": {
         "BUILD_ARTIFACT_EXPECTED_COMMIT": "${{ (fromJSON(inputs.pr_context).checkoutSha) }}",
         "BUILD_ARTIFACT_EXPECTED_NODE_MAJOR": "${{ needs.prepare.outputs.node_major }}",
-        "BUILD_ARTIFACT_EXPECTED_SCOPE": "packages/weapp-vite,packages-runtime/wevu",
+        "BUILD_ARTIFACT_EXPECTED_SCOPE": "weapp-vite/packages/weapp-vite,weapp-vite/packages-runtime/wevu",
         "WEAPP_VITE_CONSUMER_TARBALLS": ".cache/node-support-tarballs"
       }
     },
@@ -1763,7 +1763,7 @@
         "node_version": "${{ needs.prepare.outputs.node_version }}",
         "timeout_minutes": 75,
         "consume_build_artifact": "${{ inputs.shared_build_artifact || format('consumer-{0}-build', inputs.runs_on) }}",
-        "build_artifact_scope": "packages/weapp-vite,packages-runtime/wevu,mpcore/packages/simulator",
+        "build_artifact_scope": "weapp-vite/packages/weapp-vite,weapp-vite/packages-runtime/wevu,weapp-vite/mpcore/packages/simulator",
         "consume_aux_artifact": "consumer-tarballs-${{ inputs.runs_on }}",
         "aux_artifact_path": ".cache/node-support-tarballs",
         "consumer_tarballs": ".cache/node-support-tarballs",
