@@ -79,7 +79,7 @@ it('keeps the repoctl-managed release workflow aligned with the current contract
     'group': `npm-release-${githubExpression('github.ref')}`,
     'cancel-in-progress': false,
   })
-  assert.equal(gate?.if, githubExpression('github.repository == \'weapp-vite/weapp-vite\''))
+  assert.equal(gate?.if, githubExpression('github.repository == \'weapp-vite/ecosystem\''))
   assert.deepEqual(gate?.permissions, { contents: 'read' })
   assert.deepEqual(gate?.outputs, {
     required: githubExpression('steps.gate.outputs.required'),
@@ -106,7 +106,7 @@ it('keeps the repoctl-managed release workflow aligned with the current contract
   const planningInstall = gate?.steps?.find(step => step.name === 'Install planning dependencies without lifecycle scripts')
   assert.equal(planningInstall?.run, 'pnpm install --frozen-lockfile --ignore-scripts')
   assert.ok(gate?.steps?.indexOf(planningInstall!) < gate?.steps?.indexOf(gateDecision!))
-  assert.equal(job?.if, githubExpression(`!cancelled() && github.repository == 'weapp-vite/weapp-vite' && github.event_name != 'schedule' && inputs.mode != 'nightly' && inputs.mode != 'oidc-audit' && inputs.mode != 'bootstrap' && needs.native-publication-gate.result == 'success' && (needs.native-addon-build.result == 'success' || (needs.native-addon-build.result == 'skipped' && needs.native-publication-gate.outputs.build != 'true'))`))
+  assert.equal(job?.if, githubExpression(`!cancelled() && github.repository == 'weapp-vite/ecosystem' && github.event_name != 'schedule' && inputs.mode != 'nightly' && inputs.mode != 'oidc-audit' && inputs.mode != 'bootstrap' && needs.native-publication-gate.result == 'success' && (needs.native-addon-build.result == 'success' || (needs.native-addon-build.result == 'skipped' && needs.native-publication-gate.outputs.build != 'true'))`))
   assert.equal(job?.['runs-on'], 'ubuntu-latest')
   assert.deepEqual(job?.needs, ['native-publication-gate', 'native-addon-build'])
   assert.equal(nativeBuild?.needs, 'native-publication-gate')

@@ -25,25 +25,7 @@ const reportGuards = {
     || (github.event_name == 'workflow_run'
     && github.event.workflow_run.path == '.github/workflows/ci-pr.yml'
     && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_dispatch'))`,
-  performance: `github.repository == 'weapp-vite/weapp-vite'
-    && ((github.event_name == 'workflow_run'
-    && contains(fromJSON('["CI Performance","Wevu Runtime Size"]'), github.event.workflow_run.name)
-    && github.event.workflow_run.event == 'workflow_dispatch')
-    || (github.event_name == 'workflow_run'
-    && ((github.event.workflow_run.path == '.github/workflows/ci-performance.yml'
-    && github.event.workflow_run.event == 'workflow_dispatch')
-    || (github.event.workflow_run.path == '.github/workflows/nightly-performance.yml'
-    && (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'schedule')))))`,
 }
-
-// 概览评论可以出现在失败运行上，但原生性能/体积报告仍只允许消费成功运行。
-const reportSourceGuard = `(github.event_name == 'workflow_run'
-  && github.event.workflow_run.path == '.github/workflows/ci-pr.yml'
-  && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_dispatch')
-  && github.event.workflow_run.conclusion == 'success')
-  || (github.event_name == 'workflow_dispatch'
-  && github.ref_type == 'branch'
-  && github.ref_name == github.event.repository.default_branch)`
 
 // PR CI refresh 只做原生完成报告，不发布独立诊断状态；状态回写仍保留给注册表内的手动运行。
 const reportStatusGuard = `(github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch)
@@ -133,9 +115,6 @@ function checkVerdictAdmission(job, profiles, policy, add) {
   ], job.steps)
 }
 
-/** 建议性任务复用已选检查的产物，只提供信号，不进入裁决依赖。 */
-const advisoryJobs = ['website-preview']
-
 /** 核对审批入口及依赖边界；新增任务必须显式登记，不能成为审批前的独立根节点。 */
 export function checkLocalAdmission({ policy, profiles, workflows }) {
   const results = []
@@ -164,7 +143,7 @@ export function checkLocalAdmission({ policy, profiles, workflows }) {
   }, pr.concurrency)
   const jobs = pr.jobs ?? {}
   const { approval = {}, plan = {}, ...validations } = jobs
-  add('单一审批后的任务清单', sorted([...Object.keys(profiles), 'documentation', 'verdict', 'macos', ...advisoryJobs]), sorted(Object.keys(validations)))
+  add('单一审批后的任务清单', sorted([...Object.keys(profiles), 'documentation', 'verdict', 'macos']), sorted(Object.keys(validations)))
   const closeWorkflow = workflows['ci-pr-close.yml'] ?? {}
   add('关闭事件独立 workflow 名称', 'PR close cleanup', closeWorkflow.name)
   add('关闭事件固定运行名', 'PR close cleanup', closeWorkflow['run-name'])
@@ -211,13 +190,6 @@ export function checkLocalAdmission({ policy, profiles, workflows }) {
     if (name === 'approval' || name === 'plan') {
       continue
     }
-    if (advisoryJobs.includes(name)) {
-      add(`${name} 复用已选中检查的产物`, sorted(['deploy-website', 'plan']), sorted(list(job.needs)))
-      add(`${name} 跟随所属检查的选择`, expression(`fromJSON(needs.plan.outputs.pr_context).selections['deploy-website']`), expression(job.if))
-      add(`${name} 使用独立的建议性流程`, './.github/workflows/validate-website-preview.yml', job.uses)
-      add(`${name} 验证流程存在`, true, Boolean(workflows['validate-website-preview.yml']?.on?.workflow_call))
-      continue
-    }
     if (isDeferred) {
       add(`${name} 等待全部其他检查`, deferredDependencies, sorted(list(job.needs)))
       // always() 仅用于越过被跳过（如 documentation）的依赖，仍需先由 plan 结果短路。
@@ -257,8 +229,6 @@ export function checkLocalAdmission({ policy, profiles, workflows }) {
   for (const [name, guard] of Object.entries(reportGuards)) {
     add(`${name} 报告准入条件`, expression(guard), expression(report.jobs?.[name]?.if))
   }
-  const reportSource = report.jobs?.report?.steps?.find(step => step.id === 'source')
-  add('原生报告来源仅消费成功运行', expression(reportSourceGuard), expression(reportSource?.if))
   const reportStatus = report.jobs?.report?.steps?.find(step => /manual PR statuses/iu.test(step.name ?? ''))
   add('手动状态回写排除 PR CI refresh', expression(reportStatusGuard), expression(reportStatus?.if))
   return results

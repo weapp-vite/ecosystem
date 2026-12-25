@@ -63,9 +63,9 @@ describe('manual PR target resolution', () => {
 
   it('declares an explicit macOS path policy separately from profile paths', async () => {
     const policy = resolvePrCheckPolicy(JSON.parse(await readFile(new URL('../../.github/pr-checks.json', import.meta.url), 'utf8')))
-    expect(policy.macosPaths).toContain('packages/ast-native/**')
+    expect(policy.macosPaths).toContain('scripts/dependencyContracts/support/nativeWatcher.mjs')
     expect(policy.macosPaths).toContain('.github/workflows/ci-pr-macos-*.yml')
-    expect(policy.macosPaths).toContain('packages/weapp-vite/src/runtime/watch/**')
+    expect(policy.macosPaths).toContain('scripts/ci/macos-*.mjs')
     expect(policy.macosPaths).toContain('.github/actions/**')
     expect(policy.macosPaths).not.toContain('.github/workflows/**')
   })
@@ -76,12 +76,10 @@ describe('manual PR target resolution', () => {
     const prSelected = file => Object.entries(policy.prProfiles)
       .filter(([name, profile]) => selected(name, profile, file))
       .map(([name]) => name)
-    for (const file of ['scripts/refresh-deepwiki/refresh-deepwiki.test.ts', 'scripts/refresh-deepwiki/refresh-deepwiki-workflow.test.ts']) {
+    for (const file of ['scripts/pr-actions/playwrightCache.test.mjs', 'scripts/prAdmission/local.test.mjs']) {
+      expect(prSelected(file)).toContain('ci')
       expect(prSelected(file)).toContain('ci-policy')
     }
-    expect(prSelected('scripts/pr-actions/playwrightCache.test.mjs')).toContain('ci-vite-host-consumer')
-    // ci-dimina 是手动验证任务（pr:false），只参与受保护运行的任务选择。
-    expect(selected('ci-dimina', policy.profiles['ci-dimina'], 'scripts/pr-actions/dimina-ci.test.ts')).toBe(true)
   })
 
   it('accepts at most one conservative fallback profile for unclassified inputs', () => {

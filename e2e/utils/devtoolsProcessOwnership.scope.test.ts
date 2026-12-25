@@ -11,7 +11,7 @@ import { createDevtoolsProjectJournal } from './devtoolsProcessOwnership'
 
 const mocks = vi.hoisted(() => ({ close: vi.fn(), windowClosed: vi.fn() }))
 vi.mock('execa', () => ({ execa: mocks.close }))
-vi.mock('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/windowsSelfIdentity', () => ({
+vi.mock('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/windowsSelfIdentity', () => ({
   readWindowsJournalWriterIdentity: async () => ({ pid: process.pid, executable: 'test-host', started: 'test-generation' }),
 }))
 vi.mock('@weapp-vite/devtools-runtime', async original => ({
@@ -19,7 +19,7 @@ vi.mock('@weapp-vite/devtools-runtime', async original => ({
   // 此处只验证真实磁盘 journal 的作用域，不获取用户会话的机器租约。
   withMachineE2ELease: async (run: () => Promise<unknown>) => await run(),
 }))
-vi.mock('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host', async original => ({
+vi.mock('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host', async original => ({
   ...await original<object>(),
   readManagedProcessIdentity: async (pid: number) => ({ pid, executable: 'test-host', started: 'test-generation' }),
   inspectManagedProjectHost: async () => ({ pid: process.pid, executable: 'test-host', started: 'test-generation' }),
@@ -27,7 +27,7 @@ vi.mock('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host', async 
   waitForManagedPortClosed: async () => {},
   assertManagedInstallation: async () => {},
 }))
-vi.mock('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/windowClose', () => ({
+vi.mock('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/windowClose', () => ({
   captureManagedWindowClose: async () => ({
     protocol: 'wechat-devtools-window-close-trace-v1',
     profileDir: 'selected-profile',

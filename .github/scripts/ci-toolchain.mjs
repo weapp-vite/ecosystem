@@ -70,17 +70,14 @@ export function supportedNodeMajors(policy) {
  * 导出给 workflow 的策略保持单表形状：支持线只有 `support` 一张表，不再派生
  * `preferred` / `minimum` 两份副本（选择器改成白名单后，workflow 侧已无任何消费，
  * 留着只会让「单表是唯一来源」重新退化成两份可漂移的表）。
- * `minimumFloor` 是最低支持线的最低版本，供需要在最低线上验证的步骤引用，避免硬编码 major 键；
- * 默认版本仍由 .node-version 与最高支持线的一致性约束保证。
+ * 默认版本由 .node-version 与最高支持线的一致性约束保证。
  */
 export function exportCiToolchain(policy) {
   const support = policy.node.support
-  const majors = supportedNodeMajors(policy)
   return selectCiPlatforms({ isPr: false, ciToolchain: {
     ...policy,
     node: {
       declaredOnlyMajors: policy.node.declaredOnlyMajors,
-      minimumFloor: support[String(majors[0])].minimum,
       support,
     },
   } }).ciToolchain

@@ -110,9 +110,9 @@ it('validates an older PR head without loading the validator from that head', as
     await execute('git', ['-c', 'user.name=Contract', '-c', 'user.email=contract@example.test', 'commit', '--quiet', '-m', 'Initial fixture'], { cwd: directory })
     const { stdout } = await execute('git', ['rev-parse', 'HEAD'], { cwd: directory })
     const headSha = stdout.trim()
-    const frozen = { ...context, headSha, selections: { 'ci-performance': true } }
+    const frozen = { ...context, headSha, driverSha: headSha, checkoutSha: headSha, selections: { 'ci-e2e': true } }
     const helper = fileURLToPath(new URL('../../.github/scripts/validate-job-pr-context.mjs', import.meta.url))
-    const result = await execute(process.execPath, [helper], { cwd: directory, env: { ...process.env, ...env, PR_PROFILE: 'ci-performance', PR_FROZEN_CONTEXT: JSON.stringify(frozen) } })
+    const result = await execute(process.execPath, [helper], { cwd: directory, env: { ...process.env, ...env, GITHUB_SHA: headSha, PR_PROFILE: 'ci-e2e', PR_FROZEN_CONTEXT: JSON.stringify(frozen) } })
     expect(result.stderr).toBe('')
   }
   finally {

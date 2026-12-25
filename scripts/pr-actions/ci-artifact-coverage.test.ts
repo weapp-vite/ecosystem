@@ -37,7 +37,7 @@ describe('CI artifact coverage', () => {
     const testIndex = commands.findIndex(command => command.includes('vitest.e2e.internal.config.ts'))
     expect(testIndex).toBeGreaterThanOrEqual(0)
     for (const fixture of ['github-issues', 'template-wevu-regression']) {
-      const prepareIndex = commands.indexOf(`node weapp-vite/packages/weapp-vite/bin/weapp-vite.js prepare e2e-apps/${fixture} --platform weapp`)
+      const prepareIndex = commands.indexOf(`node weapp-vite/packages/weapp-vite/bin/weapp-vite.js prepare weapp-vite/e2e-apps/${fixture} --platform weapp`)
       expect(prepareIndex).toBeGreaterThanOrEqual(0)
       expect(prepareIndex).toBeLessThan(testIndex)
     }
@@ -78,21 +78,11 @@ describe('CI artifact coverage', () => {
     }
     const consumers = [
       ['miniapp-platform-build-gate', 'e2e-workspace-build-ubuntu', 'e2e-workspace-ubuntu-weapp-build'],
-      ['web-project-builds', 'e2e-workspace-build-ubuntu', 'e2e-workspace-ubuntu-weapp-build'],
-      ['web-browser-smoke', 'e2e-workspace-build-ubuntu', 'e2e-workspace-ubuntu-weapp-build'],
-      ['workspace-hmr-pr', 'e2e-workspace-build-ubuntu', 'e2e-workspace-ubuntu-weapp-build'],
-      ['web-e2e-baseline-pr', 'e2e-workspace-build-macos', 'e2e-workspace-macos-weapp-build'],
     ] as const
     for (const [jobName, dependency, artifact] of consumers) {
       const job = workflow.jobs[jobName]
       expect(job.needs, jobName).toBe(dependency)
-      if (jobName === 'web-e2e-baseline-pr') {
-        expect(job.with?.consume_build_artifact, jobName).toContain('inputs.shared_macos_build_artifact')
-        expect(job.with?.consume_build_artifact, jobName).toContain(artifact)
-      }
-      else {
-        expect(job.with?.consume_build_artifact, jobName).toBe(artifact)
-      }
+      expect(job.with?.consume_build_artifact, jobName).toBe(artifact)
       expect(job.with?.build_command, jobName).toBeUndefined()
     }
   })
@@ -203,7 +193,7 @@ describe('CI artifact coverage', () => {
 
   it('shares the native tool producer across Miniapp consumers and keeps unrelated browser tests opt out', async () => {
     const workflow = await readWorkflow('reusable-miniapp-platform.yml')
-    for (const jobName of ['build', 'ide-dom-headless', 'ide-dom-acceptance-internal', 'miniapp', 'hmr', 'bun-cli']) {
+    for (const jobName of ['build', 'ide-dom-headless', 'ide-dom-acceptance-internal', 'miniapp']) {
       expect(workflow.jobs[jobName].with?.e2e_native_tools, jobName).toBe(true)
     }
     expect(workflow.jobs['simulator-browser'].with?.e2e_native_tools).toBeUndefined()
@@ -219,37 +209,12 @@ describe('CI artifact coverage', () => {
     }
   })
 
-  it('prepares native tools for direct Windows E2E diagnostics as well as restored Bun consumers', async () => {
+  it('prepares native tools for direct Windows E2E diagnostics', async () => {
     const workflow = await readWorkflow('validate-ci-e2e.yml')
-    for (const jobName of ['windows-dev-cleanup-diagnostic', 'windows-native-runtime-cleanup-diagnostic', 'windows-startup-fallback-diagnostic', 'runtime-publication-diagnostic', 'lifecycle-diagnostic', 'shared-layout-windows-diagnostic', 'shared-compiler-hosts', 'bun-build-diagnostic', 'bun-cli']) {
+    for (const jobName of ['windows-dev-cleanup-diagnostic', 'windows-native-runtime-cleanup-diagnostic']) {
       expect(workflow.jobs[jobName].with?.e2e_native_tools, jobName).toBe(true)
     }
-    for (const jobName of ['native-compiler-batch-diagnostic', 'plugin-watch-readiness-diagnostic', 'windows-process-narrow-diagnostic']) {
-      expect(workflow.jobs[jobName].with?.e2e_native_tools, jobName).toBeUndefined()
-    }
-  })
-
-  it('prepares native tools for the standalone Windows process identity probe', async () => {
-    const workflow = await readWorkflow('windows-process-identity-probe.yml')
-    for (const jobName of ['writer-full-build', 'writer-full-dom', 'provider-cleanup', 'process-row-contract']) {
-      expect(workflow.jobs[jobName].with?.e2e_native_tools, jobName).toBe(true)
-    }
-    const steps = workflow.jobs['self-writer-check'].steps ?? []
-    const buildIndex = steps.findIndex(step => step.name === 'Build private Windows E2E native tools')
-    expect(steps[buildIndex]?.run).toBe('pnpm e2e:build-tools')
-    expect(buildIndex).toBeGreaterThan(steps.findIndex(step => step.name === 'Prepare E2E bridge dependencies'))
-    expect(buildIndex).toBeLessThan(steps.findIndex(step => step.name === 'Verify isolated E2E journal and bridge contracts'))
-    expect(buildIndex).toBeLessThan(steps.findIndex(step => step.name === 'Diagnose stateful cleanup with the existing DOM manifest'))
-  })
-
-  it.each(['web-e2e-baseline-pr', 'web-e2e-baseline-full'])('retains Web failure diagnostics alongside the existing visual artifacts in %s', async (jobName) => {
-    const workflow = await readWorkflow('ci-e2e.yml')
-    expect(splitPatterns(workflow.jobs[jobName].with?.artifact_path)).toEqual([
-      '.tmp/web-runtime-visual/**',
-      '.tmp/web-runtime-diagnostics/**',
-      '.tmp/uview-plus-compat/web/**',
-      '.tmp/wot-ui-compat/web/**',
-    ])
+    expect(workflow.jobs['windows-process-narrow-diagnostic'].with?.e2e_native_tools).toBeUndefined()
   })
 
   it('selects hidden reports without uploading unrelated temporary files', async () => {
@@ -259,12 +224,12 @@ describe('CI artifact coverage', () => {
     const workflows = readWorkflowGraph('ci-e2e.yml') as Map<string, Workflow>
     const reportPatterns = [...workflows.values()].flatMap(workflow => Object.values(workflow.jobs)).filter(job => job.with?.artifact_path).flatMap(job => splitPatterns(job.with?.artifact_path))
     const reports = [
-      '.tmp/hmr-lifecycle-report.json',
-      '.tmp/shared-hosts/artifacts.json',
-      '.tmp/workspace-hmr/.session/report.json',
-      '.tmp/web-runtime-diagnostics/issue-1029-sample/viewport.png',
-      '.tmp/web-runtime-diagnostics/issue-1029-sample/failure.json',
+      '.tmp/windows-process-narrow-report.json',
+      '.tmp/windows-native-runtime-cleanup/report.json',
+      '.tmp/ide-dom-headless-preflight/cleanup.log',
       'docs/reports/dom-acceptance/summary.json',
+      'docs/reports/simulator-browser/report.json',
+      'e2e/dom-acceptance-inventory.json',
     ]
     const unrelated = [
       '.env',

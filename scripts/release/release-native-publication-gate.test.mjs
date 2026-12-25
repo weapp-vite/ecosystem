@@ -67,7 +67,7 @@ async function createFixture({ pending, branch = 'main' } = {}) {
   git('config', 'commit.gpgsign', 'false')
   git('add', '.')
   git('commit', '-qm', 'chore: initial fixture')
-  git('remote', 'add', 'origin', 'https://github.com/weapp-vite/weapp-vite.git')
+  git('remote', 'add', 'origin', 'https://github.com/weapp-vite/ecosystem.git')
   git('update-ref', `refs/remotes/origin/${branch}`, 'HEAD')
   const env = {
     PATH: process.env.PATH,
@@ -75,7 +75,7 @@ async function createFixture({ pending, branch = 'main' } = {}) {
     GITHUB_EVENT_NAME: 'workflow_dispatch',
     GITHUB_REF: `refs/heads/${branch}`,
     GITHUB_REF_NAME: branch,
-    GITHUB_REPOSITORY: 'weapp-vite/weapp-vite',
+    GITHUB_REPOSITORY: 'weapp-vite/ecosystem',
     GITHUB_SHA: git('rev-parse', 'HEAD'),
     GITHUB_RUN_ID: '123',
     GITHUB_RUN_ATTEMPT: '1',

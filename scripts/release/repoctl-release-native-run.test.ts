@@ -3,7 +3,7 @@ import { selectNativeArtifacts } from '../../.github/scripts/release-native-run.
 import { nativeTargets } from '../nativeAddonPublication/targets.mjs'
 
 function releaseFixture() {
-  const repository = { full_name: 'weapp-vite/weapp-vite' }
+  const repository = { full_name: 'weapp-vite/ecosystem' }
   const run = {
     id: 101,
     repository,

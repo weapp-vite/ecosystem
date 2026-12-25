@@ -18,7 +18,7 @@ export function assertReleaseRecoveryInputs(env) {
     || mode !== 'publish'
     || env.GITHUB_EVENT_NAME !== 'workflow_dispatch'
     || env.GITHUB_REF !== 'refs/heads/main'
-    || env.GITHUB_REPOSITORY !== 'weapp-vite/weapp-vite'
+    || env.GITHUB_REPOSITORY !== 'weapp-vite/ecosystem'
   )) {
     throw new Error('Native artifact recovery requires a run ID and explicit publish source on main')
   }

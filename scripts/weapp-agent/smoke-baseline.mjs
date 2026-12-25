@@ -17,7 +17,7 @@ try {
   await writeFile(path.join(project, 'package.json'), JSON.stringify({ dependencies: { 'weapp-vite': '7.4.0' } }))
   await writeFile(path.join(project, 'weapp-acceptance.config.json'), JSON.stringify({ verification: [{ kind: 'build', command: process.execPath, args: ['-e', 'console.log("ok")'] }], acceptance: { requiredChecks: ['build'] } }))
   await writeFile(path.join(project, 'vite.config.ts'), 'throw new Error("Inspection must not evaluate Vite configuration")')
-  const cli = fileURLToPath(new URL('../../packages/weapp-vite/bin/weapp-vite.js', import.meta.url))
+  const cli = fileURLToPath(new URL('../../weapp-vite/packages/weapp-vite/bin/weapp-vite.js', import.meta.url))
   const inspection = JSON.parse(execFileSync(process.execPath, [cli, 'accept', project, '--inspect', '--json'], { encoding: 'utf8' }))
   assert.equal(inspection.modelRequired, false)
   service = await AcceptanceService.create(project, { trust: true })

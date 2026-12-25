@@ -133,7 +133,7 @@ it.each(['native', 'weapp'] as const)('closes a real %s host after stop races an
   const root = await mkdtemp(path.join(os.tmpdir(), 'native-runtime-restart-close-'))
   const release = path.join(root, 'release-config')
   const configFile = path.join(root, 'original.config.mjs')
-  const adapter = pathToFileURL(path.resolve(import.meta.dirname, '../../packages/weapp-vite/dist/vite.mjs')).href
+  const adapter = pathToFileURL(path.resolve(import.meta.dirname, '../../weapp-vite/packages/weapp-vite/dist/vite.mjs')).href
   const original = `
 import { existsSync } from 'node:fs'
 import process from 'node:process'

@@ -15,7 +15,7 @@ import { assignedVmRunnerJob, cancelRunAfterVmExit, orderVmJobCandidates, releas
 
 const execute = promisify(execFile)
 const sha = value => value.repeat(40)
-const repository = 'weapp-vite/weapp-vite'
+const repository = 'weapp-vite/ecosystem'
 const reviewers = ['sonofmagic', 'daguanren21', 'Airkro']
 const toolchain = exportCiToolchain(readCiToolchain())
 const readWorkflow = async name => parse(await readFile(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8'))
@@ -316,11 +316,11 @@ describe('macOS routing and runner boundary', () => {
         response.end(archive)
         return
       }
-      if (request.url === '/repos/weapp-vite/weapp-vite/actions/runs/123/artifacts?per_page=100&page=1') {
+      if (request.url === '/repos/weapp-vite/ecosystem/actions/runs/123/artifacts?per_page=100&page=1') {
         response.end(JSON.stringify({ artifacts: Array.from({ length: 100 }, (_, id) => ({ id, name: `artifact-${id}`, expired: false })) }))
         return
       }
-      if (request.url === '/repos/weapp-vite/weapp-vite/actions/runs/123/artifacts?per_page=100&page=2') {
+      if (request.url === '/repos/weapp-vite/ecosystem/actions/runs/123/artifacts?per_page=100&page=2') {
         response.end(JSON.stringify({ artifacts: [{ id: 101, name: 'pr-context', expired: false, size_in_bytes: archive.length, archive_download_url: `${baseUrl}/archive` }] }))
         return
       }

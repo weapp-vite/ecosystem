@@ -42,9 +42,6 @@ const supportMajors = Object.keys(policy.node.support).sort((left, right) => Num
 const supportMinimums = supportMajors.map(major => policy.node.support[major]!.minimum)
 const fixedNodeVersion = readFileSync(new URL('../.node-version', import.meta.url), 'utf8').trim()
 const frozenSetupSources = new Map([
-  ['verify-consumer-node-support', '${{ inputs.node_version }}'],
-  ['reusable-consumer-platform.yml/node-support-aggregate-v2', '${{ needs.prepare.outputs.node_version }}'],
-  ['reusable-consumer-platform.yml/consumer-aggregate-v2', '${{ needs.prepare.outputs.node_version }}'],
   ['reusable-node-command.yml/run', '${{ steps.toolchain.outputs.node-version }}'],
 ])
 
@@ -166,7 +163,6 @@ describe('ordinary CI Node setup before candidate installation', () => {
     // 两侧都必须真的被覆盖到，否则这条守卫会被悄悄架空。
     expect(checked).toContain('repo:lts')
     expect(checked).toContain('repo:lts-1')
-    expect(checked).toContain('official:lts/*')
     expect(checked).toContain('official:lts/-1')
   })
 
@@ -196,7 +192,7 @@ describe('ordinary CI Node setup before candidate installation', () => {
   })
 
   it('forbids workflow Node table lookups that the exported policy no longer provides', () => {
-    // 导出只剩 support 单表与 minimumFloor；引用已删除的 minimum / preferred / default 表
+    // 导出只剩 support 单表；引用已删除的 minimum / preferred / default 表
     // 会静默展开为空再回退默认版本，把策略缺口伪装成一次正常的基线运行。
     const root = new URL('../.github/', import.meta.url)
     const files = [
@@ -206,14 +202,10 @@ describe('ordinary CI Node setup before candidate installation', () => {
         .filter(file => file.endsWith('/action.yml'))
         .map(file => new URL(`actions/${file}`, root)),
     ]
-    let floorReferences = 0
     for (const file of files) {
       const text = readFileSync(file, 'utf8')
-      expect(text, file.href).not.toMatch(/ciToolchain\.node\.(?:minimum|preferred|default)\b/u)
-      floorReferences += (text.match(/ciToolchain\.node\.minimumFloor/gu) ?? []).length
+      expect(text, file.href).not.toMatch(/ciToolchain\.node\.(?:minimum|preferred|default|minimumFloor)\b/u)
     }
-    // 派生字段必须真的被消费，否则这条守卫与 minimumFloor 本身都会变成死代码。
-    expect(floorReferences).toBeGreaterThan(0)
   })
 
   it('reads the fixed version from the action checkout rather than the measured working directory', () => {
@@ -266,50 +258,16 @@ describe('ordinary CI Node setup before candidate installation', () => {
     expect(pnpm.outputs['node-version']!.value).toBe('${{ steps.toolchain.outputs.node-version }}')
     expect(pnpm.runs.steps.find(step => step.name === 'Freeze actual toolchain identity')!.if).toBe('inputs.freeze-toolchain == \'true\'')
     expect(pnpm.runs.steps.find(step => step.uses?.startsWith('pnpm/action-setup@'))!.with).toEqual({ package_json_file: '${{ inputs.package-json-file }}' })
-    // 矩阵作业共用一份 composite；本地 action 前必须先 checkout 到 workspace。
-    for (const [composite, jobs] of [
-      ['run-consumer-node-support-v2', ['node-support-v2', 'node-support-v2-node-24']],
-    ] as const) {
-      expect(setupNodeSteps(composite).find(step => step.uses === './.github/actions/verify-consumer-node-support')!.with).toEqual({ node_version: '${{ inputs.node_version }}' })
-      for (const job of jobs) {
-        expect(workflow('reusable-consumer-platform.yml').jobs[job]!.steps).toEqual([
-          { uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', with: { 'ref': '${{ (fromJSON(inputs.pr_context).checkoutSha) }}', 'persist-credentials': false } },
-          { uses: `./.github/actions/${composite}`, with: expect.objectContaining({ node_version: '${{ matrix.node }}' }) },
-        ])
-      }
-    }
-    const scaffold = workflow('validate-ci-create-weapp-vite.yml').jobs.smoke!.steps!.find(step => step.uses === './.github/actions/setup-frozen-job')!
-    expect(scaffold.with).toMatchObject({ 'node-version': '${{ matrix.node-version }}', 'cache': '', 'install-dependencies': 'false', 'freeze-toolchain': 'false' })
   })
 
   it('freezes only minimum support roles without resolving floating LTS versions', () => {
-    const consumer = workflow('reusable-consumer-platform.yml')
     const run = workflow('reusable-node-command.yml').jobs.run!
-    const prNodeSelector = `\${{ fromJSON(inputs.pr_context).isPr && 'lts' || 'lts-1' }}`
-    const consumerBuildArtifact = `\${{ inputs.shared_build_artifact || format('consumer-{0}-build', inputs.runs_on) }}`
-    const consumerBuildArtifactName = `\${{ inputs.shared_build_artifact == '' && format('consumer-{0}-build', inputs.runs_on) || '' }}`
-    expect(consumer.jobs.prepare!.with).toMatchObject({ node_version: prNodeSelector, resolve_node_support: true, include_previous_node_support: '${{ !fromJSON(inputs.pr_context).isPr }}' })
-    expect(consumer.jobs.contracts!.with).toMatchObject({ node_version: prNodeSelector, consume_build_artifact: consumerBuildArtifact })
-    expect(consumer.jobs['dependency-compatibility']!.with).toMatchObject({ node_version: prNodeSelector, consume_build_artifact: consumerBuildArtifact })
-    expect(consumer.jobs.prepare!.with?.build_artifact_name).toBe(consumerBuildArtifactName)
-    const supportAction = action('run-consumer-node-support-v2')
-    expect(supportAction.inputs.build_artifact.required).toBe(true)
-    expect(supportAction.runs.steps.find(step => step.uses?.startsWith('actions/download-artifact'))?.with?.name).toBe('${{ inputs.build_artifact }}')
-    for (const jobName of ['node-support-v2', 'node-support-v2-node-24'] as const) {
-      expect(consumer.jobs[jobName]!.steps?.[1].with?.build_artifact).toBe(consumerBuildArtifact)
-    }
     expect(workflow('validate-ci-policy.yml').jobs.policy!.strategy?.matrix['node-version']).toBe(`\${{ fromJSON(fromJSON(inputs.pr_context).isPr && '["lts"]' || '["lts","lts-1"]') }}`)
     expect(run.outputs).toMatchObject({
       node_version: '${{ steps.toolchain.outputs.node-version }}',
       node_support_matrix_26: '${{ steps.node-support-plan.outputs.matrix_26 }}',
       node_support_matrix_24: '${{ steps.node-support-plan.outputs.matrix_24 }}',
     })
-    expect(consumer.jobs['node-support-v2']!.strategy?.matrix).toEqual({ include: '${{ fromJSON(needs.prepare.outputs.node_support_matrix_26) }}' })
-    expect(consumer.jobs['node-support-v2-node-24']!.strategy?.matrix).toEqual({ include: '${{ fromJSON(needs.prepare.outputs.node_support_matrix_24) }}' })
-    // 较新支持线的整波结束后才开始上一条线；PR 只验证较新支持线。
-    expect(consumer.jobs['node-support-v2-node-24']!.if).toContain('!fromJSON(inputs.pr_context).isPr')
-    expect(consumer.jobs['node-support-v2-node-24']!.needs).toEqual(['vm-admission', 'prepare', 'node-support-v2'])
-    expect(consumer.jobs['node-support-aggregate-v2']!.needs).toEqual(['vm-admission', 'prepare', 'node-support-v2', 'node-support-v2-node-24'])
     expect(run.steps!.some(step => step.id?.startsWith('support-latest-'))).toBe(false)
     expect(run.steps!.some(step => step.uses === './.github/actions/setup-node' && String(step.with?.['node-version'] ?? '').startsWith('lts'))).toBe(false)
     expect(run.steps!.find(step => step.id === 'node-support-plan')).toMatchObject({
@@ -322,30 +280,6 @@ describe('ordinary CI Node setup before candidate installation', () => {
     for (const [source, version] of frozenSetupSources) {
       expect(setupNodeSteps(source).some(step => step.uses === './.github/actions/setup-node' && step.with?.['node-version'] === version)).toBe(true)
     }
-  })
-
-  it('keeps trusted comparison setup separate from measured manifests, locks and explicit installs', () => {
-    for (const name of ['candidate-performance.yml', 'nightly-performance.yml']) {
-      const steps = workflow(name).jobs.collect!.steps!
-      expect(steps.find(step => step.uses === './driver/.github/actions/setup-node-pnpm')!.with).toEqual({
-        'node-version': 'lts-1',
-        'install-dependencies': 'false',
-        'freeze-toolchain': 'false',
-        'package-json-file': 'driver/package.json',
-        'cache-dependency-path': 'driver/pnpm-lock.yaml',
-      })
-      expect(steps.filter(step => step.run?.startsWith('pnpm install')).map(step => step.run)).toEqual(Array.from({ length: 3 }).fill('pnpm install --frozen-lockfile --prefer-offline'))
-    }
-    const sizeSteps = workflow('validate-wevu-runtime-size.yml').jobs.measure!.steps!
-    const driver = sizeSteps.find(step => step.name === 'Check out frozen validation driver independently of the PR head')!
-    expect(driver.if).toBeUndefined()
-    expect(driver.with?.['sparse-checkout']).toContain('.node-version')
-    expect(sizeSteps.find(step => step.uses === './.tmp/pr-validation-driver/.github/actions/setup-node-pnpm')!.with).toMatchObject({
-      'package-json-file': 'head/package.json',
-      'cache-dependency-path': 'head/pnpm-lock.yaml\nbaseline/pnpm-lock.yaml\n',
-      'install-dependencies': 'false',
-      'freeze-toolchain': 'false',
-    })
   })
 
   it('allows external setup only at explicit checkout-free or upstream-owned boundaries', () => {
@@ -364,13 +298,8 @@ describe('ordinary CI Node setup before candidate installation', () => {
           if (upstream.has(name) || reporters.has(name)) {
             continue
           }
-          expect(`${name}/${jobName}`).toBeOneOf(['release.yml/bootstrap-publish', 'release.yml/bootstrap-verify', 'validate-ci-create-weapp-vite.yml/prepare'])
+          expect(`${name}/${jobName}`).toBeOneOf(['release.yml/bootstrap-publish', 'release.yml/bootstrap-verify'])
           const selector = String(step.with?.['node-version'])
-          // prepare 在 checkout 之前运行，无法使用本地 composite，只能由官方 action 解析 LTS 别名。
-          if (selector === 'lts/*') {
-            expect(`${name}/${jobName}`).toBe('validate-ci-create-weapp-vite.yml/prepare')
-            continue
-          }
           if (selector === 'lts/-1') {
             expect(`${name}/${jobName}`).toBeOneOf(['release.yml/bootstrap-publish', 'release.yml/bootstrap-verify'])
             continue

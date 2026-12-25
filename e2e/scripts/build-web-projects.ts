@@ -6,7 +6,7 @@ import { discoverWebProjects } from '../../scripts/web-project-matrix'
 import { withMachineE2ELease } from '../../weapp-vite/packages/devtools-runtime/src/lease/machine'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
-const CLI_PATH = fileURLToPath(new URL('../../packages/weapp-vite/dist/cli.mjs', import.meta.url))
+const CLI_PATH = fileURLToPath(new URL('../../weapp-vite/packages/weapp-vite/dist/cli.mjs', import.meta.url))
 const EXPECTED_ERROR_PATTERN = /withDefaults|defineProps|编译|compile/i
 
 interface BuildFailure {

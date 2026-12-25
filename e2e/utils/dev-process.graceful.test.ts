@@ -12,8 +12,8 @@ import { DevProcessGracefulShutdownError } from './devProcessCleanup/shutdown'
 import { startPackageScriptDevProcess } from './packageScriptDevProcess'
 import { assertTemplateDevConfigReleased } from './templateDevConfigRelease'
 
-const shutdownModule = new URL('../../packages/weapp-vite/src/devLifecycle/shutdown.ts', import.meta.url).href
-const ownerModule = new URL('../../packages/weapp-vite/src/runtime/classicIdeConfig/index.ts', import.meta.url).href
+const shutdownModule = new URL('../../weapp-vite/packages/weapp-vite/src/devLifecycle/shutdown.ts', import.meta.url).href
+const ownerModule = new URL('../../weapp-vite/packages/weapp-vite/src/runtime/classicIdeConfig/index.ts', import.meta.url).href
 const transports = ['node-ipc', 'package-script-eof'] as const
 type Transport = typeof transports[number]
 

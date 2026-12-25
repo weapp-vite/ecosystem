@@ -320,7 +320,7 @@ describe('native approval workflow graph', () => {
     expect(workflow.on.workflow_dispatch.inputs).toEqual(Object.fromEntries(['pr-number', 'head-sha', 'base-sha', 'merge-sha'].map(name => [name, { required: true, type: 'string' }])))
     expect(workflow.concurrency).toEqual({ 'group': 'pr-ci-${{ github.event.pull_request.number || inputs.pr-number || github.event.merge_group.head_sha || github.run_id }}', 'cancel-in-progress': true })
     expect(workflow.permissions).toEqual({ 'contents': 'read', 'pull-requests': 'read', 'actions': 'read' })
-    const { approval, plan, documentation, verdict, macos, 'website-preview': preview, ...checks } = workflow.jobs
+    const { approval, plan, documentation, verdict, macos, ...checks } = workflow.jobs
     expect(approval.environment).toBe('${{ github.event_name == \'pull_request\' && \'pr-ci-approval\' || \'\' }}')
     expect(approval.if).toContain('github.event_name == \'merge_group\'')
     expect(approval.needs).toBeUndefined()
@@ -345,15 +345,6 @@ describe('native approval workflow graph', () => {
     expect(macos.if).toContain('github.event_name != \'merge_group\'')
     expect(macos.steps.at(-1).run).toBe('node .github/scripts/macos-pr-ci.mjs wait')
     expect(verdict.needs).toContain('macos')
-    // 建议性任务复用构建产物，只提供信号，不能被裁决等待，也不能被当作独立验证入口。
-    expect(preview.needs).toEqual(['plan', 'deploy-website'])
-    expect(preview.if).toContain('selections[\'deploy-website\']')
-    expect(preview.uses).toBe('./.github/workflows/validate-website-preview.yml')
-    expect(verdict.needs).not.toContain('website-preview')
-    const previewFlow = await read('validate-website-preview.yml')
-    expect(previewFlow.on.workflow_call.inputs.pr_context).toEqual({ type: 'string', required: true })
-    expect(Object.values(previewFlow.permissions).every(permission => permission === 'read')).toBe(true)
-    expect(previewFlow.jobs.preview['continue-on-error']).toBe(true)
     for (const shared of ['.github/scripts/native-pr-workload.mjs', NATIVE_PR_WORKLOAD_PATH, '.github/actions/setup-frozen-job/action.yml']) {
       expect(alwaysPaths.some(pattern => matchesFilters([shared], [pattern])), shared).toBe(true)
     }
@@ -409,7 +400,7 @@ describe('native approval workflow graph', () => {
     expect(plan.steps.some(step => step.id === 'ci-toolchain')).toBe(false)
   })
 
-  it('isolates native performance feedback in the trusted completion reporter', async () => {
+  it('keeps the trusted completion reporter isolated per source run', async () => {
     const report = await read('ci-pr-status.yml')
     expect(report.on.workflow_run.workflows).toContain('PR CI')
     const job = report.jobs.report
@@ -421,10 +412,6 @@ describe('native approval workflow graph', () => {
       'group': 'manual-pr-status-${{ (github.event_name == \'workflow_run\' && github.event.workflow_run.event == \'workflow_dispatch\' && format(\'run-{0}\', github.event.workflow_run.id)) || github.event.workflow_run.head_sha || inputs.run-id || format(\'pr-{0}\', inputs.pr-number) }}',
       'cancel-in-progress': '${{ github.event_name == \'workflow_run\' }}',
     })
-    expect(report.jobs.performance.concurrency).toEqual({
-      'group': 'performance-report-${{ github.event.workflow_run.id }}',
-      'cancel-in-progress': false,
-    })
     // 概览评论只是附加诊断：下载与发布都不得让状态回写失败。
     const timing = job.steps.filter(step => /timing|overview/iu.test(step.name ?? ''))
     expect(timing.map(step => step.name)).toEqual(['Download timing evidence', 'Publish CI overview'])
@@ -432,10 +419,7 @@ describe('native approval workflow graph', () => {
     expect(timing[1].env.RUN_ID).toBe('${{ github.event.workflow_run.id }}')
     expect(timing.map(step => step['continue-on-error'])).toEqual([true, true])
     const downloads = job.steps.filter(step => step.uses?.startsWith('actions/download-artifact@') && step.with.path.startsWith('native-pr-artifacts/'))
-    expect(downloads.map(step => step.with.path)).toEqual(['native-pr-artifacts/pr-context', 'native-pr-artifacts/performance-smoke-report', 'native-pr-artifacts/wevu-runtime-size-report'])
-    const source = job.steps.find(step => step.id === 'source')
-    expect(source.run).toContain('node .github/scripts/publish-native-pr-report.mjs resolve')
-    expect(source.run).toContain('PR_STATUS_MODE')
+    expect(downloads).toEqual([])
     const mode = job.steps.find(step => step.id === 'mode')
     expect(mode.run).toBe('node .github/scripts/resolve-ci-pr-status-mode.mjs')
     expect(mode.if).toContain('github.event_name == \'workflow_dispatch\'')
@@ -443,12 +427,5 @@ describe('native approval workflow graph', () => {
     expect(manual.run).toContain('.github/scripts/reconcile-pr-status.mjs')
     expect(manual.run).toContain('.github/scripts/publish-pr-status.mjs')
     expect(manual.env.PR_STATUS_MODE).toBe('${{ steps.mode.outputs.mode }}')
-    // 概览评论可以在失败运行上写回，但原生性能/体积报告本身仍只消费成功运行。
-    expect(String(source.if)).toContain('conclusion == \'success\'')
-    expect(job.steps.indexOf(source)).toBeLessThan(job.steps.indexOf(downloads[0]))
-    for (const download of downloads) {
-      expect(download.if).toBe('steps.source.outputs.should_report == \'true\'')
-      expect(download.with['run-id']).toBe('${{ steps.source.outputs.run_id }}')
-    }
   })
 })

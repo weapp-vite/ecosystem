@@ -8,17 +8,6 @@ const workflows = [
   'ci.yml',
   'ci-policy.yml',
   'ci-e2e.yml',
-  'ci-create-weapp-vite.yml',
-  'ci-acceptance-http.yml',
-  'ci-acceptance.yml',
-  'ci-dimina.yml',
-  'ci-vite-host-consumer.yml',
-  'ci-vscode-extension.yml',
-  'ci-tutorial-e2e.yml',
-  'deploy-website.yml',
-  'native-addon-correctness.yml',
-  'ci-performance.yml',
-  'wevu-runtime-size.yml',
 ]
 const workflowRoot = path.resolve(import.meta.dirname, '../../.github/workflows')
 const readWorkflow = async name => parse(await readFile(path.join(workflowRoot, name), 'utf8'))
@@ -114,7 +103,7 @@ describe('manual PR workflow entry points', () => {
     expect(pending.if).toContain('context_available')
     const report = await readWorkflow('ci-pr-status.yml')
     expect(report.on.workflow_run.types).toEqual(['completed'])
-    for (const name of [...workflows, 'nightly-performance.yml']) {
+    for (const name of workflows) {
       expect(report.on.workflow_run.workflows).toContain((await readWorkflow(name)).name)
       expect((await readWorkflow(name)).permissions.statuses).not.toBe('write')
     }
@@ -134,25 +123,21 @@ describe('manual PR workflow entry points', () => {
       expect(identities.has(workflow.name), workflow.name).toBe(false)
       identities.set(workflow.name, `${profile}.yml`)
     }
-    expect((await readWorkflow('nightly-performance.yml')).name).toBe('Nightly Performance')
   })
 
   it('keeps the manual status workflow list aligned with the profile registry', async () => {
     const report = await readWorkflow('ci-pr-status.yml')
     const { profiles: declared } = JSON.parse(await readFile(path.resolve(import.meta.dirname, '../../.github/pr-checks.json'), 'utf8'))
     const prProfiles = Object.fromEntries(Object.entries(declared).filter(([, entry]) => entry?.pr !== false))
-    expect(new Set(report.on.workflow_run.workflows)).toEqual(new Set([...Object.values(prProfiles).map(entry => entry.name), 'Dimina Web Experiment', 'Nightly Performance', 'CI Performance', 'PR CI']))
+    expect(new Set(report.on.workflow_run.workflows)).toEqual(new Set([...Object.values(prProfiles).map(entry => entry.name), 'PR CI']))
   })
 
   it('retains scheduled checks and production push triggers', async () => {
-    for (const name of ['ci.yml', 'ci-policy.yml', 'ci-e2e.yml', 'ci-tutorial-e2e.yml', 'ci-create-weapp-vite.yml', 'nightly-performance.yml']) {
+    for (const name of ['ci.yml', 'ci-policy.yml', 'ci-e2e.yml']) {
       expect((await readWorkflow(name)).on.schedule, name).toHaveLength(1)
     }
-    expect((await readWorkflow('deploy-website.yml')).on).not.toHaveProperty('push')
     expect((await readWorkflow('repoctl-docs.yml')).on.push.branches).toEqual(['main'])
     expect((await readWorkflow('release.yml')).on.push.branches).toContain('main')
-    expect((await readWorkflow('ci-dimina.yml')).on.schedule).toHaveLength(1)
-    expect((await readWorkflow('ci-dimina.yml')).on).not.toHaveProperty('push')
   })
 
   it('preserves PR profiles while standalone checks keep their existing matrices', async () => {
@@ -164,22 +149,6 @@ describe('manual PR workflow entry points', () => {
     expect(ci.jobs['build-release-pr'].with).toMatchObject({ run_types: false, run_coverage: true })
     expect(ci.jobs['build-pr']).toBeUndefined()
     expect(ci.jobs['build-full']).toBeUndefined()
-    const tutorial = readWorkflowFixture('ci-tutorial-e2e.yml')
-    expect(tutorial.jobs['tutorial-e2e'].strategy.matrix.source).toContain(`fromJSON(fromJSON(inputs.pr_context).isPr && '["workspace"]'`)
-  })
-
-  it('keeps manual and PR website validation free of deployment credentials', async () => {
-    const workflow = readWorkflowFixture('deploy-website.yml')
-    const steps = workflow.jobs.website.steps
-    expect(steps.some(step => step.name === 'Deploy website to Cloudflare')).toBe(false)
-    expect(JSON.stringify(steps)).not.toContain('secrets.CLOUDFLARE')
-    const preview = await readWorkflow('validate-website-preview.yml')
-    const previewSteps = preview.jobs.preview.steps
-    expect(preview.jobs.preview['continue-on-error']).toBe(true)
-    expect(JSON.stringify(previewSteps)).not.toContain('secrets.CLOUDFLARE')
-    expect(previewSteps.find(step => step.name === 'Validate Cloudflare deployment without credentials').run)
-      .toBe('pnpm --filter website-weapp-vite deploy:preview:dry-run')
-    expect(steps.some(step => step.name === 'Validate Cloudflare deployment without credentials')).toBe(false)
   })
 
   it('resolves candidate identity from the frozen context before using it', async () => {

@@ -13,7 +13,7 @@ import { resolveRuntimeProviderName } from './runtimeProvider'
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../..')
 const BASE_APP_ROOT = path.resolve(WORKSPACE_ROOT, 'e2e-apps/base')
 const COMPANION_ROOT = path.resolve(WORKSPACE_ROOT, '.tmp/e2e-ide-hmr-companion')
-const CLI_PATH = path.resolve(WORKSPACE_ROOT, 'packages/weapp-vite/bin/weapp-vite.js')
+const CLI_PATH = path.resolve(WORKSPACE_ROOT, 'weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
 const INDEX_WXML = 'src/pages/index/index.wxml'
 const INDEX_TS = 'src/pages/index/index.ts'
 const INDEX_WXSS = 'src/pages/index/index.wxss'

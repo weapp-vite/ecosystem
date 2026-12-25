@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   cleanupProjects: vi.fn<(options: { journalPath: string, scope: string }) => Promise<void>>(),
 }))
 
-vi.mock('../../packages/devtools-runtime/src/lease/machine', async (original) => {
+vi.mock('../../weapp-vite/packages/devtools-runtime/src/lease/machine', async (original) => {
   const actual = await original<typeof import('../../weapp-vite/packages/devtools-runtime/src/lease/machine')>()
   return {
     ...actual,
@@ -38,12 +38,12 @@ vi.mock('../../packages/devtools-runtime/src/lease/machine', async (original) =>
     },
   }
 })
-vi.mock('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership', () => ({
+vi.mock('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership', () => ({
   MANAGED_PROJECT_JOURNAL_ENV: 'WEAPP_IDE_MANAGED_PROJECT_JOURNAL',
   cleanupManagedWechatProjects: mocks.cleanupProjects,
   readManagedWechatProjectRecords: async () => [],
 }))
-vi.mock('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host', async (original) => {
+vi.mock('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host', async (original) => {
   const actual = await original<typeof import('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host')>()
   return {
     ...actual,
@@ -56,7 +56,7 @@ vi.mock('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host', async 
     },
   }
 })
-vi.mock('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/windowsSelfIdentity', () => ({
+vi.mock('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/windowsSelfIdentity', () => ({
   readWindowsJournalWriterIdentity: async () => ({ pid: process.pid, executable: process.execPath, started: 'global-setup-test-generation' }),
 }))
 vi.mock('./devtoolsProcessOwnership', () => ({
@@ -251,7 +251,6 @@ describe('Vitest global setup owns its journal cleanup scope', { timeout: 15_000
     it.each([
       '../vitest.e2e.ci.config',
       '../vitest.e2e.ci.build-only.config',
-      '../vitest.e2e.hmr-guard.config',
     ])('starts %s with only the machine lease when native IDE inspection is unavailable', async (configPath) => {
       mocks.createJournal.mockRejectedValue(new Error('Native IDE inspection is unavailable'))
       const config = (await import(configPath)).default as { test: { globalSetup: string[] } }

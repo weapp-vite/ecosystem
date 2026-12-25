@@ -126,11 +126,11 @@ describe('manual PR commit status publication', () => {
     expect(await publishPrStatus(options)).toMatchObject({ context: 'Manual PR / CI Policy' })
   })
 
-  it('permits every registered manual profile and nightly performance', async () => {
+  it('permits every registered manual profile', async () => {
     const { profiles } = JSON.parse(readFileSync(new URL('../../.github/pr-checks.json', import.meta.url), 'utf8'))
     const entries = Object.entries(profiles).map(([profile, { name }]) => [name, profile])
-    expect(entries).toHaveLength(14)
-    for (const [name, file] of [...entries, ['Nightly Performance', 'nightly-performance']]) {
+    expect(entries).toHaveLength(3)
+    for (const [name, file] of entries) {
       const { options } = await harness({ source: { ...run, name, path: `.github/workflows/${file}.yml` } })
       expect(await publishPrStatus(options)).toMatchObject({ published: true, context: `Manual PR / ${name}` })
     }

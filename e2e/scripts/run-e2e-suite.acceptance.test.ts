@@ -51,18 +51,18 @@ describe('IDE full CLI acceptance policy', () => {
   })
 
   it('preserves explicitly excluded tasks as out-of-scope report entries', async () => {
-    vi.stubEnv('WEAPP_VITE_E2E_EXCLUDE_PROJECTS', 'uview-plus-compat,wot-ui-compat')
-    await runE2ESuiteCli(['ide-component-libraries'])
+    vi.stubEnv('WEAPP_VITE_E2E_EXCLUDE_PROJECTS', 'wevu-a2ui,wevu-json-render')
+    await runE2ESuiteCli(['ide-full'])
     const [, tasks, options] = vi.mocked(runTaskSuite).mock.calls[0]!
-    expect(tasks).toHaveLength(2)
-    expect(tasks.every(task => task.outOfScopeReason?.includes('WEAPP_VITE_E2E_EXCLUDE_PROJECTS'))).toBe(true)
+    expect(tasks).toHaveLength(4)
+    expect(tasks.filter(task => task.outOfScopeReason?.includes('WEAPP_VITE_E2E_EXCLUDE_PROJECTS'))).toHaveLength(2)
     expect(options?.reportContext?.plannedTasks).toEqual(tasks)
     const nestedTask = { label: 'nested-web', command: 'node', args: [] }
     expect(getTaskSpawnOptions(nestedTask).env?.WEAPP_VITE_E2E_EXCLUDE_PROJECTS)
-      .toBe('uview-plus-compat,wot-ui-compat')
+      .toBe('wevu-a2ui,wevu-json-render')
   })
 
-  it.each(['ide-full', 'ide-full:exhaustive', 'ide-dom-headless', 'ide-hmr', 'ide-hmr-headless'])('passes default strict policy for %s to the runner', async (mode) => {
+  it.each(['ide-full', 'ide-full:exhaustive', 'ide-dom-headless', 'ide-full:classic', 'ide-dom-headless:classic'])('passes default strict policy for %s to the runner', async (mode) => {
     await runE2ESuiteCli([mode])
     expect(runTaskSuite).toHaveBeenCalledOnce()
     const [, tasks, options] = vi.mocked(runTaskSuite).mock.calls[0]!
@@ -71,7 +71,7 @@ describe('IDE full CLI acceptance policy', () => {
   })
 
   it.each([
-    { args: ['--filter=app-lifecycle'], template: undefined },
+    { args: ['--filter=wevu-a2ui'], template: undefined },
     { args: ['--from=2'], template: undefined },
     { args: ['--shard-index=1', '--shard-total=2'], template: undefined },
     { args: [], template: 'weapp-vite-template' },
@@ -107,7 +107,7 @@ describe('IDE full CLI acceptance policy', () => {
   })
 
   it.each(['equals', 'separate'] as const)('dispatches only the selected runtime task with %s filter syntax', async (format) => {
-    const label = 'ide/native-property-delivery.runtime.test.ts'
+    const label = 'ide/wevu-a2ui.runtime.test.ts'
     const args = format === 'equals' ? [`--filter=${label}`] : ['--filter', label]
     await runE2ESuiteCli(['ide-full', ...args])
     expect(runTaskSuite).toHaveBeenCalledOnce()
@@ -126,7 +126,7 @@ describe('IDE full CLI acceptance policy', () => {
     ['--plan='],
     ['--shard-index'],
   ])('does not dispatch tasks for malformed options: %j', async (...args) => {
-    vi.stubEnv('WEAPP_VITE_E2E_TASK_FILTER', 'native-property')
+    vi.stubEnv('WEAPP_VITE_E2E_TASK_FILTER', 'wevu-a2ui')
     await expect(runE2ESuiteCli(['ide-full', ...args])).rejects.toThrow(/Unknown e2e suite option|requires a value/)
     expect(runTaskSuite).not.toHaveBeenCalled()
   })
@@ -165,7 +165,7 @@ describe('IDE full CLI acceptance policy', () => {
       expect(process.env.WEAPP_IDE_REQUIRE_OFFICIAL_LATEST).toBe('0')
       return 0
     })
-    await runE2ESuiteCli(['ide-full', '--filter', 'native-property-delivery.runtime.test.ts', '--devtools-channel', 'stable', '--require-official-latest', 'false'])
+    await runE2ESuiteCli(['ide-full', '--filter', 'wevu-a2ui.runtime.test.ts', '--devtools-channel', 'stable', '--require-official-latest', 'false'])
     expect(runTaskSuite).toHaveBeenCalledOnce()
     expect(process.env.WEAPP_VITE_E2E_DEVTOOLS_CHANNEL).toBe('nightly')
     expect(process.env.WEAPP_IDE_DEVTOOLS_CHANNEL).toBe('rc')

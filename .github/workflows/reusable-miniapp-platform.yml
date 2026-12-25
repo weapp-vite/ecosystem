@@ -238,8 +238,8 @@ jobs:
       consume_build_artifact: ${{ inputs.shared_build_artifact || format('miniapp-{0}-node-{1}-weapp-build', inputs.runs_on, inputs.node_version) }}
       e2e_native_tools: true
       main_command: |
-        node weapp-vite/packages/weapp-vite/bin/weapp-vite.js prepare e2e-apps/github-issues --platform weapp
-        node weapp-vite/packages/weapp-vite/bin/weapp-vite.js prepare e2e-apps/template-wevu-regression --platform weapp
+        node weapp-vite/packages/weapp-vite/bin/weapp-vite.js prepare weapp-vite/e2e-apps/github-issues --platform weapp
+        node weapp-vite/packages/weapp-vite/bin/weapp-vite.js prepare weapp-vite/e2e-apps/template-wevu-regression --platform weapp
         node --import tsx scripts/check-e2e-ide-shared-launch.ts
         node --import tsx e2e/scripts/domAcceptanceReport/inventory.ts --write --check
         pnpm vitest run -c e2e/vitest.e2e.internal.config.ts --maxWorkers=1 --no-file-parallelism
@@ -285,56 +285,4 @@ jobs:
       artifact_name: miniapp-e2e-ci-${{ inputs.mode }}-${{ inputs.runs_on }}-node-${{ inputs.node_version }}-shard-${{ matrix.shard }}
       artifact_path: docs/reports/*-e2e-ci-${{ inputs.mode }}-*-suite-report/**
       timing_artifact_name: timing-miniapp-${{ inputs.runs_on }}-${{ inputs.node_version }}-${{ inputs.mode }}-${{ matrix.shard }}
-    secrets: inherit
-  hmr:
-    name: Miniapp HMR Guard
-    needs:
-      - build
-    if: ${{ !cancelled() && (inputs.shared_build_artifact != '' || needs.build.result == 'success') && (inputs.mode == 'full' || inputs.runs_on == 'ubuntu-latest') }}
-    uses: ./.github/workflows/reusable-node-command.yml
-    with:
-      pr_context: ${{ inputs.pr_context }}
-      pr_profile: ci-e2e
-      e2e_exclude_projects: ${{ inputs.exclude_projects }}
-      runs_on: ${{ inputs.runs_on }}
-      node_version: '${{ inputs.node_version }}'
-      consume_build_artifact: ${{ inputs.shared_build_artifact || format('miniapp-{0}-node-{1}-weapp-build', inputs.runs_on, inputs.node_version) }}
-      e2e_native_tools: true
-      build_artifact_scope: weapp-vite/packages/weapp-vite,weapp-vite/mpcore/packages/simulator
-      timeout_minutes: 50
-      main_command: ${{ inputs.mode == 'pr' && 'pnpm e2e:hmr:guard:smoke' || 'pnpm e2e:ci:hmr' }}
-      e2e_platform: weapp
-      increase_ulimit: true
-      timing_artifact_name: timing-hmr-${{ inputs.runs_on }}-${{ inputs.node_version }}-${{ inputs.mode }}
-    secrets: inherit
-  bun-cli:
-    if: ${{ !cancelled() && (inputs.shared_build_artifact != '' || needs.build.result == 'success') && (!fromJSON(inputs.pr_context).isPr || (github.event_name == 'workflow_dispatch' && !contains(fromJSON('["pull_request","native_refresh"]'), fromJSON(inputs.pr_context).event))) }}
-    needs:
-      - build
-    name: Bun CLI (${{ matrix.bun-version }})
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ inputs.runs_on == fromJSON(inputs.pr_context).ciToolchain.runners.macos && fromJSON(inputs.pr_context).ciToolchain.parallel.macos || fromJSON(inputs.pr_context).ciToolchain.parallel.default }}
-      matrix:
-        bun-version: ${{ fromJSON(inputs.pr_context).ciToolchain.bun.matrix }}
-    uses: ./.github/workflows/reusable-node-command.yml
-    with:
-      pr_context: ${{ inputs.pr_context }}
-      pr_profile: ci-e2e
-      e2e_exclude_projects: ${{ inputs.exclude_projects }}
-      runs_on: ${{ inputs.runs_on }}
-      node_version: '${{ inputs.node_version }}'
-      bun_version: ${{ matrix.bun-version }}
-      timeout_minutes: 15
-      consume_build_artifact: ${{ inputs.shared_build_artifact || format('miniapp-{0}-node-{1}-weapp-build', inputs.runs_on, inputs.node_version) }}
-      e2e_native_tools: true
-      main_command: |
-        bun --version
-        pnpm e2e:bun
-      artifact_name: bun-cli-${{ inputs.runs_on }}-${{ matrix.bun-version }}-${{ (fromJSON(inputs.pr_context).checkoutSha) }}
-      artifact_path: |
-        .tmp/bun-cli/**
-        docs/reports/*-e2e-bun-*-suite-report/**
-      build_artifact_scope: weapp-vite/packages/weapp-vite,weapp-vite/mpcore/packages/simulator
-      timing_artifact_name: timing-bun-${{ inputs.runs_on }}-${{ matrix.bun-version }}-${{ inputs.mode }}
     secrets: inherit

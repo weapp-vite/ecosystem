@@ -113,20 +113,6 @@ it.each(['command', 'environment', 'failure policy'])('detects a candidate nativ
   expect(workflowTopology(workflow)).not.toEqual(expected)
 })
 
-it('keeps every composite of the node support waves frozen with the shared consumer verification commands', async () => {
-  const frozen = await readSnapshot()
-  const shared = '.github/actions/verify-consumer-node-support/action.yml'
-  expect(frozen[shared].using).toBe('composite')
-  const commands = frozen[shared].steps.filter(step => step.run).map(step => step.run)
-  expect(commands).toContain('node packages/weapp-vite/scripts/verify-dashboard-public-types.mjs')
-  expect(commands).toContain('node packages/weapp-vite/scripts/verify-vite-host-install.mjs wv')
-  for (const name of ['run-consumer-node-support-v2']) {
-    const delegates = frozen[`.github/actions/${name}/action.yml`].steps.filter(step => step.uses === './.github/actions/verify-consumer-node-support')
-    expect(delegates).toHaveLength(1)
-    expect(delegates[0].with).toEqual({ node_version: `\${{ inputs.node_version }}` })
-  }
-})
-
 /** 本地 composite 必须先由 checkout 落到 workspace，GitHub 才能在 job 起始时解析 action.yml。 */
 function localActionsBeforeCheckout(workflow) {
   const violations = []
@@ -155,9 +141,9 @@ it('loads every local composite action only after the workspace checkout', async
     }
   }
   expect(violations).toEqual([])
-  expect(localActionsBeforeCheckout({ jobs: { sample: { steps: [{ uses: './.github/actions/run-consumer-node-support-v2' }] } } }))
-    .toEqual(['sample ./.github/actions/run-consumer-node-support-v2'])
-  expect(localActionsBeforeCheckout({ jobs: { sample: { steps: [{ uses: 'actions/checkout@v7' }, { uses: './.github/actions/run-consumer-node-support-v2' }] } } }))
+  expect(localActionsBeforeCheckout({ jobs: { sample: { steps: [{ uses: './.github/actions/setup-node' }] } } }))
+    .toEqual(['sample ./.github/actions/setup-node'])
+  expect(localActionsBeforeCheckout({ jobs: { sample: { steps: [{ uses: 'actions/checkout@v7' }, { uses: './.github/actions/setup-node' }] } } }))
     .toEqual([])
 })
 

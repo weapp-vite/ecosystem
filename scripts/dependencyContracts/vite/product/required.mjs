@@ -21,7 +21,7 @@ function serialize() {
 const persist = () => writeFile(reportFile, serialize())
 try {
   // 从被测产品模块解析，不能由根目录的另一份 peer 版本继承豁免。
-  const require = createRequire(new URL('../../../../packages/weapp-vite/scripts/viteProductContracts/index.ts', import.meta.url))
+  const require = createRequire(new URL('../../../../weapp-vite/packages/weapp-vite/scripts/viteProductContracts/index.ts', import.meta.url))
   const viteManifestFile = require.resolve('vite/package.json')
   const vite = JSON.parse(await readFile(viteManifestFile, 'utf8'))
   const rolldown = JSON.parse(await readFile(createRequire(viteManifestFile).resolve('rolldown/package.json'), 'utf8'))

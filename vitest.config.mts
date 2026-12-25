@@ -179,7 +179,6 @@ const projects = [
       hookTimeout: DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS,
       include: [
         'e2e/scripts/domAcceptanceReport/**/*.test.ts',
-        'e2e/scripts/hmrAcceptance/**/*.test.ts',
         'e2e/scripts/suiteRunner/**/*.test.ts',
         'e2e/utils/devtoolsTaskResources/nativeInventory/**/*.test.ts',
         'e2e/utils/templateAcceptance/**/*.test.ts',

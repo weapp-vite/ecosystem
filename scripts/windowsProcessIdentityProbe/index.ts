@@ -240,7 +240,7 @@ try {
   if (!firstProvider) {
     throw new Error('First provider must be cim or candidate.')
   }
-  const source = readFileSync(new URL('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host.ts', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host.ts', import.meta.url), 'utf8')
   // eslint-disable-next-line no-template-curly-in-string -- 此处按源码模板字面量校验生产命令，不能替换成当前 PID。
   if (!source.includes(cimCommand(1).replace('ProcessId=1', 'ProcessId=${pid}'))) {
     throw new Error('The production CIM expression changed; review the diagnostic before running it.')

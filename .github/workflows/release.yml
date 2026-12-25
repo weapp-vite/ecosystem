@@ -77,7 +77,7 @@ permissions:
 jobs:
   native-publication-gate:
     name: Decide whether native packages need building
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' }}
+    if: ${{ github.repository == 'weapp-vite/ecosystem' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -175,7 +175,7 @@ jobs:
   release:
     needs: [native-publication-gate, native-addon-build]
     if: >-
-      ${{ !cancelled() && github.repository == 'weapp-vite/weapp-vite' &&
+      ${{ !cancelled() && github.repository == 'weapp-vite/ecosystem' &&
       github.event_name != 'schedule' && inputs.mode != 'nightly' && inputs.mode != 'oidc-audit' && inputs.mode != 'bootstrap' &&
       needs.native-publication-gate.result == 'success' &&
       (needs.native-addon-build.result == 'success' ||
@@ -544,7 +544,7 @@ jobs:
 
   oidc-audit:
     name: Audit npm OIDC
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' && github.event_name == 'workflow_dispatch' && inputs.mode == 'oidc-audit' }}
+    if: ${{ github.repository == 'weapp-vite/ecosystem' && github.event_name == 'workflow_dispatch' && inputs.mode == 'oidc-audit' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -636,7 +636,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   bootstrap-toolchain:
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' && github.event_name == 'workflow_dispatch' && inputs.mode == 'bootstrap' }}
+    if: ${{ github.repository == 'weapp-vite/ecosystem' && github.event_name == 'workflow_dispatch' && inputs.mode == 'bootstrap' }}
     uses: ./.github/workflows/reusable-repoctl-toolchain.yml
   bootstrap-publish:
     name: Publish bootstrap package
