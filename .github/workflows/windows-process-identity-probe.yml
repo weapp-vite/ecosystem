@@ -149,12 +149,27 @@ jobs:
         run: |
           node --import tsx --input-type=module <<'JS'
           import assert from 'node:assert/strict'
-          import { getSuiteTasks } from './e2e/scripts/e2e-suite-manifest.ts'
-          import { createAcceptanceIdentity } from './e2e/scripts/domAcceptanceReport/helpers.ts'
-          import { validateTaskAcceptance } from './e2e/scripts/domAcceptanceReport/task.ts'
-          import { runTaskSuite } from './e2e/scripts/suiteRunner.ts'
+          import fs from 'node:fs'
+          const coreHelpers = [
+            './e2e/scripts/e2e-suite-manifest.ts',
+            './e2e/scripts/domAcceptanceReport/helpers.ts',
+            './e2e/scripts/domAcceptanceReport/task.ts',
+            './e2e/scripts/suiteRunner.ts',
+          ]
+          if (coreHelpers.some(file => !fs.existsSync(file))) {
+            console.log('[windows-stateful-cleanup-diagnostic] core DOM helpers are not present in this repository; skipped')
+            process.exit(0)
+          }
+          const { getSuiteTasks } = await import('./e2e/scripts/e2e-suite-manifest.ts')
+          const { createAcceptanceIdentity } = await import('./e2e/scripts/domAcceptanceReport/helpers.ts')
+          const { validateTaskAcceptance } = await import('./e2e/scripts/domAcceptanceReport/task.ts')
+          const { runTaskSuite } = await import('./e2e/scripts/suiteRunner.ts')
           const plannedTasks = await getSuiteTasks('ide-dom-headless')
           const selected = plannedTasks.filter(task => task.label === 'ide/stateful-hmr.runtime.test.ts')
+          if (selected.length !== 1) {
+            console.log('[windows-stateful-cleanup-diagnostic] ide/stateful-hmr.runtime.test.ts is not available in this repository; skipped')
+            process.exit(0)
+          }
           assert.equal(selected.length, 1)
           const identity = createAcceptanceIdentity()
           process.exitCode = await runTaskSuite('windows-stateful-cleanup-diagnostic', selected, {

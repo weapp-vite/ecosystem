@@ -200,11 +200,12 @@ async function validateDistribution(sources, packageSkills, issues) {
     publicSkills: names,
   }).map(issue => `${CONSUMER_GUIDE}: ${issue}`))
 
+  // 模板定义属于核心仓 submodule，其技能集合由核心仓校验，ecosystem 只校验自身公开技能。
   if (!existsSync('packages/create-weapp-vite/src/templateDefinitions.json')) {
     return packageConfigs
   }
-  const templates = JSON.parse(await fs.readFile('packages/create-weapp-vite/src/templateDefinitions.json', 'utf8'))
-  const { generatedAgentGuidelines } = await import('../../packages/create-weapp-vite/src/generated/agents.ts')
+  const templates = JSON.parse(await fs.readFile('weapp-vite/packages/create-weapp-vite/src/templateDefinitions.json', 'utf8'))
+  const { generatedAgentGuidelines } = await import('../../weapp-vite/packages/create-weapp-vite/src/generated/agents.ts')
   for (const template of templates) {
     const selected = template.skills
     if (!Array.isArray(selected) || selected.some(name => !consumerSkills.includes(name))) {
@@ -217,7 +218,7 @@ async function validateDistribution(sources, packageSkills, issues) {
       issues.push(`${template.id}: unsupported template framework ${template.framework}`)
     }
     else if (selectedSkills.size !== selected.length || selectedSkills.size !== required.length || required.some(name => !selectedSkills.has(name))) {
-      issues.push(`${template.id}: ${template.framework} templates must select exactly ${required.join(', ')} without duplicates; set skills in packages/create-weapp-vite/src/templateDefinitions.json`)
+      issues.push(`${template.id}: ${template.framework} templates must select exactly ${required.join(', ')} without duplicates; set skills in weapp-vite/packages/create-weapp-vite/src/templateDefinitions.json`)
     }
     const guidance = generatedAgentGuidelines[template.id] ?? ''
     for (const name of names) {

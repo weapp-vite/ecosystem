@@ -64,6 +64,8 @@
     "e2e:ci:pr": "node --import tsx ./e2e/scripts/run-e2e-suite.ts ci-pr",
     "e2e:ci:full": "node --import tsx ./e2e/scripts/run-e2e-suite.ts ci-full",
     "e2e:ci:build-only": "vitest run -c ./e2e/vitest.e2e.ci.build-only.config.ts",
+    "e2e:bun": "node --import tsx ./e2e/scripts/run-e2e-suite.ts bun",
+    "e2e:web": "node --import tsx ./e2e/scripts/run-e2e-suite.ts web",
     "e2e:tutorial": "node --import tsx ./e2e/tutorials/run.ts",
     "e2e:tutorial:contract": "vitest run --config ./e2e/tutorials/vitest.config.ts",
     "e2e:platform:build": "vitest run -c ./e2e/vitest.e2e.platform-build.config.ts",

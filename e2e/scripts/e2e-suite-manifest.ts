@@ -153,6 +153,10 @@ export function getWebTasks(): SuiteTask[] {
   return []
 }
 
+export function getBunTasks(): SuiteTask[] {
+  return []
+}
+
 export async function getCiTasks(_options: SuiteTaskFactoryOptions = {}) {
   return ciTestTasks()
 }
@@ -403,6 +407,16 @@ export const E2E_SUITES: Record<string, E2ESuiteDefinition> = {
     name: 'ide-dom-headless:classic',
     description: '生态仓示例应用的严格 DOM 验收套件（classic 别名）',
     tasks: getIdeDomHeadlessTasks,
+  },
+  'bun': {
+    name: 'bun',
+    description: '核心仓 Bun CLI 套件占位（生态仓无 Bun 用例）',
+    tasks: getBunTasks,
+  },
+  'web': {
+    name: 'web',
+    description: '核心仓 Web 运行时套件占位（生态仓无 Web 用例）',
+    tasks: getWebTasks,
   },
   'full': {
     name: 'full',
