@@ -2,7 +2,7 @@ import type { WorkspacePackage } from './types.ts'
 
 /** 库源码边界与最终消费者分开；全局失效不能改变文件的真实 owner。 */
 export function isLibraryPackage(item: WorkspacePackage): boolean {
-  return /^(?:packages|packages-runtime|@weapp-core|mpcore\/packages)\//.test(item.directory)
+  return /^(?:weapp-vite\/)?(?:packages|packages-runtime|@weapp-core|mpcore\/packages)\//.test(item.directory)
 }
 
 /** 安装期 prepare 允许跳过，拥有源码的消费者验证必须在 dist 就绪后重新准备。 */

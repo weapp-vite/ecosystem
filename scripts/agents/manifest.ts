@@ -48,8 +48,6 @@ export const agentManifest: AgentManifest = {
   },
   documents: [
     { path: 'AGENTS.md', title: 'AGENTS Guidelines (Global Baseline)', layer: 'root' },
-    { path: 'packages/dashboard/AGENTS.md', title: 'AGENTS Guidelines for @weapp-vite/dashboard', layer: 'dashboard' },
-    { path: 'apps/dashboard-ui-lab/AGENTS.md', title: 'AGENTS Guidelines for dashboard-ui-lab', layer: 'dashboard-ui-lab' },
   ],
   templates: Object.fromEntries(templateNames.map(name => [name, {
     title: 'AGENTS Guidelines',
