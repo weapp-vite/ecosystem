@@ -1,5 +1,5 @@
 import type { ManagedWechatHostIdentity } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
-import type { ResolvedWechatDevtoolsTarget } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/index'
+import type { ResolvedWechatDevtoolsTarget } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget'
 import type { DevtoolsHostSnapshot } from './devtoolsHostLifecycle'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'

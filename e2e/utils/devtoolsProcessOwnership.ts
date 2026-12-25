@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
-import { cleanupManagedWechatProjects, isManagedWechatProjectFullyReleased, MANAGED_PROJECT_JOURNAL_ENV, readManagedWechatProjectRecords } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/index'
+import { cleanupManagedWechatProjects, isManagedWechatProjectFullyReleased, MANAGED_PROJECT_JOURNAL_ENV, readManagedWechatProjectRecords } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership'
 import { createManagedWechatProjectJournal } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal'
 import { scanDevtoolsProjectInventory } from './devtoolsProjectInventory'
 

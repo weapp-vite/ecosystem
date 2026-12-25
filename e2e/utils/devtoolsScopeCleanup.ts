@@ -1,6 +1,6 @@
 import type { MachineE2EChildScope } from '../../weapp-vite/packages/devtools-runtime/src/lease/machine'
 import path from 'node:path'
-import { cleanupManagedWechatProjects, isManagedWechatProjectFullyReleased, readManagedWechatProjectRecords } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/index'
+import { cleanupManagedWechatProjects, isManagedWechatProjectFullyReleased, readManagedWechatProjectRecords } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership'
 import { resolveManagedJournalScope } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/scope'
 
 async function assertDescendantJournal(parent: string, child: string) {

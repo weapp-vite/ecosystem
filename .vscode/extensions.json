@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "stylelint.vscode-stylelint"
+  ],
+  "unwantedRecommendations": [
+    "unifiedjs.vscode-mdx",
+    "mpxjs.mpx-official"
+  ]
+}

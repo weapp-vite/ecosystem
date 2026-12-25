@@ -10,8 +10,13 @@ const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const checker = path.join(repoRoot, 'scripts/check-changeset-frontmatter.mjs')
 const copiedFiles = [
   'lefthook.yml',
+  'scripts/gitHooks/rc.sh',
+  'scripts/gitHooks/xargs.mjs',
+  'scripts/gitHooks/commitMsg.mjs',
+  'scripts/fix-wechat-devtools-project-config-eof.mjs',
   'scripts/check-changeset-frontmatter.mjs',
   'scripts/changesetFrontmatter/input.mjs',
+  'scripts/dom-inventory-policy.mjs',
 ]
 
 export const valid = (summary = 'fix: 修复首次挂载', name = '@scope/known') => `---\n"${name}": patch\n---\n\n${summary}\n`
@@ -30,6 +35,7 @@ export function createGitFixture(hooks = false) {
   env.GIT_CONFIG_GLOBAL = path.join(directory, 'empty.gitconfig')
   fs.writeFileSync(env.GIT_CONFIG_GLOBAL, '')
   env.GIT_CONFIG_NOSYSTEM = '1'
+  // 复用已安装工具的 fixture 不允许 pnpm 11/12 的隐式依赖同步。
   env.pnpm_config_verify_deps_before_run = 'false'
   env.PATH = `${path.join(repoRoot, 'node_modules/.bin')}${path.delimiter}${env.PATH}`
 
@@ -65,6 +71,7 @@ export function createGitFixture(hooks = false) {
     }
   }
   const lefthook = (args: string[], cwd = root) => run(process.execPath, [path.join(repoRoot, 'node_modules/lefthook/bin/index.js'), ...args], cwd)
+  const repo = (args: string[], cwd = root) => run(process.execPath, [path.join(repoRoot, 'node_modules/repoctl/bin/repo.js'), ...args], cwd)
   const enableHooks = () => {
     const result = lefthook(['install'])
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`)
@@ -74,7 +81,7 @@ export function createGitFixture(hooks = false) {
   write('pnpm-workspace.yaml', 'packages:\n  - packages/*\nverifyDepsBeforeRun: false\n')
   write('packages/known/package.json', '{"name":"@scope/known"}\n')
   write('.changeset/README.md', '贡献说明不属于 changeset。\n')
-  write('.gitignore', '/node_modules\n')
+  write('.gitignore', '/node_modules\n/e2e/dom-acceptance-inventory.json\n/e2e/dom-acceptance-inventory.md\n')
   git(['init', '--quiet', '--template='])
   git(['config', 'user.name', 'Changeset Gate Test'])
   git(['config', 'user.email', 'changeset-gate@example.invalid'])
@@ -106,6 +113,7 @@ export function createGitFixture(hooks = false) {
     installDependencies,
     enableHooks,
     lefthook,
+    repo,
     cleanup: () => fs.rmSync(directory, { recursive: true, force: true }),
     assertResult: (result: ReturnType<typeof run>, status: number) => assert.equal(result.status, status, `${result.error ?? ''}\n${result.stdout}\n${result.stderr}`),
   }

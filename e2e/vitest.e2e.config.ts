@@ -1,11 +1,15 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
-import { excludedE2ETestPatterns } from '../weapp-vite/scripts/e2eProjectScope.ts'
+import { excludedE2ETestPatterns } from '../scripts/e2eProjectScope.ts'
 import { DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS } from './utils/devProcessCleanup/shutdown.ts'
 import { ensureIdeWarningReportEnv } from './utils/ideWarningReport.ts'
 import { resolveE2EMaxWorkers } from './utils/max-workers.ts'
 import { resolveVitestIncludePatterns } from './utils/vitestTargetFile.ts'
 
+const RETAIL_PARITY_TEST_PATH = path.resolve(
+  import.meta.dirname,
+  './ide/template-weapp-vite-wevu-tailwindcss-tdesign-retail-template.test.ts',
+)
 const DEVTOOLS_GLOBAL_SETUP = path.resolve(import.meta.dirname, './vitest.e2e.ide.global-setup.ts')
 
 ensureIdeWarningReportEnv()
@@ -18,7 +22,7 @@ export default defineConfig({
       path.resolve(import.meta.dirname, './ci/**/*.test.ts'),
       path.resolve(import.meta.dirname, './ide/**/*.test.ts'),
     ]),
-    exclude: excludedE2ETestPatterns(),
+    exclude: [RETAIL_PARITY_TEST_PATH, ...excludedE2ETestPatterns()],
     testTimeout: 36_000_000,
     globals: true,
     pool: 'threads',

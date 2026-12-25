@@ -1,5 +1,5 @@
 import type { MiniProgram } from '@weapp-vite/miniprogram-automator'
-import type { ResolvedWechatDevtoolsTarget } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/index'
+import type { ResolvedWechatDevtoolsTarget } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget'
 import path from 'node:path'
 import { withMachineE2ELease } from '@weapp-vite/devtools-runtime'
 import { assertManagedInstallation, inspectManagedProjectHost, sameManagedProcess } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'

@@ -1,24 +1,32 @@
+import path from 'node:path'
 import { defineConfig } from 'vitest/config'
+import { DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS } from '../e2e/utils/devProcessCleanup/shutdown.ts'
+import { SCRIPT_TEST_GLOBS } from './verification/toolTests.ts'
+import { localReporters, localTestPolicy } from './verificationBenchmark/localReporterConfig.mjs'
 
+/**
+ * 通用脚本入口：保持单项目，验证计划传入的位置参数与 `--exclude` 才能按 CLI 语义生效。
+ * 具名门禁套件（`test:release` 等）使用 `vitest.suites.config.mjs` 的独立项目。
+ */
 export default defineConfig({
-  // 工具契约只需剥离类型，不依赖各应用的受管 tsconfig 生成状态。
+  // 工具契约只需剥离类型，不能要求无关 app 先生成受管 tsconfig。
   oxc: { tsconfig: false },
   plugins: [{
     name: 'scripts:published-node-conditions',
     config: {
       order: 'post',
       handler(config) {
-        // 工具脚本按原生 Node 的发布入口加载依赖，避免 development 条件解析到未编译源码。
-        config.environments ??= {}
-        config.environments.ssr ??= {}
-        config.environments.ssr.resolve ??= {}
+        // 覆盖 Vitest 合并后的默认条件，按原生 Node 加载发布产物。
         config.environments.ssr.resolve.conditions = ['node']
       },
     },
   }],
   test: {
-    name: 'ecosystem-scripts',
+    reporters: localReporters(),
+    ...localTestPolicy(),
+    setupFiles: [path.resolve(import.meta.dirname, '../e2e/vitest.e2e.dev-process.setup.ts')],
+    hookTimeout: DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS,
     environment: 'node',
-    include: ['scripts/**/*.test.mjs', 'scripts/**/*.test.ts'],
+    include: SCRIPT_TEST_GLOBS,
   },
 })

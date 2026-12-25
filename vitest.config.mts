@@ -1,9 +1,14 @@
+import type { OxcOptions, Plugin } from 'vite'
+import type { TestProjectInlineConfiguration } from 'vitest/config'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import YAML from 'yaml'
+import { DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS } from './e2e/utils/devProcessCleanup/shutdown.ts'
+import { REPOSITORY_SUBPROCESS_TEST_FILES, ROOT_REPOSITORY_TEST_GLOBS } from './scripts/verification/toolTests.ts'
+import { localReporters, localTestPolicy } from './scripts/verificationBenchmark/localReporterConfig.mjs'
 
 const ROOT_DIR = path.dirname(fileURLToPath(new URL(import.meta.url)))
 const WORKSPACE_FILE = path.resolve(ROOT_DIR, 'pnpm-workspace.yaml')
@@ -89,7 +94,6 @@ function resolveProjects(): string[] {
     if (folder === 'weapp-vite' || folder.startsWith('weapp-vite/')) {
       continue
     }
-
     const rootPath = path.resolve(ROOT_DIR, folder)
     if (!fs.existsSync(rootPath)) {
       continue
@@ -114,20 +118,84 @@ function resolveProjects(): string[] {
     }
   }
 
-  const scriptsConfig = path.resolve(ROOT_DIR, 'scripts/vitest.config.mjs')
-  if (fs.existsSync(scriptsConfig)) {
-    projects.push(scriptsConfig)
-  }
-
   return projects
 }
 
-const projects = resolveProjects()
+// Vite 的类型省略 tsconfig，但非 bundled 转换仍将它传给 Rolldown，需保留原有禁用行为。
+const repositoryScriptTransform: OxcOptions & { tsconfig: false } = { tsconfig: false }
+
+const repositoryScriptProject = {
+  extends: false,
+  // 脚本项目只剥离类型，不加载 workspace 的应用 solution references。
+  oxc: repositoryScriptTransform,
+  plugins: [{
+    name: 'repo-scripts:published-node-conditions',
+    config: {
+      order: 'post',
+      handler(config) {
+        // 工具脚本沿用原生 Node 的发布入口，避免 development 条件选择依赖包中的未编译源码。
+        config.environments ??= {}
+        config.environments.ssr ??= {}
+        config.environments.ssr.resolve ??= {}
+        config.environments.ssr.resolve.conditions = ['node']
+      },
+    },
+  } satisfies Plugin],
+  // 只限制测试发现范围；保留 Vite 默认转换，让跨目录导入的 TypeScript 依赖同样完成类型剥离。
+  test: {
+    name: 'repo-scripts',
+    setupFiles: [path.resolve(ROOT_DIR, 'e2e/vitest.e2e.dev-process.setup.ts')],
+    hookTimeout: DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS,
+    include: ROOT_REPOSITORY_TEST_GLOBS,
+    testTimeout: 30_000,
+    exclude: ['**/node_modules/**', '**/.git/**', ...REPOSITORY_SUBPROCESS_TEST_FILES],
+  },
+} satisfies TestProjectInlineConfiguration
+
+const projects = [
+  repositoryScriptProject,
+  {
+    ...repositoryScriptProject,
+    test: {
+      ...repositoryScriptProject.test,
+      name: 'repo-scripts-subprocess',
+      include: REPOSITORY_SUBPROCESS_TEST_FILES.filter(file => fs.existsSync(path.resolve(ROOT_DIR, file))),
+      exclude: ['**/node_modules/**', '**/.git/**'],
+      sequence: { groupOrder: 200 },
+      maxWorkers: 1,
+      fileParallelism: false,
+    },
+  },
+  {
+    extends: false,
+    test: {
+      name: 'e2e-hmr-infra',
+      sequence: { groupOrder: 300 },
+      maxWorkers: 1,
+      fileParallelism: false,
+      globalSetup: [path.resolve(ROOT_DIR, 'e2e/vitest.e2e.machine-lease.global-setup.ts')],
+      setupFiles: [path.resolve(ROOT_DIR, 'e2e/vitest.e2e.dev-process.setup.ts')],
+      testTimeout: 60_000,
+      hookTimeout: DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS,
+      include: [
+        'e2e/scripts/domAcceptanceReport/**/*.test.ts',
+        'e2e/scripts/hmrAcceptance/**/*.test.ts',
+        'e2e/scripts/suiteRunner/**/*.test.ts',
+        'e2e/utils/devtoolsTaskResources/nativeInventory/**/*.test.ts',
+        'e2e/utils/templateAcceptance/**/*.test.ts',
+      ].filter(pattern => fs.globSync(pattern, { cwd: ROOT_DIR }).length > 0),
+      exclude: ['**/node_modules/**', '**/.git/**'],
+    },
+  },
+  ...resolveProjects(),
+]
 
 export default defineConfig(() => {
   return {
     test: {
       maxWorkers: workspaceMaxWorkers,
+      reporters: localReporters(),
+      ...localTestPolicy(),
       projects,
       sharedViteServer: false,
       coverage: {

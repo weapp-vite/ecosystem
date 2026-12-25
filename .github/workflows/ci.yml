@@ -1,230 +1,49 @@
 name: CI
 
 on:
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
-    branches:
-      - main
-  push:
-    branches:
-      - main
+  # push:
+  #   branches: ['main']
   schedule:
-    - cron: '0 2 * * 1'
+    - cron: '20 1 * * *'
   workflow_dispatch:
+    inputs:
+      exclude-e2e-projects:
+        description: 排除的 E2E 专项 workspace，逗号分隔；留空运行完整范围
+        required: false
+        default: ''
+        type: string
+      pr-number:
+        description: PR 编号；留空保留当前分支或定时验证
+        required: false
+        default: ''
+        type: string
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ inputs.pr-number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
+  actions: read
   contents: read
+  pull-requests: read
 
 jobs:
-  approval:
-    name: Approve PR checks
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    environment: pr-ci-approval
-    timeout-minutes: 5
-    steps:
-      - name: Approve this revision
-        run: echo "PR checks approved for this revision"
-
-  toolchain:
-    name: Resolve CI toolchain
-    needs: approval
-    if: ${{ !cancelled() && (needs.approval.result == 'success' || needs.approval.result == 'skipped') }}
-    uses: ./.github/workflows/reusable-ci-toolchain.yml
+  pr-context:
+    if: ${{ github.repository == 'weapp-vite/weapp-vite' || github.event_name != 'schedule' }}
+    uses: ./.github/workflows/reusable-pr-context.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      statuses: write
     with:
-      mode: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
-
-  policy:
-    name: Policy Checks (Node ${{ fromJSON(needs.toolchain.outputs.policy).node.ci }})
-    needs: toolchain
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          submodules: recursive
-          persist-credentials: false
-      - name: Advance submodule to upstream main
-        if: github.event_name == 'schedule'
-        run: |
-          git -C weapp-vite fetch https://github.com/weapp-vite/weapp-vite.git main
-          git -C weapp-vite checkout --detach FETCH_HEAD
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          node-version: ${{ fromJSON(needs.toolchain.outputs.policy).node.ci }}
-          frozen-lockfile: ${{ github.event_name != 'schedule' && 'true' || 'false' }}
-      - name: Validate CI toolchain policy
-        run: node .github/scripts/ci-toolchain.mjs check
-      - name: Typecheck tooling
-        run: pnpm typecheck
-      - name: Release and CI policy tests
-        run: |
-          pnpm test:release
-          pnpm test:ci
-      - name: Check changeset frontmatter
-        run: pnpm check:changeset:frontmatter
-      - name: Check publishable workspace changesets
-        run: pnpm check:publishable-workspace-changeset
-      - name: Check publishable workspace dependency protocols
-        run: pnpm check:publishable-workspace-dependency-protocols
-      - name: Check E2E IDE shared launch
-        run: pnpm check:e2e-ide-shared-launch
-      - name: Check package metadata
-        run: pnpm check:packages
-      - name: Audit dependencies
-        run: pnpm audit --audit-level=moderate || true
-
-  quality:
-    name: Quality (${{ matrix.os }} / Node ${{ matrix.node }})
-    needs: toolchain
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.toolchain.outputs.policy).parallel.macos }}
-      matrix:
-        include: ${{ fromJSON(needs.toolchain.outputs.quality_matrix) }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - name: Advance submodule to upstream main
-        if: github.event_name == 'schedule'
-        run: |
-          git -C weapp-vite fetch https://github.com/weapp-vite/weapp-vite.git main
-          git -C weapp-vite checkout --detach FETCH_HEAD
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          node-version: ${{ matrix.node }}
-          frozen-lockfile: ${{ github.event_name != 'schedule' && 'true' || 'false' }}
-      - name: Typecheck tooling
-        run: pnpm typecheck
-      - name: Lint
-        if: matrix.run_lint
-        run: |
-          pnpm lint
-          pnpm lint:style
-      - name: Build packages
-        run: pnpm build
-      - name: Check package artifacts
-        run: pnpm check:packages:artifacts
-      - name: Typecheck E2E
-        run: pnpm typecheck:e2e
-      - name: Pack package tarballs
-        run: |
-          mkdir -p "$RUNNER_TEMP/weapp-packs"
-          pnpm --filter "./packages-runtime/*" exec pnpm pack --pack-destination "$RUNNER_TEMP/weapp-packs"
-      - name: Prepare app type configs
-        run: pnpm --filter wevu-a2ui-demo --filter wevu-comprehensive-demo --filter wevu-json-render-demo --filter wevu-vue-demo exec wv prepare
-      - name: Typecheck packages and apps
-        run: pnpm --filter "./packages-runtime/*" --filter "./apps/*" run typecheck
-      - name: Public type tests
-        if: matrix.run_types
-        run: pnpm test:types
-      - name: Unit tests
-        run: pnpm test
-      - name: CI e2e
-        run: pnpm e2e:ci
-
-  coverage:
-    name: Coverage (${{ matrix.os }} / Node ${{ matrix.node }})
-    needs: toolchain
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.toolchain.outputs.policy).parallel.default }}
-      matrix:
-        include: ${{ fromJSON(needs.toolchain.outputs.coverage_matrix) }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - name: Advance submodule to upstream main
-        if: github.event_name == 'schedule'
-        run: |
-          git -C weapp-vite fetch https://github.com/weapp-vite/weapp-vite.git main
-          git -C weapp-vite checkout --detach FETCH_HEAD
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          node-version: ${{ matrix.node }}
-          frozen-lockfile: ${{ github.event_name != 'schedule' && 'true' || 'false' }}
-      - name: Build packages
-        run: pnpm build
-      - name: Unit tests with coverage
-        run: pnpm test:coverage
-      - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
-        with:
-          override_commit: ${{ github.sha }}
-          override_pr: ${{ github.event_name == 'pull_request' && format('{0}', github.event.number) || '' }}
-          override_branch: ${{ github.head_ref || github.ref_name }}
-        env:
-          CODECOV_TOKEN: ${{ github.event_name != 'pull_request' && secrets.CODECOV_TOKEN || '' }}
-      - name: Upload coverage artifact
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-${{ matrix.os }}-node-${{ matrix.node }}
-          path: coverage
-          if-no-files-found: error
-
-  headless:
-    name: Headless E2E (${{ matrix.os }} / Node ${{ matrix.node }})
-    needs: toolchain
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    env:
-      WEAPP_VITE_E2E_RUNTIME_PROVIDER: headless
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.toolchain.outputs.policy).parallel.macos }}
-      matrix:
-        include: ${{ fromJSON(needs.toolchain.outputs.headless_matrix) }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - name: Advance submodule to upstream main
-        if: github.event_name == 'schedule'
-        run: |
-          git -C weapp-vite fetch https://github.com/weapp-vite/weapp-vite.git main
-          git -C weapp-vite checkout --detach FETCH_HEAD
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          node-version: ${{ matrix.node }}
-          frozen-lockfile: ${{ github.event_name != 'schedule' && 'true' || 'false' }}
-      - name: Build packages
-        run: pnpm build
-      - name: Headless E2E
-        run: pnpm e2e:headless
-      - name: Upload headless E2E reports
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: headless-${{ matrix.os }}-node-${{ matrix.node }}
-          path: |
-            docs/reports/dom-acceptance/**
-            .tmp/**
-          if-no-files-found: ignore
-          retention-days: 14
+      pr_number: ${{ inputs.pr-number || '' }}
+      profile: ci
+  validation:
+    needs: pr-context
+    if: needs.pr-context.outputs.should_run == 'true'
+    uses: ./.github/workflows/validate-ci.yml
+    with:
+      pr_context: ${{ needs.pr-context.outputs.pr_context }}
+      exclude-e2e-projects: ${{ inputs.exclude-e2e-projects || '' }}
+    secrets: inherit

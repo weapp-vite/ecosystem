@@ -3,9 +3,8 @@ description: Enable pnpm, setup Node.js cache, and install dependencies after ch
 
 inputs:
   node-version:
-    description: Exact version, floating supported major, or default for the exact .node-version
-    required: false
-    default: default
+    description: Node.js selector — `default` pins .node-version, `lts` / `lts-1` float to the current and previous support line, or an exact policy version.
+    required: true
   package-json-file:
     description: Manifest used by pnpm/action-setup, relative to the workspace
     required: false
@@ -30,15 +29,18 @@ inputs:
     description: Install now; artifact consumers can install once after restoring their dist
     required: false
     default: 'true'
-  frozen-lockfile:
-    description: Use the frozen lockfile mode when installing dependencies
+  install-extra-args:
+    description: Additional arguments for the frozen workspace install
     required: false
-    default: 'true'
+    default: ''
 
 outputs:
   node-version:
     description: Actual full Node.js version installed for this job
     value: ${{ steps.toolchain.outputs.node-version }}
+  node-major:
+    description: Actual Node.js major installed for this job
+    value: ${{ steps.toolchain.outputs.node-major }}
 
 runs:
   using: composite
@@ -47,9 +49,27 @@ runs:
       if: runner.os == 'Windows'
       shell: bash
       run: git config --system core.longpaths true
+    - name: Configure package registry retries
+      shell: bash
+      run: |
+        {
+          printf 'npm_config_fetch_retries=5\n'
+          printf 'npm_config_fetch_retry_factor=2\n'
+          printf 'npm_config_fetch_retry_mintimeout=1000\n'
+          printf 'npm_config_fetch_retry_maxtimeout=60000\n'
+          printf 'npm_config_fetch_timeout=120000\n'
+        } >> "$GITHUB_ENV"
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      env:
+        npm_config_fetch_retries: '5'
+        npm_config_fetch_retry_factor: '2'
+        npm_config_fetch_retry_mintimeout: '1000'
+        npm_config_fetch_retry_maxtimeout: '60000'
+        npm_config_fetch_timeout: '120000'
       with:
         package_json_file: ${{ inputs.package-json-file }}
+    # 用 $GITHUB_ACTION_PATH/.. 而非 uses: ./.github/actions/setup-node：跨 checkout 的 driver 副本
+    # 必须运行本 action 所属 ref 的选择器与策略表，uses: 会解析到运行时 workspace（被测 ref）。
     - name: Resolve Node selector
       id: selector
       shell: bash
@@ -61,14 +81,15 @@ runs:
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ steps.selector.outputs.node-version }}
-        check-latest: ${{ steps.selector.outputs.check-latest == 'true' }}
-        cache: ${{ inputs.cache }}
+        # wv-ci-* 是一次性 macOS VM，远程 pnpm cache 的恢复和写回会传输近 1 GB，
+        # 速度低于直接安装并可能在 runner 失联前卡住。普通 hosted runner 继续使用缓存。
+        cache: ${{ startsWith(runner.name, 'wv-ci-') && '' || inputs.cache }}
         cache-dependency-path: ${{ inputs.cache-dependency-path }}
         registry-url: ${{ inputs.registry-url }}
     - name: Record actual Node version
       id: toolchain
       shell: bash
-      run: node -e "process.stdout.write('node-version=' + process.versions.node + '\n')" >> "$GITHUB_OUTPUT"
+      run: node -e "process.stdout.write('node-version=' + process.versions.node + '\nnode-major=' + process.versions.node.split('.')[0] + '\n')" >> "$GITHUB_OUTPUT"
     - name: Freeze actual toolchain identity
       if: inputs.freeze-toolchain == 'true'
       shell: bash
@@ -79,4 +100,6 @@ runs:
     - name: Install dependencies
       if: inputs.install-dependencies == 'true'
       shell: bash
-      run: pnpm install ${{ inputs.frozen-lockfile == 'true' && '--frozen-lockfile' || '--no-frozen-lockfile' }}
+      env:
+        CI_TIMED_COMMAND: pnpm install --frozen-lockfile ${{ inputs.install-extra-args }}
+      run: node .github/scripts/ci-timing.mjs run install

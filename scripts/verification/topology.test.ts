@@ -1,0 +1,41 @@
+import { expect, it } from 'vitest'
+import { assertVerificationTopology, resolveVerificationTopology, TOPOLOGY_ENV, TOPOLOGY_POLICY_ENV, topologyEnvironment } from './topology.ts'
+import { isolateTopologyTestEnvironment, useIsolatedTopologyTestEnvironment } from './topologyTestFixture.ts'
+
+useIsolatedTopologyTestEnvironment()
+
+it.each([
+  {},
+  { [TOPOLOGY_ENV]: 'optimized-v2', [TOPOLOGY_POLICY_ENV]: 'inherited-policy' },
+  { [TOPOLOGY_ENV]: 'other-topology', [TOPOLOGY_POLICY_ENV]: '' },
+])('isolates and restores only the test topology environment: %j', (inherited) => {
+  const env: NodeJS.ProcessEnv = { ...inherited, UNRELATED: 'preserved' }
+  const original = { ...env }
+  const restore = isolateTopologyTestEnvironment(env)
+  expect(env).toEqual({ UNRELATED: 'preserved' })
+  env[TOPOLOGY_ENV] = 'test-owned'
+  env[TOPOLOGY_POLICY_ENV] = 'test-owned-policy'
+  env.UNRELATED = 'changed by test'
+  restore()
+  expect(env).toEqual({ ...original, UNRELATED: 'changed by test' })
+  restore()
+  expect(env).toEqual({ ...original, UNRELATED: 'changed by test' })
+})
+
+it('resolves only the single reviewed topology and rejects unknown, inherited or changed identities', () => {
+  expect(resolveVerificationTopology(undefined, {}).id).toBe('optimized-v2')
+  expect(resolveVerificationTopology('optimized-v2', {})).toMatchObject({ id: 'optimized-v2', policy: 'verification-topology-v1' })
+  expect(() => resolveVerificationTopology('optimized-v1', {})).toThrow('Unknown')
+  expect(() => resolveVerificationTopology(undefined, { [TOPOLOGY_ENV]: 'optimized-v1' })).toThrow('Unknown')
+  expect(() => resolveVerificationTopology('optimized-v2', { [TOPOLOGY_ENV]: 'optimized-v1' })).toThrow('inherited')
+  expect(() => resolveVerificationTopology(undefined, { [TOPOLOGY_POLICY_ENV]: '0'.repeat(64) })).toThrow('inherited')
+  expect(() => assertVerificationTopology(undefined)).toThrow('Missing')
+  expect(() => assertVerificationTopology({ ...resolveVerificationTopology(), extra: 'unreviewed' })).toThrow('invalid')
+  expect(() => assertVerificationTopology({ ...resolveVerificationTopology(), policyDigest: 'f'.repeat(64) })).toThrow('invalid')
+})
+
+it('freezes the policy digest used by the environment contract', () => {
+  const topology = resolveVerificationTopology()
+  expect(topology.policyDigest).toMatch(/^[a-f0-9]{64}$/u)
+  expect(topologyEnvironment(topology)).toEqual({ [TOPOLOGY_ENV]: 'optimized-v2', [TOPOLOGY_POLICY_ENV]: topology.policyDigest })
+})
