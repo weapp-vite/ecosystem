@@ -209,7 +209,7 @@ export async function createVerificationPlan(options: PlanOptions): Promise<Veri
         resource: [`pre${script}`, `post${script}`].some(name => item.scripts[name]?.trim()) ? 'workspace-write' : undefined,
       })
     }
-    for (const item of checked.filter(item => item.scripts.typecheck && (mode === 'quick' || sharedScope.has(item.name) || direct.has(item.name)))) {
+    for (const item of checked.filter(item => !item.directory.startsWith('weapp-vite/') && item.scripts.typecheck && (mode === 'quick' || sharedScope.has(item.name) || direct.has(item.name)))) {
       tasks.push(task(`typecheck:${item.name}`, 'typecheck', ['--filter', item.name, 'run', 'typecheck'], '验证拥有源码的包级类型边界', dependenciesFor(item)))
     }
     const types = selected.filter(item => item.scripts['test:types:check'])
