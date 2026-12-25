@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
 import { DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS } from '../e2e/utils/devProcessCleanup/shutdown.ts'
+import { localReporters, localTestPolicy } from './verification/localReporterConfig.mjs'
 import { CI_SUITE_GLOBS } from './verification/testSuites.ts'
-import { localReporters, localTestPolicy } from './verificationBenchmark/localReporterConfig.mjs'
 
 /** 具名门禁套件按目录归属拆分项目；通用入口仍由 `vitest.config.mjs` 单独声明。 */
 const projects = Object.entries(CI_SUITE_GLOBS).map(([name, include]) => ({

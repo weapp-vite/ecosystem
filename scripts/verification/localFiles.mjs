@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createAcceptanceIdentity } from '../../e2e/scripts/domAcceptanceReport/helpers.ts'
-import { evidenceDigest } from './evidence.mjs'
+import { evidenceDigest } from './localEvidence.mjs'
 
 export { localDocument, localRelative, localSave } from './localIo.mjs'
 

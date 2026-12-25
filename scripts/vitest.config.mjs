@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
 import { DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS } from '../e2e/utils/devProcessCleanup/shutdown.ts'
+import { localReporters, localTestPolicy } from './verification/localReporterConfig.mjs'
 import { SCRIPT_TEST_GLOBS } from './verification/toolTests.ts'
-import { localReporters, localTestPolicy } from './verificationBenchmark/localReporterConfig.mjs'
 
 /**
  * 通用脚本入口：保持单项目，验证计划传入的位置参数与 `--exclude` 才能按 CLI 语义生效。

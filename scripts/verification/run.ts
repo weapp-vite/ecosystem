@@ -27,7 +27,7 @@ export function createTaskExecutor(root: string, jsonOutput = false): TaskExecut
     const task = { ...input, env: { ...input.env, ...await cleared } }
     signal?.throwIfAborted()
     if (process.env.WEAPP_VITE_VERIFICATION_LOCAL_DIR) {
-      const { executeLocalTask } = await import('../verificationBenchmark/localTask.mjs')
+      const { executeLocalTask } = await import('./localTask.mjs')
       signal?.throwIfAborted()
       return await executeLocalTask(root, task, signal, jsonOutput)
     }
