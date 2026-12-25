@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { readCiToolchain, validateCiToolchain } from '../.github/scripts/ci-toolchain.mjs'
+import { readCiToolchain, supportedNodeMajors, validateCiToolchain } from '../.github/scripts/ci-toolchain.mjs'
 
 describe('CI toolchain policy', () => {
   it('keeps the ecosystem runner and runtime policy valid', () => {
@@ -10,9 +10,14 @@ describe('CI toolchain policy', () => {
       windows: 'windows-latest',
       macos: 'macos-15',
     })
-    expect(policy.node.supportMajors).toEqual([22, 24, 26])
+    expect(policy.node.declaredOnlyMajors).toEqual([22])
+    expect(supportedNodeMajors(policy)).toEqual([24, 26])
     expect(policy.parallel).toEqual({ default: 4, macos: 2 })
-    expect(policy.node.preferred).toEqual({ 22: '22.23.5', 24: '24.22.3', 26: '26.13.1' })
+    expect(policy.node.support).toEqual({
+      24: { minimum: '24.22.1', preferred: '24.22.3' },
+      26: { minimum: '26.12.1', preferred: '26.13.1' },
+    })
+    expect(policy.bun.matrix).toEqual(['1.4.2'])
   })
 
   it('rejects floating or duplicate runner labels', () => {
