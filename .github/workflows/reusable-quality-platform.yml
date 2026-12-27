@@ -58,7 +58,32 @@ jobs:
       e2e_native_tools: true
       main_command: |
         ${{ inputs.run_coverage && 'node scripts/coverageShards/index.mjs plan --shards=4 --output=.tmp/coverage-plan/plan.json' || 'node --version' }}
-        turbo run test --filter=./packages-runtime/*
+        if [[ '${{ inputs.run_weapi_compat }}' == 'true' ]]; then
+          pnpm --filter @weapp-core/api catalog:check
+          pnpm --filter @weapp-core/api docs:check
+          pnpm --filter @weapp-core/api lint
+          pnpm --filter @weapp-core/api typecheck
+          pnpm --filter @weapp-core/api typecheck:test
+          pnpm --filter @weapp-core/api structure:check
+          pnpm --filter @weapp-core/api strict-alias:check
+          pnpm --filter @weapp-core/api coverage:check
+          pnpm --filter @weapp-core/api test
+          pnpm --filter @weapp-core/api test:types
+          pnpm --filter @weapp-core/api report:api
+          pnpm --filter @wevu/api lint
+          pnpm --filter @wevu/api typecheck
+          pnpm --filter @wevu/api typecheck:test
+          pnpm --filter @wevu/api test
+          pnpm --filter @wevu/api test:types
+          git -C weapp-vite diff --exit-code -- \
+            @weapp-core/api/README.md \
+            @weapp-core/api/src/core/apiCatalog.ts \
+            @weapp-core/api/src/core/types.ts \
+            @weapp-core/api/src/index.ts \
+            @weapp-core/api/types/index.d.ts \
+            @weapp-core/api/reports/api-compat \
+            packages-runtime/weapi/types/index.d.ts
+        fi
       build_artifact_name: ${{ inputs.shared_build_artifact == '' && format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) || '' }}
       artifact_name: ${{ inputs.run_coverage && format('coverage-plan-{0}-node-{1}', inputs.runs_on, inputs.node_version) || '' }}
       artifact_path: .tmp/coverage-plan
@@ -114,7 +139,7 @@ jobs:
       node_version: '${{ inputs.node_version }}'
       timeout_minutes: 40
       consume_build_artifact: ${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}
-      build_artifact_scope: packages-runtime/a2ui,packages-runtime/bloub,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,weapp-vite/packages-runtime/wevu-hooks,weapp-vite/packages-runtime/wevu-pixijs
+      build_artifact_scope: packages-runtime/a2ui,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
       main_command: pnpm test:types
       artifact_name: type-contracts-plan-${{ inputs.runs_on }}-node-${{ inputs.node_version }}
       artifact_path: .tmp/ci-type-contracts-plan.json
@@ -134,7 +159,7 @@ jobs:
       node_version: '${{ inputs.node_version }}'
       timeout_minutes: 60
       consume_build_artifact: ${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}
-      build_artifact_scope: packages-runtime/a2ui,packages-runtime/bloub,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,weapp-vite/packages-runtime/wevu-hooks,weapp-vite/packages-runtime/wevu-pixijs
+      build_artifact_scope: packages-runtime/a2ui,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
       install_playwright: true
       main_command: |-
         pnpm typecheck
@@ -186,12 +211,13 @@ jobs:
     env:
       BUILD_ARTIFACT_EXPECTED_COMMIT: ${{ (fromJSON(inputs.pr_context).checkoutSha) }}
       BUILD_ARTIFACT_EXPECTED_NODE_MAJOR: ${{ needs.build.outputs.node_major }}
-      BUILD_ARTIFACT_EXPECTED_SCOPE: packages-runtime/a2ui,packages-runtime/bloub,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,weapp-vite/packages-runtime/wevu-hooks,weapp-vite/packages-runtime/wevu-pixijs
+      BUILD_ARTIFACT_EXPECTED_SCOPE: packages-runtime/a2ui,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ (fromJSON(inputs.pr_context).checkoutSha) }}
           persist-credentials: false
+          submodules: true
       - uses: ./.github/actions/setup-frozen-job
         with:
           context: ${{ inputs.pr_context }}
