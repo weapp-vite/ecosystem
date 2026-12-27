@@ -47,7 +47,9 @@ export async function cleanupPushSnapshot(options: SnapshotCleanupOptions): Prom
     }
   }
   try {
-    await rm(owned, { recursive: true, force: true })
+    // Windows 上核心仓语料含超长路径，普通绝对路径会被 MAX_PATH 截断；用扩展长度前缀删除。
+    const target = process.platform === 'win32' ? `\\\\?\\${owned.replaceAll('/', '\\')}` : owned
+    await rm(target, { recursive: true, force: true })
     if (removeError) {
       const after = await git(['worktree', 'list', '--porcelain', '-z'])
       if (isRegisteredWorktree(after.stdout, directory)) {
@@ -74,7 +76,7 @@ export async function withPushSnapshot<T>(options: SnapshotOptions, work: (direc
   if (current.stdout.trim() === head && !status.stdout && await (options.dependenciesReady ?? hasCandidateDependencies)(root)) {
     return work(root)
   }
-  const parent = path.join(root, '.tmp/verification/pre-push/checkouts')
+  const parent = path.join(root, '.tmp/pp')
   await mkdir(parent, { recursive: true })
   const owned = await realpath(await mkdtemp(path.join(parent, 'candidate-')))
   const directory = path.join(owned, 'workspace')
@@ -95,8 +97,9 @@ export async function withPushSnapshot<T>(options: SnapshotOptions, work: (direc
     else {
       await execa('pnpm', ['install', '--frozen-lockfile'], { cwd: directory, env: { ...env, INIT_CWD: directory, PNPM_SCRIPT_SRC_DIR: undefined }, stdio: 'inherit', cancelSignal: signal })
     }
-    if ((await git(['status', '--porcelain', '--untracked-files=normal'], directory)).stdout) {
-      throw new Error('冻结依赖安装修改了候选快照，不能作为待推提交验证')
+    const dirty = (await git(['status', '--porcelain', '--untracked-files=normal'], directory)).stdout
+    if (dirty) {
+      throw new Error(`冻结依赖安装修改了候选快照，不能作为待推提交验证:\n${dirty.slice(0, 2000)}`)
     }
     result = await work(directory)
   }
