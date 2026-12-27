@@ -464,6 +464,7 @@ it('selects self-hosted VM lane only when pool provisioning is enabled and autho
   expect(selectPrMacosLane({ allowed: false }, { selfHostedPoolEnabled: true })).toBe('hosted')
   expect(selectPrMacosLane({ allowed: true }, { selfHostedPoolEnabled: false })).toBe('hosted')
   expect(macosRunnerPolicy.selfHostedPoolEnabled).toBe(false)
+  expect(macosRunnerPolicy.hostedRunner).toBe('macos-15-intel')
   expect(selectPrMacosLane({ allowed: true })).toBe('hosted')
 })
 

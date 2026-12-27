@@ -3,6 +3,7 @@
   "repository": "weapp-vite/ecosystem",
   "branch": "main",
   "selfHostedPoolEnabled": false,
+  "hostedRunner": "macos-15-intel",
   "mainWorkflows": [
     "ci.yml",
     "ci-e2e.yml"
