@@ -85,7 +85,8 @@ export async function withPushSnapshot<T>(options: SnapshotOptions, work: (direc
     attached = true
     // 生态仓通过 submodule 消费核心仓；候选快照必须检出子模块，否则依赖安装与契约测试读不到核心包。
     if (existsSync(path.join(directory, '.gitmodules'))) {
-      await git(['submodule', 'update', '--init'], directory)
+      // 本地开发机可能把 submodule URL 覆盖为本地路径；仅在此次隔离快照检出中允许 file 传输。
+      await git(['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init'], directory)
     }
     if (options.install) {
       await options.install(directory)
