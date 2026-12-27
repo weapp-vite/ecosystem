@@ -49,7 +49,8 @@ export async function cleanupPushSnapshot(options: SnapshotCleanupOptions): Prom
   try {
     // Windows 上核心仓语料含超长路径，普通绝对路径会被 MAX_PATH 截断；用扩展长度前缀删除。
     const target = process.platform === 'win32' ? `\\\\?\\${owned.replaceAll('/', '\\')}` : owned
-    await rm(target, { recursive: true, force: true })
+    // Windows 上刚退出的校验子进程可能短暂持有文件句柄，交给 fs.rm 做有限退避重试。
+    await rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
     if (removeError) {
       const after = await git(['worktree', 'list', '--porcelain', '-z'])
       if (isRegisteredWorktree(after.stdout, directory)) {
@@ -59,7 +60,7 @@ export async function cleanupPushSnapshot(options: SnapshotCleanupOptions): Prom
   }
   catch (error) {
     if (removeError) {
-      throw new AggregateError([removeError, error], '候选快照清理失败')
+      throw new AggregateError([removeError, error], `候选快照清理失败: ${String(removeError)}; ${String(error)}`)
     }
     throw error
   }
