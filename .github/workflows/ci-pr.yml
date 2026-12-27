@@ -124,6 +124,7 @@ jobs:
         with:
           ref: ${{ fromJSON(needs.plan.outputs.pr_context).checkoutSha }}
           persist-credentials: false
+          submodules: true
       - uses: ./.github/actions/verify-frozen-job-context
         with:
           context: ${{ needs.plan.outputs.pr_context }}

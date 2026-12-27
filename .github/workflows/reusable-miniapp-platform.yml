@@ -68,6 +68,7 @@ jobs:
         with:
           ref: ${{ (fromJSON(inputs.pr_context).checkoutSha) }}
           persist-credentials: false
+          submodules: true
       - uses: ./.github/actions/setup-frozen-job
         with:
           context: ${{ inputs.pr_context }}
@@ -198,6 +199,7 @@ jobs:
         with:
           ref: ${{ (fromJSON(inputs.pr_context).checkoutSha) }}
           persist-credentials: false
+          submodules: true
       - uses: ./.github/actions/setup-frozen-job
         with:
           context: ${{ inputs.pr_context }}

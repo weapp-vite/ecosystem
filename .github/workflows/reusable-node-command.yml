@@ -213,6 +213,7 @@ jobs:
           # checkout v7 enables blob:none automatically for sparse checkouts. An explicit filter would override these patterns.
           sparse-checkout: ${{ inputs.sparse_checkout }}
           sparse-checkout-cone-mode: ${{ inputs.sparse_checkout == '' }}
+          submodules: true
       - name: Prepare dependency cache identity
         if: inputs.cache_dependency_path != 'pnpm-lock.yaml'
         shell: bash
