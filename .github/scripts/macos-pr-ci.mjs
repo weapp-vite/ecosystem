@@ -246,7 +246,7 @@ async function main() {
     const original = await contextArtifact(pins.sourceId, api, env.GITHUB_TOKEN)
     assert(original, 'Missing frozen PR context')
     await verifyWorker(original, api, env, reviewers)
-    const context = selectCiPlatforms({ ...original, ciToolchain: exportCiToolchain(readCiToolchain()), macosWorker: { runId: env.GITHUB_RUN_ID, runAttempt: Number(env.GITHUB_RUN_ATTEMPT), driverSha: env.GITHUB_SHA } }, 'macos', pins.lane === 'self-hosted' ? `${MACOS_VM_LABEL_PREFIX}${env.GITHUB_RUN_ID}` : 'macos-15')
+    const context = selectCiPlatforms({ ...original, ciToolchain: exportCiToolchain(readCiToolchain()), macosWorker: { runId: env.GITHUB_RUN_ID, runAttempt: Number(env.GITHUB_RUN_ATTEMPT), driverSha: env.GITHUB_SHA } }, 'macos', pins.lane === 'self-hosted' ? `${MACOS_VM_LABEL_PREFIX}${env.GITHUB_RUN_ID}` : macosRunnerPolicy.hostedRunner ?? 'macos-15')
     await appendFile(env.GITHUB_OUTPUT, `pr_context=${JSON.stringify(context)}\n`)
     return
   }
