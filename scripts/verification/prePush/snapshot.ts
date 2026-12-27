@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import path from 'node:path'
+import process from 'node:process'
 // eslint-disable-next-line e18e/ban-dependencies -- 使用跨平台执行器准备独立依赖，禁止借用 dirty workspace 链接。
 import { execa } from 'execa'
 import { verificationGitArgs } from '../git.ts'
@@ -110,6 +111,9 @@ export async function withPushSnapshot<T>(options: SnapshotOptions, work: (direc
     failures.push(error)
   }
   if (failures.length > 1) {
+    for (const failure of failures) {
+      process.stderr.write(`${failure instanceof Error ? failure.message : String(failure)}\n`)
+    }
     throw new AggregateError(failures, '候选验证失败，且本任务隔离快照清理未完成')
   }
   if (failures.length) {
