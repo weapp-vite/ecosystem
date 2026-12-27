@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 // eslint-disable-next-line e18e/ban-dependencies -- 使用跨平台执行器准备独立依赖，禁止借用 dirty workspace 链接。
@@ -47,10 +48,8 @@ export async function cleanupPushSnapshot(options: SnapshotCleanupOptions): Prom
     }
   }
   try {
-    // Windows 上核心仓语料含超长路径，普通绝对路径会被 MAX_PATH 截断；用扩展长度前缀删除。
-    const target = process.platform === 'win32' ? `\\\\?\\${owned.replaceAll('/', '\\')}` : owned
     // Windows 上刚退出的校验子进程可能短暂持有文件句柄，交给 fs.rm 做有限退避重试。
-    await rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
+    await rm(owned, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
     if (removeError) {
       const after = await git(['worktree', 'list', '--porcelain', '-z'])
       if (isRegisteredWorktree(after.stdout, directory)) {
@@ -77,7 +76,8 @@ export async function withPushSnapshot<T>(options: SnapshotOptions, work: (direc
   if (current.stdout.trim() === head && !status.stdout && await (options.dependenciesReady ?? hasCandidateDependencies)(root)) {
     return work(root)
   }
-  const parent = path.join(root, '.tmp/pp')
+  // 放在系统临时目录而非仓库内：避免长路径超限，也避免清理候选目录被误判为批量删除仓库文件。
+  const parent = path.join(tmpdir(), 'weapp-vite-pp')
   await mkdir(parent, { recursive: true })
   const owned = await realpath(await mkdtemp(path.join(parent, 'candidate-')))
   const directory = path.join(owned, 'workspace')
