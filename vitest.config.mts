@@ -180,6 +180,8 @@ const projects = [
       include: [
         'e2e/scripts/domAcceptanceReport/**/*.test.ts',
         'e2e/scripts/suiteRunner/**/*.test.ts',
+        'e2e/utils/devtoolsTaskResources/index.test.ts',
+        'e2e/utils/devtoolsTaskResources/budget.test.ts',
         'e2e/utils/devtoolsTaskResources/nativeInventory/**/*.test.ts',
         'e2e/utils/templateAcceptance/**/*.test.ts',
       ].filter(pattern => fs.globSync(pattern, { cwd: ROOT_DIR }).length > 0),
