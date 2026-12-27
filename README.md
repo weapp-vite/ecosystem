@@ -1,6 +1,6 @@
 # weapp-vite ecosystem
 
-本仓库维护 [weapp-vite](https://github.com/weapp-vite/weapp-vite) 的可选周边包和配套示例。核心构建器、编译器、基础运行时及文档站点仍由主仓维护。
+本仓库维护 [weapp-vite](https://github.com/weapp-vite/weapp-vite) 的可选周边包和配套示例。核心构建器、编译器、基础运行时及文档站点仍由原仓（核心仓）维护，见[原仓（核心仓）说明](#原仓核心仓说明)。
 
 ## 仓库内容
 
@@ -18,9 +18,18 @@
 
 `apps/` 下保留对应示例应用，`e2e/` 下保留这些包和应用的集成测试。
 
-### 核心仓子模块
+## 原仓（核心仓）说明
 
-`weapp-vite/` 是核心仓的 git submodule。根 workspace 同时纳入子模块包，周边包直接使用子模块中的 `wevu`、`weapp-vite` 等源码完成构建、类型检查和联调；子模块内的完整测试由核心仓 CI 负责。
+原仓指 [weapp-vite/weapp-vite](https://github.com/weapp-vite/weapp-vite)（核心仓 / 主仓），本仓是其可选周边生态仓库。两仓分工如下：
+
+| 仓库 | 维护范围 |
+| --- | --- |
+| 原仓 `weapp-vite/weapp-vite` | `weapp-vite` 构建器、`create-weapp-vite` 脚手架、编译器、基础运行时、模板、[官方文档](https://vite.weapp.dev) 与核心 CI / Release 流程 |
+| 本仓 `weapp-vite/ecosystem` | `@wevu/*` 可选周边包、对应示例应用与集成测试，以及指向原仓的 `weapp-vite/` git submodule |
+
+`weapp-vite/` 是原仓的 git submodule，根 workspace 同时纳入子模块包，周边包直接使用子模块中的 `wevu`、`weapp-vite` 等源码完成构建、类型检查和联调；子模块内的完整测试由原仓 CI 负责。核心仓的专项验证（如 TLA 并发模型校验、Release CI 六阶段）与贡献细则，以原仓的 [CONTRIBUTING.md](weapp-vite/CONTRIBUTING.md) 为准，本仓不重复维护。
+
+生态仓通过更新 `weapp-vite/` 子模块指针跟进原仓变更，步骤见[更新核心子模块](#更新核心子模块)。核心构建器、编译器与文档站点的 bug 和功能建议请提交到[原仓 issues](https://github.com/weapp-vite/weapp-vite/issues)，周边包与本仓基建问题请提交到[生态仓 issues](https://github.com/weapp-vite/ecosystem/issues)。
 
 ## 开发
 
