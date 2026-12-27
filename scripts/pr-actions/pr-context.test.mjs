@@ -268,8 +268,8 @@ describe('manual PR reporting identity', () => {
 it('writes and verifies build manifests against the candidate SHA rather than the main dispatch SHA', async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'pr-artifact-identity-'))
   try {
-    await mkdir(path.join(directory, 'packages/example/dist'), { recursive: true })
-    await writeFile(path.join(directory, 'packages/example/dist/index.js'), 'export const value = 1\n')
+    await mkdir(path.join(directory, 'weapp-vite/packages/example/dist'), { recursive: true })
+    await writeFile(path.join(directory, 'weapp-vite/packages/example/dist/index.js'), 'export const value = 1\n')
     const env = { ...process.env, GITHUB_SHA: driverSha, BUILD_ARTIFACT_EXPECTED_COMMIT: mergeSha }
     execFileSync(process.execPath, [path.resolve(import.meta.dirname, '../create-build-artifact-manifest.mjs')], { cwd: directory, env })
     const manifest = JSON.parse(await readFile(path.join(directory, '.tmp/build-artifact-manifest.json'), 'utf8'))
