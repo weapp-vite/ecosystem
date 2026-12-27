@@ -142,6 +142,7 @@
     "repo:check": "repo check",
     "preinstall": "npx only-allow pnpm",
     "prepare": "repo tooling hooks install",
+    "postinstall": "node scripts/link-submodule-node-modules.mjs",
     "commit": "commit",
     "sync:project-private-lib-version": "node scripts/sync-project-private-lib-version.mjs",
     "skills:link": "node scripts/link-agent-skills.mjs",

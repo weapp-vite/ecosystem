@@ -136,12 +136,14 @@ describe('CI artifact coverage', () => {
     expect(upload?.with?.['if-no-files-found']).toBe('error')
     expect(splitPatterns(upload?.with?.path)).toEqual([
       'weapp-vite/packages/*/dist/**',
+      'weapp-vite/packages-runtime/*/dist/**',
       'packages-runtime/*/dist/**',
       'packages-private/*/dist/**',
       'weapp-vite/@weapp-core/*/dist/**',
       'benchmarks/*/dist/**',
       'weapp-vite/mpcore/packages/*/dist/**',
       'weapp-vite/packages/*/bin/**',
+      'weapp-vite/packages-runtime/*/bin/**',
       'packages-runtime/*/bin/**',
       'packages-private/*/bin/**',
       'weapp-vite/@weapp-core/*/bin/**',

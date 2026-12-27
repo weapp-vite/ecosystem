@@ -494,7 +494,7 @@
             "retention-days": 7,
             "name": "${{ inputs.build_artifact_name }}",
             "include-hidden-files": true,
-            "path": "weapp-vite/packages/*/dist/**\npackages-runtime/*/dist/**\npackages-private/*/dist/**\nweapp-vite/@weapp-core/*/dist/**\nbenchmarks/*/dist/**\nweapp-vite/mpcore/packages/*/dist/**\nweapp-vite/packages/*/bin/**\npackages-runtime/*/bin/**\npackages-private/*/bin/**\nweapp-vite/@weapp-core/*/bin/**\nweapp-vite/mpcore/packages/*/bin/**\n.cache/e2e-native/windows-kernel-inspector/snapshot.exe\n.cache/e2e-native/windows-kernel-inspector/manifest.json\n.tmp/build-artifact-manifest.json\n",
+            "path": "weapp-vite/packages/*/dist/**\nweapp-vite/packages-runtime/*/dist/**\npackages-runtime/*/dist/**\npackages-private/*/dist/**\nweapp-vite/@weapp-core/*/dist/**\nbenchmarks/*/dist/**\nweapp-vite/mpcore/packages/*/dist/**\nweapp-vite/packages/*/bin/**\nweapp-vite/packages-runtime/*/bin/**\npackages-runtime/*/bin/**\npackages-private/*/bin/**\nweapp-vite/@weapp-core/*/bin/**\nweapp-vite/mpcore/packages/*/bin/**\n.cache/e2e-native/windows-kernel-inspector/snapshot.exe\n.cache/e2e-native/windows-kernel-inspector/manifest.json\n.tmp/build-artifact-manifest.json\n",
             "if-no-files-found": "error"
           }
         },

@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 
-const outputRoots = ['weapp-vite/packages', 'packages-runtime', 'packages-private', 'weapp-vite/@weapp-core', 'benchmarks', 'weapp-vite/mpcore/packages']
-const outputPattern = /^(?:weapp-vite\/packages|packages-runtime|packages-private|weapp-vite\/@weapp-core|benchmarks|weapp-vite\/mpcore\/packages)\/[^/]+\/(?:dist|bin)\/.+$/u
+const outputRoots = ['weapp-vite/packages', 'weapp-vite/packages-runtime', 'packages-runtime', 'packages-private', 'weapp-vite/@weapp-core', 'benchmarks', 'weapp-vite/mpcore/packages']
+const outputPattern = /^(?:weapp-vite\/packages(?:-runtime)?|packages-runtime|packages-private|weapp-vite\/@weapp-core|benchmarks|weapp-vite\/mpcore\/packages)\/[^/]+\/(?:dist|bin)\/.+$/u
 const e2eNativeToolScope = '.cache/e2e-native/windows-kernel-inspector'
 const e2eNativeToolFiles = [`${e2eNativeToolScope}/snapshot.exe`, `${e2eNativeToolScope}/manifest.json`]
 const digestPattern = /^[a-f\d]{64}$/u
