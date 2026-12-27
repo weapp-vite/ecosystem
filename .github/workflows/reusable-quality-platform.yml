@@ -58,8 +58,32 @@ jobs:
       e2e_native_tools: true
       main_command: |
         ${{ inputs.run_coverage && 'node scripts/coverageShards/index.mjs plan --shards=4 --output=.tmp/coverage-plan/plan.json' || 'node --version' }}
-        pnpm --filter @weapp-vite/oxfmt run build
-        VITEST_MAX_WORKERS=${{ contains(inputs.runs_on, 'windows') && '2' || '' }} pnpm exec turbo run test --filter=./packages-runtime/* ${{ contains(inputs.runs_on, 'windows') && '--concurrency=3 --env-mode=loose' || '' }}
+        if [[ '${{ inputs.run_weapi_compat }}' == 'true' ]]; then
+          pnpm --filter @weapp-core/api catalog:check
+          pnpm --filter @weapp-core/api docs:check
+          pnpm --filter @weapp-core/api lint
+          pnpm --filter @weapp-core/api typecheck
+          pnpm --filter @weapp-core/api typecheck:test
+          pnpm --filter @weapp-core/api structure:check
+          pnpm --filter @weapp-core/api strict-alias:check
+          pnpm --filter @weapp-core/api coverage:check
+          pnpm --filter @weapp-core/api test
+          pnpm --filter @weapp-core/api test:types
+          pnpm --filter @weapp-core/api report:api
+          pnpm --filter @wevu/api lint
+          pnpm --filter @wevu/api typecheck
+          pnpm --filter @wevu/api typecheck:test
+          pnpm --filter @wevu/api test
+          pnpm --filter @wevu/api test:types
+          git -C weapp-vite diff --exit-code -- \
+            @weapp-core/api/README.md \
+            @weapp-core/api/src/core/apiCatalog.ts \
+            @weapp-core/api/src/core/types.ts \
+            @weapp-core/api/src/index.ts \
+            @weapp-core/api/types/index.d.ts \
+            @weapp-core/api/reports/api-compat \
+            packages-runtime/weapi/types/index.d.ts
+        fi
       build_artifact_name: ${{ inputs.shared_build_artifact == '' && format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) || '' }}
       artifact_name: ${{ inputs.run_coverage && format('coverage-plan-{0}-node-{1}', inputs.runs_on, inputs.node_version) || '' }}
       artifact_path: .tmp/coverage-plan
