@@ -259,6 +259,7 @@
     "fast-sort": "^3.4.1",
     "fdir": "catalog:",
     "get-value": "catalog:",
+    "graphql-request": "catalog:",
     "hono": "^5.0.5",
     "htmlparser2": "catalog:",
     "importx": "^0.5.2",

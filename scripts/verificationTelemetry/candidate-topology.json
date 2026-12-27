@@ -568,7 +568,7 @@
         "build_command": "${{ inputs.shared_build_artifact == '' && inputs.build_command || '' }}",
         "consume_build_artifact": "${{ inputs.shared_build_artifact }}",
         "e2e_native_tools": true,
-        "main_command": "${{ inputs.run_coverage && 'node scripts/coverageShards/index.mjs plan --shards=4 --output=.tmp/coverage-plan/plan.json' || 'node --version' }}\npnpm exec turbo run test --filter=./packages-runtime/*\n",
+        "main_command": "${{ inputs.run_coverage && 'node scripts/coverageShards/index.mjs plan --shards=4 --output=.tmp/coverage-plan/plan.json' || 'node --version' }}\npnpm exec turbo run test --filter=./packages-runtime/* ${{ contains(inputs.runs_on, 'windows') && '--concurrency=4' || '' }}\n",
         "build_artifact_name": "${{ inputs.shared_build_artifact == '' && format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) || '' }}",
         "artifact_name": "${{ inputs.run_coverage && format('coverage-plan-{0}-node-{1}', inputs.runs_on, inputs.node_version) || '' }}",
         "artifact_path": ".tmp/coverage-plan",
