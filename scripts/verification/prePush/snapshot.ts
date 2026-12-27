@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import path from 'node:path'
 // eslint-disable-next-line e18e/ban-dependencies -- 使用跨平台执行器准备独立依赖，禁止借用 dirty workspace 链接。
@@ -82,6 +83,10 @@ export async function withPushSnapshot<T>(options: SnapshotOptions, work: (direc
   try {
     await git(['worktree', 'add', '--detach', directory, head])
     attached = true
+    // 生态仓通过 submodule 消费核心仓；候选快照必须检出子模块，否则依赖安装与契约测试读不到核心包。
+    if (existsSync(path.join(directory, '.gitmodules'))) {
+      await git(['submodule', 'update', '--init'], directory)
+    }
     if (options.install) {
       await options.install(directory)
     }
