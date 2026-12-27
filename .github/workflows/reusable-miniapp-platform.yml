@@ -58,6 +58,10 @@ jobs:
   plan:
     name: Freeze complete suite plan
     needs: vm-admission
+    concurrency:
+      group: ${{ startsWith(inputs.runs_on, 'macos-') && format('macos-hosted-gate-{0}-b', github.run_id) || format('macos-gate-bypass-{0}-plan', github.run_id) }}
+      queue: max
+      cancel-in-progress: false
     runs-on: ${{ startsWith(inputs.runs_on, 'wv-macos-vm-') && fromJSON(format('{{"group":"weapp-vite-macos-ci","labels":"{0}"}}', inputs.runs_on)) || inputs.runs_on }}
     timeout-minutes: 15
     env:
@@ -190,6 +194,10 @@ jobs:
             output: .tmp/ide-dom-headless-aggregate/report.json
             artifact_path: .tmp/ide-dom-headless-aggregate
             artifact_name: ide-dom-headless-aggregate-${{ inputs.runs_on }}-node-${{ inputs.node_version }}-${{ inputs.mode }}
+    concurrency:
+      group: ${{ startsWith(inputs.runs_on, 'macos-') && format('macos-hosted-gate-{0}-b', github.run_id) || format('macos-gate-bypass-{0}-aggregate', github.run_id) }}
+      queue: max
+      cancel-in-progress: false
     runs-on: ${{ startsWith(inputs.runs_on, 'wv-macos-vm-') && fromJSON(format('{{"group":"weapp-vite-macos-ci","labels":"{0}"}}', inputs.runs_on)) || inputs.runs_on }}
     timeout-minutes: 15
     env:

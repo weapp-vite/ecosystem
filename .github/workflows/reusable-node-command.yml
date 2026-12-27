@@ -173,6 +173,11 @@ jobs:
       runner_target: ${{ inputs.runs_on }}
   run:
     needs: vm-admission
+    # 托管 macOS runner 排队超过 15 分钟会被 GitHub 回收；用 2 个并发槽把其余任务留在 concurrency pending 队列而非 runner queued。
+    concurrency:
+      group: ${{ startsWith(inputs.runs_on, 'macos-') && format('macos-hosted-gate-{0}-{1}', github.run_id, (contains(inputs.artifact_name, 'shard-2') || contains(inputs.artifact_name, 'shard-4') || inputs.artifact_name == '') && 'b' || 'a') || format('macos-gate-bypass-{0}-{1}', github.run_id, inputs.timing_artifact_name) }}
+      queue: max
+      cancel-in-progress: false
     runs-on: ${{ startsWith(inputs.runs_on, 'wv-macos-vm-') && fromJSON(format('{{"group":"weapp-vite-macos-ci","labels":"{0}"}}', inputs.runs_on)) || inputs.runs_on }}
     timeout-minutes: ${{ inputs.timeout_minutes }}
     outputs:
