@@ -39,6 +39,7 @@ packages:
   - weapp-vite/packages-runtime/wevu-query
   - weapp-vite/mpcore/packages/*
   - weapp-vite/mpcore/demos/*
+  - weapp-vite/e2e-apps/github-issues
   - weapp-vite/@weapp-core/*
   - '!packages-runtime/**/test/**'
 
@@ -214,6 +215,8 @@ catalogs:
     vitest: 5.1.2
 
 gitChecks: false
+# 子模块目录内含独立 pnpm-workspace.yaml，禁止脚本运行前自动预装子模块依赖。
+verifyDepsBeforeRun: false
 
 minimumReleaseAge: 0
 
