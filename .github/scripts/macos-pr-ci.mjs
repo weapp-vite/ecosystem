@@ -29,6 +29,11 @@ export function workerOutcome(run) {
   return { done: true, success: run.conclusion === 'success', worker: run }
 }
 
+/** 依据自托管 VM 池供给策略与白名单选择唯一 PR macOS lane；未启用自托管池时回落到托管 macos-15。 */
+export function selectPrMacosLane(verified, policy = macosRunnerPolicy) {
+  return policy.selfHostedPoolEnabled !== false && verified.allowed ? 'self-hosted' : 'hosted'
+}
+
 /** 仅在没有其他活动控制器时，才把已完成的竞速失败报告给源工作流。 */
 export function controllerWaitOutcome(runs, id, attempt) {
   const matching = runs.filter(run => run?.display_title === controllerTitle(id, attempt))
@@ -287,7 +292,7 @@ async function main() {
   if (context.documentationOnly || context.macosRequired === false || !MACOS_PROFILES.some(name => context.selections[name])) {
     return
   }
-  const lane = verified.allowed ? 'self-hosted' : 'hosted'
+  const lane = selectPrMacosLane(verified)
   try {
     await api(`/actions/workflows/${WORKER_WORKFLOW}/dispatches`, 'POST', { ref: verified.repo.default_branch, inputs: { 'source-run-id': id, 'source-run-attempt': String(attempt), lane, 'controller-run-id': env.GITHUB_RUN_ID } })
     while (Date.now() < deadline) {
