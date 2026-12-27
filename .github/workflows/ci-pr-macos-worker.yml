@@ -62,26 +62,6 @@ jobs:
       build_artifact_name: macos-pr-shared-workspace-build
       timing_artifact_name: timing-macos-pr-shared-workspace-build
       cache: pnpm
-      cache_dependency_path: .tmp/macos-pr-pnpm-cache-key
-      install_extra_args: >-
-        --filter .
-        --filter './packages-runtime/*...'
-        --filter './weapp-vite/@weapp-core/*...'
-        --filter './weapp-vite/mpcore/packages/*...'
-      sparse_checkout: |
-        /*
-        !/*/
-        /.github/**
-        /scripts/**
-        /skills/**
-        /packages-runtime/**
-        /weapp-vite/@weapp-core/**
-        /weapp-vite/mpcore/packages/**
-        /weapp-vite/mpcore/demos/**
-        /patches/**
-        /apps/*/package.json
-        /website/package.json
-        !packages-runtime/**/test/**
     secrets: inherit
   ci:
     needs: [plan, macos-shared-build]
