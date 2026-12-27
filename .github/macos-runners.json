@@ -2,6 +2,7 @@
   "group": "weapp-vite-macos-ci",
   "repository": "weapp-vite/ecosystem",
   "branch": "main",
+  "selfHostedPoolEnabled": false,
   "mainWorkflows": [
     "ci.yml",
     "ci-e2e.yml"

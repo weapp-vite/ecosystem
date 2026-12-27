@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
 import { MACOS_PROFILES, MACOS_VM_MAIN_LABEL, selectCiPlatforms } from '../../.github/scripts/ci-platforms.mjs'
 import { exportCiToolchain, readCiToolchain } from '../../.github/scripts/ci-toolchain.mjs'
-import { contextArtifact, controllerTitle, controllerWaitOutcome, createApi, paginatedItems, parseWorkerTitle, sourceRunEndedBeforeMacosDispatch, verifyControllerLineage, verifyDefaultRun, verifySource, verifyWorker, workerOutcome, workerTitle } from '../../.github/scripts/macos-pr-ci.mjs'
+import { contextArtifact, controllerTitle, controllerWaitOutcome, createApi, paginatedItems, parseWorkerTitle, selectPrMacosLane, sourceRunEndedBeforeMacosDispatch, verifyControllerLineage, verifyDefaultRun, verifySource, verifyWorker, workerOutcome, workerTitle } from '../../.github/scripts/macos-pr-ci.mjs'
 import { assertMacosRunnerGroup, macosRunnerPolicy, macosRunnerSettings } from '../ci/macos-runner-policy.mjs'
 import { assignedVmRunnerJob, cancelRunAfterVmExit, orderVmJobCandidates, releaseVmOwner, vmCloneArguments, vmJobCandidate, vmLabelHasActiveOwner, vmReadinessCheckCommand, vmRunArguments, vmRunnerPath } from '../ci/macos-vm-host.mjs'
 
@@ -459,6 +459,14 @@ describe('macOS routing and runner boundary', () => {
   })
 })
 
+it('selects self-hosted VM lane only when pool provisioning is enabled and author is allowlisted', () => {
+  expect(selectPrMacosLane({ allowed: true }, { selfHostedPoolEnabled: true })).toBe('self-hosted')
+  expect(selectPrMacosLane({ allowed: false }, { selfHostedPoolEnabled: true })).toBe('hosted')
+  expect(selectPrMacosLane({ allowed: true }, { selfHostedPoolEnabled: false })).toBe('hosted')
+  expect(macosRunnerPolicy.selfHostedPoolEnabled).toBe(false)
+  expect(selectPrMacosLane({ allowed: true })).toBe('hosted')
+})
+
 it.each(['sonofmagic', 'external-contributor'])('dispatches exactly one trusted or hosted lane for %s through the real controller CLI', async (author) => {
   const { get, context } = fixture(author)
   const directory = await mkdtemp(path.join(tmpdir(), 'macos-controller-test-'))
@@ -518,9 +526,10 @@ it.each(['sonofmagic', 'external-contributor'])('dispatches exactly one trusted 
       env: { ...process.env, GITHUB_REPOSITORY: repository, GITHUB_TOKEN: 'test', GITHUB_API_URL: baseUrl, GITHUB_RUN_ID: '789', GITHUB_EVENT_PATH: event, GITHUB_STEP_SUMMARY: path.join(directory, 'summary.md') },
       timeout: 10_000,
     })
-    expect(dispatched).toEqual([author === 'sonofmagic' ? 'self-hosted' : 'hosted'])
+    const expectedLane = selectPrMacosLane({ allowed: author === 'sonofmagic' })
+    expect(dispatched).toEqual([expectedLane])
     expect(cancelled).toEqual([])
-    expect(await readFile(path.join(directory, 'summary.md'), 'utf8')).toContain(`[${author === 'sonofmagic' ? 'self-hosted' : 'hosted'}]`)
+    expect(await readFile(path.join(directory, 'summary.md'), 'utf8')).toContain(`[${expectedLane}]`)
   }
   finally {
     await new Promise(resolve => server.close(resolve))
