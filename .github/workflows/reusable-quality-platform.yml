@@ -139,7 +139,7 @@ jobs:
       node_version: '${{ inputs.node_version }}'
       timeout_minutes: 40
       consume_build_artifact: ${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}
-      build_artifact_scope: packages-runtime/a2ui,packages-runtime/bloub,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
+      build_artifact_scope: packages-runtime/a2ui,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
       main_command: pnpm test:types
       artifact_name: type-contracts-plan-${{ inputs.runs_on }}-node-${{ inputs.node_version }}
       artifact_path: .tmp/ci-type-contracts-plan.json
@@ -159,7 +159,7 @@ jobs:
       node_version: '${{ inputs.node_version }}'
       timeout_minutes: 60
       consume_build_artifact: ${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}
-      build_artifact_scope: packages-runtime/a2ui,packages-runtime/bloub,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
+      build_artifact_scope: packages-runtime/a2ui,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
       install_playwright: true
       main_command: |-
         pnpm typecheck
@@ -211,7 +211,7 @@ jobs:
     env:
       BUILD_ARTIFACT_EXPECTED_COMMIT: ${{ (fromJSON(inputs.pr_context).checkoutSha) }}
       BUILD_ARTIFACT_EXPECTED_NODE_MAJOR: ${{ needs.build.outputs.node_major }}
-      BUILD_ARTIFACT_EXPECTED_SCOPE: packages-runtime/a2ui,packages-runtime/bloub,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
+      BUILD_ARTIFACT_EXPECTED_SCOPE: packages-runtime/a2ui,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
