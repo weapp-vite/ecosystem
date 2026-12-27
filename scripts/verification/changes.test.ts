@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 // eslint-disable-next-line e18e/ban-dependencies -- 通过临时 Git 仓库覆盖真实索引与重命名行为。
@@ -93,4 +93,36 @@ it('falls back to every committed input when the push has no trustworthy base', 
   const head = (await git(['rev-parse', 'HEAD'])).stdout.trim()
   const result = await readChanges(root, { head, signal })
   expect(result).toMatchObject({ base: null, fallback: true, files: ['deleted.ts', 'tracked.ts'] })
+}))
+
+it('prefers the current branch upstream over origin/main when choosing the default base', ({ signal }) => withRepository(signal, async ({ root, git, signal }) => {
+  const initial = (await git(['rev-parse', 'HEAD'])).stdout.trim()
+  await git(['checkout', '--quiet', '-b', 'feature'])
+  await writeFile(path.join(root, 'upstream-only.ts'), 'export {}\n')
+  await git(['add', 'upstream-only.ts'])
+  await git(['-c', 'commit.gpgsign=false', '-c', 'user.name=Verification Test', '-c', 'user.email=verification@example.invalid', 'commit', '--quiet', '-m', 'upstream'])
+  const upstream = (await git(['rev-parse', 'HEAD'])).stdout.trim()
+  await git(['remote', 'add', 'origin', 'https://example.invalid/origin.git'])
+  await git(['remote', 'add', 'upstream', 'https://example.invalid/upstream.git'])
+  await git(['update-ref', 'refs/remotes/origin/main', initial])
+  await git(['update-ref', 'refs/remotes/upstream/feature', upstream])
+  await git(['config', 'branch.feature.remote', 'upstream'])
+  await git(['config', 'branch.feature.merge', 'refs/heads/feature'])
+  await writeFile(path.join(root, 'tracked.ts'), 'export const value = 2\n')
+  await git(['add', 'tracked.ts'])
+  await git(['-c', 'commit.gpgsign=false', '-c', 'user.name=Verification Test', '-c', 'user.email=verification@example.invalid', 'commit', '--quiet', '-m', 'candidate'])
+  const result = await readChanges(root, { signal })
+  expect(result.base).toBe(upstream)
+  expect(result.files).toEqual(['tracked.ts'])
+  expect(result.fallback).toBe(false)
+}))
+
+it('does not fail when a diff contains a submodule gitlink directory', ({ signal }) => withRepository(signal, async ({ root, git, signal }) => {
+  const commit = (await git(['rev-parse', 'HEAD'])).stdout.trim()
+  await git(['update-index', '--add', '--cacheinfo', `160000,${commit},sub`])
+  await mkdir(path.join(root, 'sub'))
+  await writeFile(path.join(root, 'sub/nested.ts'), 'export {}\n')
+  const result = await readChanges(root, { base: 'HEAD', signal })
+  expect(result.files).toContain('sub')
+  expect((await readChanges(root, { base: 'HEAD', signal })).fingerprint).toBe(result.fingerprint)
 }))

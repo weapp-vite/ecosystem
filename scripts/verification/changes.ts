@@ -68,7 +68,8 @@ export async function readChanges(root: string, options: { base?: string, head?:
     base = (await git(['merge-base', 'HEAD', options.base])).trim()
   }
   else {
-    for (const ref of ['origin/main', 'main']) {
+    // 生态仓的 origin 可能仍指向核心仓；优先用当前分支的跟踪分支，避免跨仓基线。
+    for (const ref of ['@{upstream}', 'origin/main', 'main']) {
       try {
         base = (await git(['merge-base', 'HEAD', ref])).trim()
         break
@@ -100,10 +101,17 @@ export async function readChanges(root: string, options: { base?: string, head?:
     }
     catch (error) {
       options.signal?.throwIfAborted()
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'ENOENT') {
+        fingerprint.update('<deleted>')
+      }
+      else if (code === 'EISDIR') {
+        // gitlink（submodule）在工作区是目录；指针变化已由 head 与 raw diff 覆盖。
+        fingerprint.update('<directory>')
+      }
+      else {
         throw error
       }
-      fingerprint.update('<deleted>')
     }
   }
   options.signal?.throwIfAborted()
