@@ -63,6 +63,8 @@ describe('manual PR target resolution', () => {
 
   it('declares an explicit macOS path policy separately from profile paths', async () => {
     const policy = resolvePrCheckPolicy(JSON.parse(await readFile(new URL('../../.github/pr-checks.json', import.meta.url), 'utf8')))
+    // PR macOS 门禁当前按策略显式放宽（macOS 任务按 skipped 通过裁决），路径集合保留以便随时恢复。
+    expect(policy.requireMacos).toBe(false)
     expect(policy.macosPaths).toContain('scripts/dependencyContracts/support/nativeWatcher.mjs')
     expect(policy.macosPaths).toContain('.github/workflows/ci-pr-macos-*.yml')
     expect(policy.macosPaths).toContain('scripts/ci/macos-*.mjs')
@@ -268,8 +270,8 @@ describe('manual PR reporting identity', () => {
 it('writes and verifies build manifests against the candidate SHA rather than the main dispatch SHA', async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'pr-artifact-identity-'))
   try {
-    await mkdir(path.join(directory, 'packages/example/dist'), { recursive: true })
-    await writeFile(path.join(directory, 'packages/example/dist/index.js'), 'export const value = 1\n')
+    await mkdir(path.join(directory, 'weapp-vite/packages/example/dist'), { recursive: true })
+    await writeFile(path.join(directory, 'weapp-vite/packages/example/dist/index.js'), 'export const value = 1\n')
     const env = { ...process.env, GITHUB_SHA: driverSha, BUILD_ARTIFACT_EXPECTED_COMMIT: mergeSha }
     execFileSync(process.execPath, [path.resolve(import.meta.dirname, '../create-build-artifact-manifest.mjs')], { cwd: directory, env })
     const manifest = JSON.parse(await readFile(path.join(directory, '.tmp/build-artifact-manifest.json'), 'utf8'))

@@ -42,6 +42,9 @@ export function resolvePrCheckPolicy(document) {
       ? { ...profile, ...(profile.paths === undefined ? {} : { paths: expand(profile.paths, name) }) }
       : profile,
   ]))
+  if (document.requireMacos !== undefined && typeof document.requireMacos !== 'boolean') {
+    throw new TypeError('无效的 .github/pr-checks.json requireMacos 开关（必须为布尔值）')
+  }
   const unused = Object.keys(groups).filter(name => !referenced.has(name))
   if (unused.length) {
     throw new TypeError(`未被引用的 .github/pr-checks.json 路径组：${unused.join(', ')}`)
@@ -51,7 +54,7 @@ export function resolvePrCheckPolicy(document) {
   if (fallbacks.length > 1) {
     throw new TypeError(`只能声明一个 .github/pr-checks.json fallback profile：${fallbacks.join(', ')}`)
   }
-  return { ...document, alwaysPaths, macosPaths, profiles, prProfiles }
+  return { ...document, alwaysPaths, macosPaths, requireMacos: document.requireMacos !== false, profiles, prProfiles }
 }
 
 /** 后置层级只由策略声明决定：tier 2 及以上的 profile 等待全部前置检查。 */

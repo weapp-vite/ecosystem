@@ -55,21 +55,33 @@ if (items.length === 0 && noRunIfEmpty) {
   process.exit(0)
 }
 
-/** Windows 下 pnpm 等命令以 .CMD 包装存在，直接 spawn 会 ENOENT；解析到其 Node 入口。 */
+/** Windows 下 pnpm 等命令以 .CMD 包装存在，直接 spawn 会 ENOENT；解析到其 Node 或 exe 入口。 */
 function resolveWindowsCommand(argv) {
   if (process.platform !== 'win32' || argv[0].includes('/') || argv[0].includes('\\') || /\.[a-z]+$/i.test(argv[0])) {
     return argv
   }
   for (const directory of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (!directory) {
+      continue
+    }
+    const executable = path.join(directory, `${argv[0]}.exe`)
+    if (fs.existsSync(executable)) {
+      return [executable, ...argv.slice(1)]
+    }
     const candidate = path.join(directory, `${argv[0]}.cmd`)
     if (!fs.existsSync(candidate)) {
       continue
     }
-    const script = fs.readFileSync(candidate, 'utf8').match(/"%~dp0\\([^"]+\.(?:c|m)?js)"/i)?.[1]
+    const targets = [...fs.readFileSync(candidate, 'utf8').matchAll(/"%~dp0\\([^"]+)"/gi)]
+      .map(match => path.resolve(path.dirname(candidate), match[1]))
+    const script = targets.find(file => !/\.exe$/i.test(file) && fs.existsSync(file))
     if (script) {
-      return [process.execPath, path.resolve(path.dirname(candidate), script), ...argv.slice(1)]
+      return [process.execPath, script, ...argv.slice(1)]
     }
-    return argv
+    const binary = targets.find(file => /\.exe$/i.test(file) && fs.existsSync(file))
+    if (binary) {
+      return [binary, ...argv.slice(1)]
+    }
   }
   return argv
 }

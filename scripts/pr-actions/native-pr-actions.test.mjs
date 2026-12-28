@@ -117,6 +117,17 @@ describe('native PR approval context', () => {
     expect(context.documentationOnly).toBe(false)
   })
 
+  it('honors policy-level requireMacos opt-out and defaults to requiring macOS', async () => {
+    const { options, get, state } = fixture()
+    options.macosPaths = ['packages/darwin/**']
+    state.files = [{ filename: 'packages/darwin/binding.ts', status: 'modified' }]
+    expect((await resolveNativePrContext(options, get)).macosRequired).toBe(true)
+    expect((await resolveNativePrContext({ ...options, requireMacos: true }, get)).macosRequired).toBe(true)
+    expect((await resolveNativePrContext({ ...options, requireMacos: false }, get)).macosRequired).toBe(false)
+    state.files = Array.from({ length: 300 }, (_, index) => ({ filename: `docs/${index}.md`, status: 'modified' }))
+    expect((await resolveNativePrContext({ ...options, requireMacos: false }, get)).macosRequired).toBe(false)
+  })
+
   it('selects root configuration paths explicitly and falls back for unclassified inputs', async () => {
     const { options, get, state } = fixture()
     const policy = resolvePrCheckPolicy(JSON.parse(await readFile(new URL('../../.github/pr-checks.json', import.meta.url), 'utf8')))

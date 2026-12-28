@@ -39,8 +39,18 @@ packages:
   - weapp-vite/packages-runtime/wevu-query
   - weapp-vite/mpcore/packages/*
   - weapp-vite/mpcore/demos/*
+  - weapp-vite/e2e-apps/github-issues
   - weapp-vite/@weapp-core/*
+  # 核心测试直接以子模块内 apps / e2e-apps 的 node_modules 作为 fixture 依赖解析根，需一并纳入外层 workspace。
+  - weapp-vite/apps/*
+  - weapp-vite/e2e-apps/*
+  - weapp-vite/packages-private/*
+  - weapp-vite/test/fixture-projects/weapp-vite/*
+  - '!weapp-vite/test/fixture-projects/weapp-vite/.tmp-*'
   - '!packages-runtime/**/test/**'
+  - '!weapp-vite/packages/**/test/**'
+  - '!weapp-vite/packages-runtime/**/test/**'
+  - '!weapp-vite/@weapp-core/**/test/**'
 
 versioning:
   fixed:
@@ -162,7 +172,7 @@ catalog:
   postcss-value-parser: 4.2.0
   react: 19.3.1
   react-reconciler: 0.34.0
-  rolldown: 1.5.1
+  rolldown: 1.6.0
   sass: ^1.109.0
   sass-embedded: ^1.109.0
   semver: ^7.8.6
@@ -178,15 +188,15 @@ catalog:
   tinyexec: ^1.6.0
   ts-morph: ^29.1.0
   tsd: ^0.33.0
-  tsdown: 0.23.11
+  tsdown: 0.23.12
   tslib: ^2.9.1
   tsx: ^4.23.16
   typescript: 6.0.3
   unplugin-auto-import: ^21.1.0
   uview-plus: 3.8.138
-  vite: 8.4.5
+  vite: 8.4.6
   vite-plugin-inspect: ^12.1.0
-  vite-plus: 1.11.1
+  vite-plus: 1.12.0
   vitest: 5.1.2
   vue: ^3.5.48
   vue-eslint-parser: ^10.5.1
@@ -214,6 +224,8 @@ catalogs:
     vitest: 5.1.2
 
 gitChecks: false
+# 子模块目录内含独立 pnpm-workspace.yaml，禁止脚本运行前自动预装子模块依赖。
+verifyDepsBeforeRun: false
 
 minimumReleaseAge: 0
 
@@ -241,6 +253,9 @@ overrides:
   request@2.88.2>qs: 6.17.2
   '@rushstack/node-core-library@5.26.0>semver': 7.8.6
   '@microsoft/api-extractor@7.61.2>semver': 7.8.6
+
+patchedDependencies:
+  vite@8.4.6: weapp-vite/patches/vite@8.4.6.patch
 
 allowBuilds:
   '@parcel/watcher': false

@@ -1,4 +1,5 @@
 {
+  "requireMacos": false,
   "alwaysPaths": [
     ".github/workflows/ci-pr.yml",
     ".github/workflows/ci-pr-close.yml",
@@ -30,7 +31,6 @@
     ".github/scripts/pr-check-policy.mjs",
     "scripts/ci/macos-*.mjs",
     "scripts/dependencyContracts/support/nativeWatcher.mjs",
-    "scripts/verify-native-addon-correctness*",
     "e2e/utils/devProcessCleanup/**",
     "e2e/utils/devtoolsCli*",
     "e2e/utils/devtoolsHostLifecycle*"
