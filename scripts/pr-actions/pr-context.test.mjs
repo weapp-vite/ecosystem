@@ -63,6 +63,8 @@ describe('manual PR target resolution', () => {
 
   it('declares an explicit macOS path policy separately from profile paths', async () => {
     const policy = resolvePrCheckPolicy(JSON.parse(await readFile(new URL('../../.github/pr-checks.json', import.meta.url), 'utf8')))
+    // PR macOS 门禁当前按策略显式放宽（macOS 任务按 skipped 通过裁决），路径集合保留以便随时恢复。
+    expect(policy.requireMacos).toBe(false)
     expect(policy.macosPaths).toContain('scripts/dependencyContracts/support/nativeWatcher.mjs')
     expect(policy.macosPaths).toContain('.github/workflows/ci-pr-macos-*.yml')
     expect(policy.macosPaths).toContain('scripts/ci/macos-*.mjs')

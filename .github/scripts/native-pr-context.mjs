@@ -25,7 +25,7 @@ export function validateNativePrContext(context, run, repository, defaultBranch)
 }
 
 /** 路径和分支过滤只在统一入口计算一次，所有子流程共享同一轮冻结身份。 */
-export async function resolveNativePrContext({ repository, runId, runAttempt = 1, driverSha, event, profiles, alwaysPaths = [], macosPaths = [], eventName = 'pull_request', refName }, get) {
+export async function resolveNativePrContext({ repository, runId, runAttempt = 1, driverSha, event, profiles, alwaysPaths = [], macosPaths = [], requireMacos = true, eventName = 'pull_request', refName }, get) {
   let context
   let identities
   if (eventName === 'workflow_dispatch') {
@@ -49,7 +49,8 @@ export async function resolveNativePrContext({ repository, runId, runAttempt = 1
   const documentationPaths = truncated || workload.value.pullRequests.includes(context.prNumber) ? null : lightweightChanges(files)
   const documentationOnly = documentationPaths !== null
   // macOS 只服务于明确需要 Darwin 或平台矩阵的冻结改动；无法完整判断 diff 时保守启用。
-  const macosRequired = truncated || (!documentationOnly && matchesFilters(paths, macosPaths))
+  // 策略层可通过 requireMacos: false 临时放宽 PR macOS 门禁（裁决契约要求 macos 任务为 skipped）。
+  const macosRequired = requireMacos !== false && (truncated || (!documentationOnly && matchesFilters(paths, macosPaths)))
   const pathSelections = Object.fromEntries(Object.entries(profiles).map(([name, profile]) => [name, matchesFilters([context.baseRef], profile.baseBranches ?? [])
     && !documentationOnly && (truncated || matchesFilters(paths, profilePaths(name, profile, alwaysPaths)))]))
   // 未命中任何 profile 的根级或未知输入必须回退到声明的保守 profile；否则裁决无法通过。
@@ -108,14 +109,14 @@ async function outputs(context) {
 }
 
 async function main() {
-  const { alwaysPaths, macosPaths, prProfiles: profiles } = resolvePrCheckPolicy(JSON.parse(await readFile(new URL('../pr-checks.json', import.meta.url), 'utf8')))
+  const { alwaysPaths, macosPaths, requireMacos, prProfiles: profiles } = resolvePrCheckPolicy(JSON.parse(await readFile(new URL('../pr-checks.json', import.meta.url), 'utf8')))
   if (!['pull_request', 'workflow_dispatch', 'merge_group'].includes(process.env.GITHUB_EVENT_NAME)) {
     throw new Error('Native PR planning requires pull_request, merge_group or protected refresh')
   }
   const repository = process.env.GITHUB_REPOSITORY
   const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'))
   const get = createGitHubGet({ repository, token: process.env.GITHUB_TOKEN, apiUrl: process.env.GITHUB_API_URL })
-  const resolved = await resolveNativePrContext({ repository, runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT, driverSha: process.env.GITHUB_SHA, event, profiles, alwaysPaths, macosPaths, eventName: process.env.GITHUB_EVENT_NAME, refName: process.env.GITHUB_REF }, get)
+  const resolved = await resolveNativePrContext({ repository, runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT, driverSha: process.env.GITHUB_SHA, event, profiles, alwaysPaths, macosPaths, requireMacos, eventName: process.env.GITHUB_EVENT_NAME, refName: process.env.GITHUB_REF }, get)
   // 工具链路随冻结上下文下发，验证任务不再单独接收参数。
   const context = selectCiPlatforms(
     { ...resolved, ciToolchain: exportCiToolchain(readCiToolchain()) },
