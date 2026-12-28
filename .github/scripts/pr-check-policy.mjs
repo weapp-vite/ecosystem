@@ -45,6 +45,12 @@ export function resolvePrCheckPolicy(document) {
   if (document.requireMacos !== undefined && typeof document.requireMacos !== 'boolean') {
     throw new TypeError('无效的 .github/pr-checks.json requireMacos 开关（必须为布尔值）')
   }
+  if (document.requireMacosNote !== undefined && typeof document.requireMacosNote !== 'string') {
+    throw new TypeError('无效的 .github/pr-checks.json requireMacosNote 说明（必须为字符串）')
+  }
+  if (document.requireMacos === false && !document.requireMacosNote?.trim()) {
+    throw new TypeError('requireMacos: false 必须附带 requireMacosNote 说明临时放宽原因与恢复条件')
+  }
   const unused = Object.keys(groups).filter(name => !referenced.has(name))
   if (unused.length) {
     throw new TypeError(`未被引用的 .github/pr-checks.json 路径组：${unused.join(', ')}`)
