@@ -92,6 +92,8 @@ it('keeps the repoctl-managed release workflow aligned with the current contract
   assert.deepEqual(gateCheckout?.with, {
     'ref': githubExpression('github.sha'),
     'fetch-depth': 0,
+    // 生态仓 workspace 依赖 weapp-vite 子模块提供 wv bin 与 vite 补丁，裸 pnpm install 需要子模块就位。
+    'submodules': true,
     'persist-credentials': false,
   })
   assert.equal(gateDecision?.run, 'node .github/scripts/release-native-publication-gate.mjs')
