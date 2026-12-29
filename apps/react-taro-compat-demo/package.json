@@ -1,0 +1,30 @@
+{
+  "name": "react-taro-compat-demo",
+  "type": "module",
+  "version": "0.0.1",
+  "private": true,
+  "description": "weapp-vite React + @weapp-vite/taro-compat + @nutui/nutui-react-taro 兼容验证示例",
+  "scripts": {
+    "build": "wv build",
+    "dev": "wv dev",
+    "dev:open": "wv dev -o",
+    "postinstall": "wv prepare",
+    "typecheck": "vue-tsc --noEmit -p .weapp-vite/tsconfig.app.json"
+  },
+  "dependencies": {
+    "@nutui/nutui-react-taro": "3.0.24-cpp-beta.13",
+    "@weapp-vite/react": "workspace:*",
+    "@weapp-vite/taro-compat": "workspace:*",
+    "react": "catalog:",
+    "react-reconciler": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-reconciler": "catalog:",
+    "miniprogram-api-typings": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vue-tsc": "catalog:",
+    "weapp-vite": "workspace:*"
+  }
+}

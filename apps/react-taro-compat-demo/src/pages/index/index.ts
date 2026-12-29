@@ -1,0 +1,27 @@
+import { createReactMiniProgramRoot } from '@weapp-vite/react'
+import { createElement } from 'react'
+import { TaroCompatDemoPage } from './view'
+
+const roots = new WeakMap<object, ReturnType<typeof createReactMiniProgramRoot>>()
+
+Page({
+  data: {
+    root: {
+      cn: [],
+    },
+  },
+  __weapp_vite_react_event(event: WechatMiniprogram.BaseEvent) {
+    roots.get(this)?.dispatchEvent(event)
+  },
+  onLoad() {
+    const root = createReactMiniProgramRoot({
+      setData: (payload, callback) => this.setData(payload, callback),
+    })
+    roots.set(this, root)
+    root.render(createElement(TaroCompatDemoPage))
+  },
+  onUnload() {
+    roots.get(this)?.unmount()
+    roots.delete(this)
+  },
+})
