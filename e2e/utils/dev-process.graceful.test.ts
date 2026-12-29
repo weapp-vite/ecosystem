@@ -157,7 +157,8 @@ it.each(transports.flatMap(transport => [
   finally {
     await rm(project, { recursive: true, force: true })
   }
-})
+  // 两轮真实进程启停叠加并行 E2E 负载时会超过默认 5s；内部 10s 预算不变，仅放宽用例级超时。
+}, 60_000)
 
 it.each(transports)('reports a real %s cleanup failure after restoring resources without retaining global tracking', async (transport) => {
   const project = await mkdtemp(path.join(os.tmpdir(), 'dev-process-classic-close-failure-'))

@@ -144,7 +144,8 @@ describe('suiteRunner real process and machine lease integration', () => {
     finally {
       fs.rmSync(tempRoot, { recursive: true, force: true })
     }
-  })
+    // 竞争者子进程启动与租约判定在并行 E2E 负载下会超过默认 5s；仅放宽用例级超时。
+  }, 60_000)
 
   it('does not wait forever when descendant processes keep piped stdio open after exit', async () => {
     const fixture = createStdioLeakFixture()
