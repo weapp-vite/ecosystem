@@ -9,7 +9,11 @@ import type {
   IconProps,
   ImageProps,
   InputProps,
+  LabelProps,
+  MovableAreaProps,
+  MovableViewProps,
   NavigatorProps,
+  OpenDataProps,
   PickerProps,
   ProgressProps,
   RadioGroupProps,
@@ -25,6 +29,7 @@ import type {
   TextProps,
   VideoProps,
   ViewProps,
+  WebViewProps,
 } from './types'
 import { createElement, Fragment } from 'react'
 import { createTaroHostComponent } from './adapter'
@@ -97,6 +102,21 @@ export const Canvas = createTaroHostComponent<CanvasProps>('canvas', 'TaroCanvas
 
 /** Taro `Video` 视频组件 */
 export const Video = createTaroHostComponent<VideoProps>('video', 'TaroVideo')
+
+/** Taro `WebView` 网页容器组件 */
+export const WebView = createTaroHostComponent<WebViewProps>('web-view', 'TaroWebView')
+
+/** Taro `Label` 表单标签组件 */
+export const Label = createTaroHostComponent<LabelProps>('label', 'TaroLabel')
+
+/** Taro `MovableArea` 可移动区域组件 */
+export const MovableArea = createTaroHostComponent<MovableAreaProps>('movable-area', 'TaroMovableArea')
+
+/** Taro `MovableView` 可移动视图容器组件 */
+export const MovableView = createTaroHostComponent<MovableViewProps>('movable-view', 'TaroMovableView')
+
+/** Taro `OpenData` 微信开放数据组件 */
+export const OpenData = createTaroHostComponent<OpenDataProps>('open-data', 'TaroOpenData')
 
 /** Taro `Slot` 插槽组件 */
 export const Slot = createTaroHostComponent<SlotProps>('slot', 'TaroSlot')

@@ -1,4 +1,4 @@
-import type { ViewProps } from '@weapp-vite/taro-compat/components'
+import type { ButtonProps, ViewProps, WebViewProps } from '@weapp-vite/taro-compat/components'
 import type { EnvType } from '@weapp-vite/taro-compat/taro'
 import type { TaroCompatPluginOptions } from '@weapp-vite/taro-compat/vite'
 import type { Plugin } from 'vite'
@@ -14,11 +14,13 @@ import {
   taroCompat,
   Text,
   View,
+  WebView,
 } from '@weapp-vite/taro-compat'
 import {
   adaptTaroProps,
   CustomWrapper,
   Slot,
+  WebView as WebViewFromSubpath,
 } from '@weapp-vite/taro-compat/components'
 import TaroDefault, {
   ENV_TYPE as TARO_ENV_TYPE,
@@ -75,8 +77,10 @@ expectAssignable<object>(Taro)
 expectAssignable<object>(TaroDefault)
 
 // 组件与生命周期导出存在性检查
-const _components = { View, Text, Button, Block, Slot, CustomWrapper, adaptTaroProps }
+const _components = { View, Text, Button, Block, Slot, CustomWrapper, WebView, WebViewFromSubpath, adaptTaroProps }
 const _hooks = { useRouter, useDidShow }
-expectAssignable<ViewProps>({ className: 'box' })
+expectAssignable<ViewProps>({ className: 'box', catchMove: true })
+expectAssignable<ButtonProps>({ openType: 'share' })
+expectAssignable<WebViewProps>({ src: 'https://example.com', progressbarColor: '#000' })
 void _components
 void _hooks

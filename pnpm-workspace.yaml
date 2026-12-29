@@ -263,6 +263,7 @@ allowBuilds:
   '@swc/core': true
   '@weapp-tailwindcss/merge': true
   bufferutil: false
+  core-js: false
   cos-wx-sdk-v5: false
   esbuild: false
   gridstack: false

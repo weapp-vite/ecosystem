@@ -1,0 +1,31 @@
+.page {
+  box-sizing: border-box;
+  min-height: 100vh;
+}
+
+.section {
+  padding: 24rpx;
+  margin: 24rpx;
+  background-color: #fff;
+  border-radius: 16rpx;
+}
+
+.title {
+  display: block;
+  margin-bottom: 12rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.meta {
+  display: block;
+  margin-bottom: 16rpx;
+  font-size: 24rpx;
+  color: #6b7280;
+}
+
+.tag-row {
+  display: flex;
+  gap: 12rpx;
+  margin: 16rpx 0;
+}

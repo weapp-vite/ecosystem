@@ -14,8 +14,12 @@ import {
   Icon,
   Image,
   Input,
+  Label,
+  MovableArea,
+  MovableView,
   Navigator,
   normalizeTaroEvent,
+  OpenData,
   Picker,
   Progress,
   Radio,
@@ -31,6 +35,7 @@ import {
   Textarea,
   Video,
   View,
+  WebView,
 } from './index'
 
 describe('@weapp-vite/taro-compat/components', () => {
@@ -250,6 +255,11 @@ describe('@weapp-vite/taro-compat/components', () => {
         [RichText, 'rich-text'],
         [Canvas, 'canvas'],
         [Video, 'video'],
+        [WebView, 'web-view'],
+        [Label, 'label'],
+        [MovableArea, 'movable-area'],
+        [MovableView, 'movable-view'],
+        [OpenData, 'open-data'],
         [Slot, 'slot'],
       ]
 
@@ -295,6 +305,133 @@ describe('@weapp-vite/taro-compat/components', () => {
       const buttonEl = Button({ type: 'primary', formType: 'submit', children: 'Submit' })
       expect(buttonEl.type).toBe('button')
       expect((buttonEl.props as Record<string, unknown>)['form-type']).toBe('submit')
+    })
+
+    it('supports WebView, Button openType, and catchMove prop normalization', () => {
+      const onMessage = vi.fn()
+      const onLoad = vi.fn()
+      const onError = vi.fn()
+      const webViewEl = WebView({
+        src: 'https://example.com',
+        progressbarColor: '#07c160',
+        onMessage,
+        onLoad,
+        onError,
+      })
+
+      expect(webViewEl.type).toBe('web-view')
+      expect(webViewEl.props).toMatchObject({
+        'src': 'https://example.com',
+        'progressbar-color': '#07c160',
+        onMessage,
+        onLoad,
+        onError,
+      })
+
+      const onGetPhoneNumber = vi.fn()
+      const onGetUserInfo = vi.fn()
+      const onContact = vi.fn()
+      const onOpenSetting = vi.fn()
+      const onLaunchApp = vi.fn()
+      const onChooseAvatar = vi.fn()
+      const onAgreePrivacyAuthorization = vi.fn()
+      const openButtonEl = Button({
+        openType: 'getPhoneNumber',
+        onGetPhoneNumber,
+        onGetUserInfo,
+        onContact,
+        onOpenSetting,
+        onLaunchApp,
+        onChooseAvatar,
+        onAgreePrivacyAuthorization,
+      })
+
+      expect(openButtonEl.type).toBe('button')
+      expect(openButtonEl.props).toMatchObject({
+        'open-type': 'getPhoneNumber',
+        onGetPhoneNumber,
+        onGetUserInfo,
+        onContact,
+        onOpenSetting,
+        onLaunchApp,
+        onChooseAvatar,
+        onAgreePrivacyAuthorization,
+      })
+
+      const catchViewEl = View({
+        catchMove: true,
+        className: 'modal-mask',
+      })
+      expect(catchViewEl.type).toBe('view')
+      expect(catchViewEl.props).toMatchObject({
+        'catch-move': true,
+        'className': 'modal-mask',
+      })
+    })
+
+    it('supports Label, MovableArea, MovableView, and OpenData components with prop normalization', () => {
+      const labelEl = Label({ for: 'agree-checkbox', children: 'Agree' })
+      expect(labelEl.type).toBe('label')
+      expect(labelEl.props).toMatchObject({ for: 'agree-checkbox', children: 'Agree' })
+
+      const areaEl = MovableArea({ scaleArea: true })
+      expect(areaEl.type).toBe('movable-area')
+      expect(areaEl.props).toMatchObject({ 'scale-area': true })
+
+      const onChange = vi.fn()
+      const onScale = vi.fn()
+      const movableEl = MovableView({
+        direction: 'horizontal',
+        inertia: true,
+        outOfBounds: true,
+        x: 10,
+        y: 0,
+        damping: 20,
+        friction: 2,
+        scale: true,
+        scaleMin: 0.5,
+        scaleMax: 3,
+        scaleValue: 1,
+        animation: true,
+        onChange,
+        onScale,
+      })
+      expect(movableEl.type).toBe('movable-view')
+      expect(movableEl.props).toMatchObject({
+        'direction': 'horizontal',
+        'inertia': true,
+        'out-of-bounds': true,
+        'x': 10,
+        'y': 0,
+        'damping': 20,
+        'friction': 2,
+        'scale': true,
+        'scale-min': 0.5,
+        'scale-max': 3,
+        'scale-value': 1,
+        'animation': true,
+        onChange,
+        onScale,
+      })
+
+      const onError = vi.fn()
+      const openDataEl = OpenData({
+        type: 'userAvatarUrl',
+        openGid: 'gid-1',
+        lang: 'zh_CN',
+        defaultText: 'Guest',
+        defaultAvatar: '/avatar.png',
+        onError,
+      })
+      expect(openDataEl.type).toBe('open-data')
+      expect(openDataEl.props).toMatchObject({
+        'type': 'userAvatarUrl',
+        'open-gid': 'gid-1',
+        'lang': 'zh_CN',
+        'default-text': 'Guest',
+        'default-avatar': '/avatar.png',
+        onError,
+      })
     })
   })
 })

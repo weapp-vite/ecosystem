@@ -193,7 +193,18 @@ export interface ButtonProps extends StandardProps {
   /** 用于 `Form` 组件，点击分别会触发 `Form` 组件的 submit/reset 事件 */
   formType?: 'submit' | 'reset'
   /** 微信开放能力 */
-  openType?: string
+  openType?:
+    | 'contact'
+    | 'share'
+    | 'getPhoneNumber'
+    | 'getRealtimePhoneNumber'
+    | 'getUserInfo'
+    | 'launchApp'
+    | 'openSetting'
+    | 'feedback'
+    | 'chooseAvatar'
+    | 'agreePrivacyAuthorization'
+    | (string & {})
   /** 指定返回用户信息的语言 */
   lang?: 'en' | 'zh_CN' | 'zh_TW'
   /** 会话来源 */
@@ -222,6 +233,8 @@ export interface ButtonProps extends StandardProps {
   onLaunchApp?: CommonEventFunction
   /** 获取用户头像回调 */
   onChooseAvatar?: CommonEventFunction
+  /** 用户同意隐私协议事件回调 */
+  onAgreePrivacyAuthorization?: CommonEventFunction
 }
 
 /**
@@ -861,6 +874,99 @@ export interface VideoProps extends StandardProps {
   onProgress?: CommonEventFunction<{ buffered: number }>
   /** 视频元数据加载完成时触发 */
   onLoadedMetaData?: CommonEventFunction<{ width: number, height: number, duration: number }>
+}
+
+/**
+ * `WebView` 网页容器组件属性。
+ */
+export interface WebViewProps extends StandardProps {
+  /** webview 指向网页的链接 */
+  src: string
+  /** 进度条颜色 */
+  progressbarColor?: string
+  /** 网页向小程序 postMessage 时，会在特定时机触发并收到消息 */
+  onMessage?: CommonEventFunction<{ data: unknown[] }>
+  /** 网页加载成功时候触发此事件 */
+  onLoad?: CommonEventFunction<{ src?: string }>
+  /** 网页加载失败的时候触发此事件 */
+  onError?: CommonEventFunction<{ src?: string, fullUrl?: string }>
+}
+
+/**
+ * `Label` 表单标签组件属性。
+ */
+export interface LabelProps extends StandardProps {
+  /** 绑定控件的 id */
+  for?: string
+}
+
+/**
+ * `MovableArea` 可移动区域组件属性。
+ */
+export interface MovableAreaProps extends StandardProps {
+  /** 当里面的 movable-view 设置为支持双指缩放时，设置此值可将缩放手势生效区域修改为整个 movable-area */
+  scaleArea?: boolean
+}
+
+/**
+ * `MovableView` 可移动视图容器组件属性。
+ */
+export interface MovableViewProps extends Omit<StandardProps, 'animation'> {
+  /** movable-view 的移动方向，属性值有 all、vertical、horizontal、none */
+  direction?: 'all' | 'vertical' | 'horizontal' | 'none'
+  /** movable-view 是否带有惯性 */
+  inertia?: boolean
+  /** 超过可移动区域后，movable-view 是否还可以移动 */
+  outOfBounds?: boolean
+  /** 定义 x 轴方向的偏移，如果 x 的值不在可移动范围内，会自动移动到可移动范围 */
+  x?: number | string
+  /** 定义 y 轴方向的偏移，如果 y 的值不在可移动范围内，会自动移动到可移动范围 */
+  y?: number | string
+  /** 阻尼系数，用于控制 x 或 y 改变时的动画和过界回弹的动画，值越大移动越快 */
+  damping?: number
+  /** 摩擦系数，用于控制惯性滑动的动画，值越大摩擦力越大，滑动越快停止 */
+  friction?: number
+  /** 是否支持双指缩放，默认缩放手势生效区域是在 movable-view 内 */
+  scale?: boolean
+  /** 定义缩放倍数最小值 */
+  scaleMin?: number
+  /** 定义缩放倍数最大值 */
+  scaleMax?: number
+  /** 定义缩放倍数，取值范围为 0.5 - 10 */
+  scaleValue?: number
+  /** 是否使用动画 */
+  animation?: boolean
+  /** 拖动过程中触发的事件 */
+  onChange?: CommonEventFunction<{ x: number, y: number, source: string }>
+  /** 缩放过程中触发的事件 */
+  onScale?: CommonEventFunction<{ x: number, y: number, scale: number }>
+}
+
+/**
+ * `OpenData` 微信开放数据展示组件属性。
+ */
+export interface OpenDataProps extends StandardProps {
+  /** 开放数据类型 */
+  type?:
+    | 'groupName'
+    | 'userNickName'
+    | 'userAvatarUrl'
+    | 'userGender'
+    | 'userCity'
+    | 'userProvince'
+    | 'userCountry'
+    | 'userLanguage'
+    | (string & {})
+  /** 当 `type="groupName"` 时生效，群 id */
+  openGid?: string
+  /** 当 `type="user*"` 时生效，以哪种语言展示 userInfo */
+  lang?: 'en' | 'zh_CN' | 'zh_TW'
+  /** 数据为空时的默认文案 */
+  defaultText?: string
+  /** 用户头像为空时的默认图片 */
+  defaultAvatar?: string
+  /** 群名称或用户信息为空时触发 */
+  onError?: CommonEventFunction
 }
 
 /**

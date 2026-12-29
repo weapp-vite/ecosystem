@@ -1,0 +1,9 @@
+{
+  "appid": "wx6ffee4673b257014",
+  "miniprogramRoot": "dist",
+  "setting": {
+    "minifyWXML": true,
+    "es6": true
+  },
+  "libVersion": "3.13.2"
+}

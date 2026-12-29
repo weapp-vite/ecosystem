@@ -1,0 +1,5 @@
+page {
+  font-size: 28rpx;
+  color: #1f2937;
+  background-color: #f7f8fa;
+}

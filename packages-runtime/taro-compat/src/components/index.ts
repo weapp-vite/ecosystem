@@ -15,7 +15,11 @@ export {
   Icon,
   Image,
   Input,
+  Label,
+  MovableArea,
+  MovableView,
   Navigator,
+  OpenData,
   Picker,
   Progress,
   Radio,
@@ -31,6 +35,7 @@ export {
   Textarea,
   Video,
   View,
+  WebView,
 } from './core'
 
 export type {
@@ -50,7 +55,11 @@ export type {
   InputProps,
   ITouch,
   ITouchEvent,
+  LabelProps,
+  MovableAreaProps,
+  MovableViewProps,
   NavigatorProps,
+  OpenDataProps,
   PickerProps,
   ProgressProps,
   RadioGroupProps,
@@ -70,4 +79,5 @@ export type {
   TextProps,
   VideoProps,
   ViewProps,
+  WebViewProps,
 } from './types'
