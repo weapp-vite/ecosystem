@@ -63,13 +63,22 @@ describe('manual PR target resolution', () => {
 
   it('declares an explicit macOS path policy separately from profile paths', async () => {
     const policy = resolvePrCheckPolicy(JSON.parse(await readFile(new URL('../../.github/pr-checks.json', import.meta.url), 'utf8')))
-    // PR macOS 门禁当前按策略显式放宽（macOS 任务按 skipped 通过裁决），路径集合保留以便随时恢复。
-    expect(policy.requireMacos).toBe(false)
+    // PR macOS 门禁已随 Actions 恢复重新启用，路径集合与策略开关共同约束 macOS 任务选择。
+    expect(policy.requireMacos).toBe(true)
+    expect(policy.requireMacosNote).toBeUndefined()
     expect(policy.macosPaths).toContain('scripts/dependencyContracts/support/nativeWatcher.mjs')
     expect(policy.macosPaths).toContain('.github/workflows/ci-pr-macos-*.yml')
     expect(policy.macosPaths).toContain('scripts/ci/macos-*.mjs')
     expect(policy.macosPaths).toContain('.github/actions/**')
     expect(policy.macosPaths).not.toContain('.github/workflows/**')
+  })
+
+  it('requires a documented note whenever the macOS gate is relaxed', async () => {
+    const base = JSON.parse(await readFile(new URL('../../.github/pr-checks.json', import.meta.url), 'utf8'))
+    expect(() => resolvePrCheckPolicy({ ...base, requireMacos: true, requireMacosNote: undefined })).not.toThrow()
+    expect(() => resolvePrCheckPolicy({ ...base, requireMacos: false, requireMacosNote: undefined })).toThrow(/requireMacosNote/)
+    expect(() => resolvePrCheckPolicy({ ...base, requireMacos: false, requireMacosNote: '   ' })).toThrow(/requireMacosNote/)
+    expect(() => resolvePrCheckPolicy({ ...base, requireMacosNote: 123 })).toThrow(/requireMacosNote/)
   })
 
   it('keeps relocated contract tests inside their original CI task selection', async () => {

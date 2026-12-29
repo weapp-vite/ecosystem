@@ -359,8 +359,7 @@ describe('native approval workflow graph', () => {
     for (const shared of ['.github/scripts/native-pr-workload.mjs', NATIVE_PR_WORKLOAD_PATH, '.github/actions/setup-frozen-job/action.yml']) {
       expect(alwaysPaths.some(pattern => matchesFilters([shared], [pattern])), shared).toBe(true)
     }
-    expect(verdict.name).toContain('Merge Group Gate')
-    expect(verdict.name).toContain('PR snapshot checks')
+    expect(verdict.name).toBe('Merge Group Gate')
     // GitHub 对单个 job 的 needs 上限为 20；超出后整份工作流无法解析，裁决会静默消失。
     expect(verdict.needs.length).toBeLessThanOrEqual(20)
     expect(new Set(verdict.needs).size).toBe(verdict.needs.length)

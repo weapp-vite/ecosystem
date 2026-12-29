@@ -81,7 +81,8 @@ export async function readLocalAdmission(root) {
 function checkVerdictAdmission(job, profiles, policy, add) {
   const admitted = 'github.event_name == \'pull_request\' || github.event_name == \'merge_group\' || (github.event_name == \'workflow_dispatch\' && github.ref_type == \'branch\' && github.ref_name == github.event.repository.default_branch)'
   const candidate = '${{ success() && !cancelled() && needs.approval.result == \'success\' && needs.plan.result == \'success\' }}'
-  add('verdict 绑定唯一汇总检查', '${{ github.event_name == \'merge_group\' && \'Merge Group Gate\' || \'PR snapshot checks\' }}', job.name)
+  // 规则集把 Merge Group Gate 设为唯一必需检查；PR 与 merge_group 共用同名汇总任务，避免 PR head 永远等不到检查。
+  add('verdict 绑定唯一汇总检查', 'Merge Group Gate', job.name)
   add('verdict 等待全部冻结检查', sorted(['approval', 'plan', ...Object.keys(profiles), 'documentation', 'macos']), sorted(list(job.needs)))
   // GitHub 对单个 job 的 needs 上限为 20；余量用完前必须先替换或合并现有检查，否则整份工作流无法解析。
   add('verdict 槽位不超过平台上限', true, list(job.needs).length <= 20)
@@ -201,7 +202,8 @@ export function checkLocalAdmission({ policy, profiles, workflows }) {
     if (name === 'macos') {
       add('macOS 任务仅等待可信控制器', undefined, job.uses)
       add('macOS 按冻结路径选择', expression('github.event_name != \'merge_group\' && !fromJSON(needs.plan.outputs.pr_context).documentationOnly && fromJSON(needs.plan.outputs.pr_context).macosRequired == true && fromJSON(needs.plan.outputs.pr_context).preflightStatus == \'READY\''), expression(job.if))
-      add('macOS 等待保持只读', { runner: 'ubuntu-latest', timeout: 120 }, { runner: job['runs-on'], timeout: job['timeout-minutes'] })
+      // 托管 macOS lane 串行跑完整 E2E 约 110–120 分钟，等待任务需覆盖 controller 的 150 分钟 deadline。
+      add('macOS 等待保持只读', { runner: 'ubuntu-latest', timeout: 160 }, { runner: job['runs-on'], timeout: job['timeout-minutes'] })
       add('macOS 调用等待入口', 'node .github/scripts/macos-pr-ci.mjs wait', job.steps?.at(-1)?.run)
       continue
     }
