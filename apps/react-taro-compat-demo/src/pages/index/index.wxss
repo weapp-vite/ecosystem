@@ -1,27 +1,27 @@
 .page {
-  min-height: 100vh;
   box-sizing: border-box;
+  min-height: 100vh;
 }
 
 .section {
-  margin: 24rpx;
   padding: 24rpx;
-  background-color: #ffffff;
+  margin: 24rpx;
+  background-color: #fff;
   border-radius: 16rpx;
 }
 
 .title {
   display: block;
+  margin-bottom: 12rpx;
   font-size: 34rpx;
   font-weight: 600;
-  margin-bottom: 12rpx;
 }
 
 .meta {
   display: block;
+  margin-bottom: 16rpx;
   font-size: 24rpx;
   color: #6b7280;
-  margin-bottom: 16rpx;
 }
 
 .hero {
