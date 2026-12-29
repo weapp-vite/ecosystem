@@ -63,7 +63,8 @@ jobs:
       queue: max
       cancel-in-progress: false
     runs-on: ${{ startsWith(inputs.runs_on, 'wv-macos-vm-') && fromJSON(format('{{"group":"weapp-vite-macos-ci","labels":"{0}"}}', inputs.runs_on)) || inputs.runs_on }}
-    timeout-minutes: 15
+    # macOS 托管 gate 串行排队时间计入作业超时；15 分钟不足以覆盖排队等待，放宽到 40 分钟。
+    timeout-minutes: 40
     env:
       BUILD_ARTIFACT_EXPECTED_COMMIT: ${{ (fromJSON(inputs.pr_context).checkoutSha) }}
       WEAPP_VITE_E2E_EXCLUDE_PROJECTS: ${{ inputs.exclude_projects }}
@@ -199,7 +200,8 @@ jobs:
       queue: max
       cancel-in-progress: false
     runs-on: ${{ startsWith(inputs.runs_on, 'wv-macos-vm-') && fromJSON(format('{{"group":"weapp-vite-macos-ci","labels":"{0}"}}', inputs.runs_on)) || inputs.runs_on }}
-    timeout-minutes: 15
+    # 两个汇总作业共用同一 macOS 托管 gate 串行执行；排队等待必须计入超时预算。
+    timeout-minutes: 40
     env:
       BUILD_ARTIFACT_EXPECTED_COMMIT: ${{ (fromJSON(inputs.pr_context).checkoutSha) }}
     steps:
