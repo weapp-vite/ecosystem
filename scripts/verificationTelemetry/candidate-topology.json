@@ -216,6 +216,11 @@
     },
     "run": {
       "needs": "vm-admission",
+      "concurrency": {
+        "group": "${{ startsWith(inputs.runs_on, 'macos-') && format('macos-hosted-gate-{0}-{1}', github.run_id, (contains(inputs.artifact_name, 'shard-2') || contains(inputs.artifact_name, 'shard-4') || inputs.artifact_name == '') && 'b' || 'a') || format('macos-gate-bypass-{0}-{1}', github.run_id, inputs.timing_artifact_name) }}",
+        "queue": "max",
+        "cancel-in-progress": false
+      },
       "runs-on": "${{ startsWith(inputs.runs_on, 'wv-macos-vm-') && fromJSON(format('{{\"group\":\"weapp-vite-macos-ci\",\"labels\":\"{0}\"}}', inputs.runs_on)) || inputs.runs_on }}",
       "timeout-minutes": "${{ inputs.timeout_minutes }}",
       "outputs": {
@@ -848,6 +853,11 @@
     "plan": {
       "name": "Freeze complete suite plan",
       "needs": "vm-admission",
+      "concurrency": {
+        "group": "${{ startsWith(inputs.runs_on, 'macos-') && format('macos-hosted-gate-{0}-a', github.run_id) || format('macos-gate-bypass-{0}-plan', github.run_id) }}",
+        "queue": "max",
+        "cancel-in-progress": false
+      },
       "runs-on": "${{ startsWith(inputs.runs_on, 'wv-macos-vm-') && fromJSON(format('{{\"group\":\"weapp-vite-macos-ci\",\"labels\":\"{0}\"}}', inputs.runs_on)) || inputs.runs_on }}",
       "timeout-minutes": 15,
       "env": {
@@ -1003,6 +1013,11 @@
             }
           ]
         }
+      },
+      "concurrency": {
+        "group": "${{ startsWith(inputs.runs_on, 'macos-') && format('macos-hosted-gate-{0}-b', github.run_id) || format('macos-gate-bypass-{0}-aggregate', github.run_id) }}",
+        "queue": "max",
+        "cancel-in-progress": false
       },
       "runs-on": "${{ startsWith(inputs.runs_on, 'wv-macos-vm-') && fromJSON(format('{{\"group\":\"weapp-vite-macos-ci\",\"labels\":\"{0}\"}}', inputs.runs_on)) || inputs.runs_on }}",
       "timeout-minutes": 15,
