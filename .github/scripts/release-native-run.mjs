@@ -8,7 +8,7 @@ import { verifyNativeArtifactReceipt } from '../../scripts/nativeAddonPublicatio
 import { nativeTargets } from '../../scripts/nativeAddonPublication/targets.mjs'
 import { assertReleaseRecoveryInputs } from './release-recovery-inputs.mjs'
 
-const repository = 'weapp-vite/weapp-vite'
+const repository = 'weapp-vite/ecosystem'
 
 /** 仅复用主线 Release 同一次尝试中全部通过的构建，后续发布阶段允许失败。 */
 export function selectNativeArtifacts({ runId, run, jobs, artifacts }) {

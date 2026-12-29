@@ -1,6 +1,6 @@
 import { PassThrough } from 'node:stream'
 import { finished } from 'node:stream/promises'
-import { consumerProcessEnvironment } from '../../packages/weapp-vite/scripts/consumerHmr/shutdown.mjs'
+import { consumerProcessEnvironment } from '../../weapp-vite/packages/weapp-vite/scripts/consumerHmr/shutdown.mjs'
 import { startDevProcess } from './dev-process'
 
 type PackageScriptDevOptions = Omit<Extract<NonNullable<Parameters<typeof startDevProcess>[2]>, { encoding?: 'utf8' | 'utf16le' }>, 'gracefulShutdown' | 'disposeShutdown' | 'input' | 'ipc' | 'stdin' | 'stdio'>

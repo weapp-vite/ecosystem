@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite'
-import type { NativeOutputPublicationApi, NativeOutputPublicationSnapshot } from '../../../packages/weapp-vite/src/plugins/outputFinalizer/publicationObservation'
-import type { WeappVitePluginApi } from '../../../packages/weapp-vite/src/types/plugin'
+import type { NativeOutputPublicationApi, NativeOutputPublicationSnapshot } from '../../../weapp-vite/packages/weapp-vite/src/plugins/outputFinalizer/publicationObservation'
+import type { WeappVitePluginApi } from '../../../weapp-vite/packages/weapp-vite/src/types/plugin'
 import type { NativePublicationOptions } from './files.ts'
 import { readFile } from 'node:fs/promises'
 import process from 'node:process'

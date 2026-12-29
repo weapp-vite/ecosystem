@@ -25,7 +25,7 @@ pre-commit:
       run: >-
         git -c core.fsmonitor=false diff --cached --name-only --diff-filter=ACMR -z --
         ':(top,glob).changeset/*.md'
-        | xargs -0 -r pnpm exec eslint --fix --no-ignore --max-warnings=0 --no-warn-ignored --
+        | node scripts/gitHooks/xargs.mjs -0 -r pnpm exec eslint --fix --no-ignore --max-warnings=0 --no-warn-ignored --
       stage_fixed: true
     - name: eslint
       glob: '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,vue,json,md,mdx,html,yml,yaml}'
@@ -40,7 +40,7 @@ pre-commit:
         '*.json' '*.md' '*.mdx' '*.html' '*.yml' '*.yaml'
         ':(top,exclude)apps/**' ':(top,glob,exclude).changeset/*.md'
         ':(glob,exclude)**/project.config.json' ':(glob,exclude)**/project.private.config.json'
-        | xargs -0 -r pnpm exec eslint --fix --max-warnings=0 --no-warn-ignored --
+        | node scripts/gitHooks/xargs.mjs -0 -r pnpm exec eslint --fix --max-warnings=0 --no-warn-ignored --
       stage_fixed: true
     - name: stylelint
       glob: '**/*.{vue,css,scss,sass,less,wxss,acss,ttss,qss,jxss}'
@@ -51,14 +51,14 @@ pre-commit:
         git -c core.fsmonitor=false diff --cached --name-only --diff-filter=ACMR -z --
         '*.vue' '*.css' '*.scss' '*.sass' '*.less' '*.wxss' '*.acss' '*.ttss' '*.qss' '*.jxss'
         ':(top,exclude)apps/**' ':(top,exclude)e2e-apps/__temp__/**'
-        | xargs -0 -r pnpm exec stylelint --fix --allow-empty-input --
+        | node scripts/gitHooks/xargs.mjs -0 -r pnpm exec stylelint --fix --allow-empty-input --
       stage_fixed: true
     - name: project-configs
       glob: '**/project{,.private}.config.json'
       run: >-
         git -c core.fsmonitor=false diff --cached --name-only --diff-filter=ACMR -z --
         ':(glob)**/project.config.json' ':(glob)**/project.private.config.json'
-        | xargs -0 -r node scripts/fix-wechat-devtools-project-config-eof.mjs
+        | node scripts/gitHooks/xargs.mjs -0 -r node scripts/fix-wechat-devtools-project-config-eof.mjs
       stage_fixed: true
     - name: typecheck
       run: pnpm exec repo verify staged-typecheck

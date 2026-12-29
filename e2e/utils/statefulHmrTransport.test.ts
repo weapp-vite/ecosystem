@@ -1,4 +1,4 @@
-import type { HeadlessSession, HeadlessWxRequestOption } from '../../mpcore/packages/simulator/src'
+import type { HeadlessSession, HeadlessWxRequestOption } from '../../weapp-vite/mpcore/packages/simulator/src'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'

@@ -7,13 +7,13 @@ import { fileURLToPath } from 'node:url'
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const workspaceRoots = [
-  '@weapp-core',
-  'packages',
   'packages-runtime',
-  'benchmarks',
   'packages-private',
-  'mpcore/packages',
-  'extensions',
+  'weapp-vite/packages',
+  'weapp-vite/packages-runtime',
+  'weapp-vite/mpcore/packages',
+  'weapp-vite/@weapp-core',
+  'benchmarks',
 ]
 
 const excludedPackages = new Set([

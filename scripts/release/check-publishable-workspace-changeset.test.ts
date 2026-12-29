@@ -115,9 +115,9 @@ it('isPublishableWorkspaceManifestPath keeps @mpcore/test and drops nested fixtu
   )
 })
 
-it('collectPublishableWorkspacePackages includes @mpcore/test and excludes vscode fixtures', async () => {
+it('collectPublishableWorkspacePackages includes ecosystem packages and excludes vscode fixtures', async () => {
   const names = (await collectPublishableWorkspacePackages()).map(pkg => pkg.name)
-  assert.equal(names.includes('@mpcore/test'), true)
+  assert.equal(names.includes('@wevu/a2ui'), true)
   assert.equal(names.includes('weapp-vite-vscode-vsix-test-harness'), false)
 })
 
@@ -269,7 +269,7 @@ it('accepts a frozen changed-file list for shallow lightweight checkouts', async
   const rejected = async (files: string, message: RegExp) => {
     await assert.rejects(run(files), (error: NodeJS.ErrnoException & { stderr?: string }) => error.code === 1 && message.test(error.stderr ?? ''))
   }
-  await rejected(JSON.stringify(['packages/weapp-vite/skills/weapp-vite-best-practices/SKILL.md']), /Missing changeset for releasable publishable workspace packages\.\r?\nChanged packages: weapp-vite\r?\nMissing in changesets: weapp-vite/u)
+  await rejected(JSON.stringify(['packages-runtime/a2ui/src/index.ts']), /Missing changeset for releasable publishable workspace packages\.\r?\nChanged packages: @wevu\/a2ui\r?\nMissing in changesets: @wevu\/a2ui/u)
   await rejected('{}', /--changed-files must be a JSON array of repository-relative paths/u)
 }, 60_000)
 

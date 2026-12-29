@@ -37,27 +37,11 @@ jobs:
         if [[ -f scripts/pr-actions/manual-pr-actions.test.mjs ]]; then
           pnpm test:pr-actions
         fi
-        if [[ "${{ fromJSON(inputs.pr_context).isPr }}" == "true" ]]; then
-          pnpm verify:tla:affected --base "${PR_BASE_SHA:?missing PR base}"
-        elif [[ "${{ matrix.node-version }}" == "lts-1" ]]; then
-          pnpm verify:tla
-        fi
         pnpm check:changeset:frontmatter
         pnpm agents:check
+        pnpm skills:check:yaml
         pnpm test:repository-policy
-        pnpm check:create-weapp-vite-changeset
         pnpm check:publishable-workspace-changeset
         pnpm check:publishable-workspace-dependency-protocols
-        pnpm check:weapp-core-constants-changeset
-        pnpm check:weapp-core-constants-dependency-range
-        pnpm check:rolldown:single-version
-        pnpm check:vscode-extension-changeset
-        if [[ "${{ fromJSON(inputs.pr_context).isPr }}" == "true" ]]; then
-          pnpm seo:quality:strict -- --git-diff-base "${{ (fromJSON(inputs.pr_context).baseSha) }}"
-        elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          pnpm seo:quality:strict -- --git-diff-base "HEAD~1"
-        else
-          pnpm seo:quality:strict
-        fi
+        pnpm check:packages
         pnpm audit --audit-level=moderate || true
-    secrets: inherit

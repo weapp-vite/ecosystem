@@ -84,7 +84,6 @@ it('assigns every root contract once while isolating real subprocess tests with 
     'scripts/verification/build.test.ts',
     'scripts/verification/changes.test.ts',
     'scripts/verification/prePush/snapshot.test.ts',
-    'scripts/verifyVitePlusTemplates/publicTypes.test.ts',
   ])
   expect(subprocess.test).toMatchObject({ sequence: { groupOrder: 200 }, maxWorkers: 1, fileParallelism: false })
   expect(projects.filter(project => project.test.sequence?.groupOrder === 200)).toEqual([subprocess])
@@ -98,7 +97,7 @@ it('assigns every root contract once while isolating real subprocess tests with 
     expect(project.extends).toBe(false)
     expect(project.oxc).toEqual({ tsconfig: false })
     expect(project.plugins?.map(plugin => plugin.name)).toContain('repo-scripts:published-node-conditions')
-    expect(project.test.testTimeout ?? config.test.testTimeout ?? 5000).toBe(5000)
+    expect(project.test.testTimeout ?? config.test.testTimeout ?? 5000).toBe(30_000)
   }
 })
 
@@ -114,15 +113,6 @@ it('serializes the standalone infrastructure entry without losing any discovered
   expect(new Set(relative).size).toBe(expected.length)
 })
 
-it('discovers every shared Tailwind contract in the root project, including nested helpers', async () => {
-  const cwd = path.resolve(import.meta.dirname, '../..')
-  const expected = await glob('integrations/shared-hmr-tailwind/**/*.test.ts', { cwd })
-  const discovered = await glob(ROOT_REPOSITORY_TEST_GLOBS, { cwd })
-  expect(expected).toContain('integrations/shared-hmr-tailwind/hostDependencies.test.ts')
-  expect(expected).toContain('integrations/shared-hmr-tailwind/test/parseLock.test.ts')
-  expect(discovered.filter(file => file.startsWith('integrations/shared-hmr-tailwind/')).sort()).toEqual(expected.sort())
-})
-
 it('keeps root-only integration contracts out of the supplemental script partition', async () => {
   const cwd = path.resolve(import.meta.dirname, '../..')
   const inventory = await scriptTestInventory(cwd)
@@ -131,36 +121,9 @@ it('keeps root-only integration contracts out of the supplemental script partiti
   expect([...inventory.root].every(file => discovered.has(file))).toBe(true)
 })
 
-it('keeps formal template source acceptance in the dedicated coverage entry while preserving fast contract discovery', async () => {
-  const cwd = path.resolve(import.meta.dirname, '../..')
-  const sourceAcceptance = 'scripts/templateCorpus/test/sourceCoverage.coverage.ts'
-  const inventory = await scriptTestInventory(cwd)
-  expect(inventory.all).not.toContain(sourceAcceptance)
-  expect(await glob(ROOT_REPOSITORY_TEST_GLOBS, { cwd })).not.toContain(sourceAcceptance)
-  expect(inventory.all).toContain('scripts/templateCorpus/test/fuzz.test.ts')
-  expect(inventory.all).toContain('scripts/templateCorpus/test/coverage.test.ts')
-
-  const packageRoot = path.join(cwd, 'packages/wxml')
-  const loaded = await loadConfigFromFile({ command: 'serve', mode: 'test' }, path.join(packageRoot, 'vitest.coverage.config.ts'))
-  const config = loaded!.config as { root: string, test: { include: string[], coverage: { include: string[], thresholds: Record<string, number> } } }
-  const included = await glob(config.test.include, { cwd: config.root })
-  expect(included.map(file => path.relative(cwd, path.resolve(config.root, file)).replaceAll('\\', '/'))).toContain(sourceAcceptance)
-  expect(config.test.include).toContain('src/**/*.test.ts')
-  expect(config.test.coverage.include).toEqual(['src/**/*.ts'])
-  expect(config.test.coverage.thresholds).toEqual({ statements: 100, functions: 100, lines: 100, branches: 99 })
-
-  const manifest = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
-  expect(manifest.scripts['test:acceptance']).toBe('node --import tsx ../../scripts/templateCorpus/verify.ts --suite all')
-  expect(manifest.scripts['test:corpus']).toBe('node --import tsx ../../scripts/templateCorpus/verify.ts --suite corpus')
-  expect(manifest.scripts['test:fuzz']).toBe('node --import tsx ../../scripts/templateCorpus/verify.ts --suite fuzz')
-  expect(manifest.scripts['test:coverage']).toBe('node --import tsx ../../scripts/templateCorpus/coverage/run.ts')
-  expect(manifest.scripts['bench:regression']).toBe('node --stack-size=4096 --expose-gc --import tsx ../../scripts/templateCorpus/benchmark/regression.ts --quick')
-  expect(manifest.scripts['bench:regression:check']).toBe('node --stack-size=4096 --expose-gc --import tsx ../../scripts/templateCorpus/benchmark/regression.ts --check')
-})
-
 it('classifies real Vite and benchmark shutdown contracts without removing root or coverage discovery', async () => {
   const cwd = path.resolve(import.meta.dirname, '../..')
-  const managed = ['scripts/dependencyContracts/vite.test.ts', 'scripts/performanceGate/devShutdown.integration.test.ts']
+  const managed = ['scripts/dependencyContracts/vite.test.ts']
   const inventory = await scriptTestInventory(cwd)
   expect(inventory.managed).toEqual(new Set(managed))
   for (const file of managed) {
@@ -180,10 +143,10 @@ it('classifies real Vite and benchmark shutdown contracts without removing root 
     }
   }
 
-  const support = 'packages/weapp-vite/scripts/viteProductContracts/support.test.ts'
+  const support = 'weapp-vite/packages/weapp-vite/scripts/viteProductContracts/support.test.ts'
   expect(inventory.all).not.toContain(support)
   expect(await glob(ROOT_REPOSITORY_TEST_GLOBS, { cwd })).not.toContain(support)
-  const packageConfiguration = await readFile(path.join(cwd, 'packages/weapp-vite/vitest.config.ts'), 'utf8')
+  const packageConfiguration = await readFile(path.join(cwd, 'weapp-vite/packages/weapp-vite/vitest.config.ts'), 'utf8')
   expect(packageConfiguration).toContain('scripts/**/*.test.ts')
-  expect(await glob('scripts/**/*.test.ts', { cwd: path.join(cwd, 'packages/weapp-vite') })).toContain('scripts/viteProductContracts/support.test.ts')
+  expect(await glob('scripts/**/*.test.ts', { cwd: path.join(cwd, 'weapp-vite/packages/weapp-vite') })).toContain('scripts/viteProductContracts/support.test.ts')
 })

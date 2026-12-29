@@ -1,8 +1,8 @@
-import type { HeadlessSession } from '../../mpcore/packages/simulator/src'
+import type { HeadlessSession } from '../../weapp-vite/mpcore/packages/simulator/src'
 import { unwatchFile, watchFile } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { createHeadlessSession } from '../../mpcore/packages/simulator/src'
+import { createHeadlessSession } from '../../weapp-vite/mpcore/packages/simulator/src'
 
 /** 模拟 IDE 私有配置变更触发的 AppService 重建，确认请求仍由磁盘上的旧程序发出。 */
 export function observeHeadlessHmrConfigReload(session: HeadlessSession, attach: (runtime: HeadlessSession) => () => void | Promise<void>) {

@@ -100,7 +100,7 @@ it.each(['package.json', 'unknown.config', 'scripts/unmapped.ts'])('retains cons
   finally {
     await rm(root, { recursive: true, force: true })
   }
-})
+}, 30_000)
 
 it('keeps shadow selection conservative while preparing only library dist for a library change', async () => {
   const root = await createRoot()

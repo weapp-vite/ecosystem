@@ -11,7 +11,6 @@ import { ACCEPTANCE_DIRTY_ENV, ACCEPTANCE_ROOT, createAcceptanceIdentity, isStri
 import { collectInventorySources } from '../domAcceptanceReport/inventorySources'
 import { createPlannedTaskCaseReader } from '../domAcceptanceReport/taskCases'
 import { getSuiteTasks } from '../e2e-suite-manifest'
-import { HMR_ACCEPTANCE_CAPABILITIES } from '../hmr-acceptance-manifest'
 import { assertVerificationPlanContract, verificationHash } from './planContract'
 import { assertVerificationProfile } from './profile'
 import { VERIFICATION_TOOL_VERSION } from './types'
@@ -76,7 +75,7 @@ export function verificationSourceDigest(tasks: SuiteTask[]) {
     ...(fs.existsSync(path.join(ACCEPTANCE_ROOT, 'e2e', task.acceptanceSource ?? task.label)) ? [`e2e/${task.acceptanceSource ?? task.label}`] : []),
     ...task.args.filter(arg => arg.endsWith('.ts') && arg.startsWith(`${ACCEPTANCE_ROOT}${path.sep}e2e${path.sep}`)).map(arg => path.relative(ACCEPTANCE_ROOT, arg).replaceAll('\\', '/')),
   ])]
-  return verificationHash({ sources: collectInventorySources(ACCEPTANCE_ROOT, files), hmrCapabilities: HMR_ACCEPTANCE_CAPABILITIES })
+  return verificationHash({ sources: collectInventorySources(ACCEPTANCE_ROOT, files) })
 }
 
 export async function resolveVerificationTasks(suite: string) {
@@ -91,9 +90,6 @@ export async function resolveVerificationTasks(suite: string) {
 }
 
 export function fallbackTaskDuration(label: string) {
-  if (label.startsWith('hmr-guard:')) {
-    return 80_000
-  }
   if (label.includes('.e2e.') || label.includes('.integration.')) {
     return 50_000
   }

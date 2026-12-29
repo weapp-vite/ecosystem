@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 // eslint-disable-next-line e18e/ban-dependencies -- 用同一子进程边界最小化真实 Windows 输出编码。
 import { execa } from 'execa'
-import { withPowerShellUtf8Output } from '../../packages/weapp-ide-cli/src/utils/powershell'
+import { withPowerShellUtf8Output } from '../../weapp-vite/packages/weapp-ide-cli/src/utils/powershell'
 
 /** 仅比较合成字符串，不读取进程或授予所有权；默认输出首错原样保留。 */
 export async function checkWindowsQueryEncoding() {

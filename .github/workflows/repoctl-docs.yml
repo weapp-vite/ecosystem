@@ -37,7 +37,7 @@ env:
 
 jobs:
   sites:
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' && github.ref == 'refs/heads/main' && github.event.repository.default_branch == 'main' }}
+    if: ${{ github.repository == 'weapp-vite/ecosystem' && github.ref == 'refs/heads/main' && github.event.repository.default_branch == 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -47,6 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          submodules: true
           persist-credentials: false
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup-node-pnpm

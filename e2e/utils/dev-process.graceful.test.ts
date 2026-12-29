@@ -12,8 +12,8 @@ import { DevProcessGracefulShutdownError } from './devProcessCleanup/shutdown'
 import { startPackageScriptDevProcess } from './packageScriptDevProcess'
 import { assertTemplateDevConfigReleased } from './templateDevConfigRelease'
 
-const shutdownModule = new URL('../../packages/weapp-vite/src/devLifecycle/shutdown.ts', import.meta.url).href
-const ownerModule = new URL('../../packages/weapp-vite/src/runtime/classicIdeConfig/index.ts', import.meta.url).href
+const shutdownModule = new URL('../../weapp-vite/packages/weapp-vite/src/devLifecycle/shutdown.ts', import.meta.url).href
+const ownerModule = new URL('../../weapp-vite/packages/weapp-vite/src/runtime/classicIdeConfig/index.ts', import.meta.url).href
 const transports = ['node-ipc', 'package-script-eof'] as const
 type Transport = typeof transports[number]
 
@@ -80,7 +80,7 @@ it.each(transports)('keeps forced teardown failure after %s while a new owner re
     expect(await readFile(journal, 'utf8')).toBe(savedJournal)
     await expect(assertTemplateDevConfigReleased(project)).rejects.toThrow('did not release its classic IDE configuration lease')
     expect(await readFile(config, 'utf8')).toBe(installed)
-    const { ClassicIdeConfigOwner } = await import('../../packages/weapp-vite/src/runtime/classicIdeConfig')
+    const { ClassicIdeConfigOwner } = await import('../../weapp-vite/packages/weapp-vite/src/runtime/classicIdeConfig')
     const next = new ClassicIdeConfigOwner()
     try {
       await next.activate(config)

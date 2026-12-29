@@ -42,6 +42,22 @@ it('uses the mainline ancestor for new refs and conservatively handles unavailab
   expect(targets.map(target => target.base)).toEqual([ancestor, null])
 })
 
+it('prefers the tracked upstream baseline over origin/main for new refs', async () => {
+  const commands: string[][] = []
+  const targets = await resolvePushTargets(parsePushRefs(`refs/heads/new ${head} refs/heads/new ${zero}\n`), async (args) => {
+    commands.push(args)
+    if (args.at(-1) === '@{upstream}^{commit}') {
+      return old
+    }
+    if (args.at(-1) === 'origin/main^{commit}') {
+      throw new Error('origin/main is an unrelated fork baseline')
+    }
+    return args[0] === 'merge-base' ? ancestor : args.at(-1) === `${head}^{tree}` ? tree : head
+  })
+  expect(targets.map(target => target.base)).toEqual([ancestor])
+  expect(commands.some(args => args[0] === 'merge-base' && args.includes(old))).toBe(true)
+})
+
 it('does not start verification for deleted or unchanged refs', async () => {
   const refs = parsePushRefs(`(delete) ${zero} refs/heads/deleted ${old}\nrefs/heads/same ${head} refs/heads/same ${head}\n`)
   expect(await resolvePushTargets(refs, async () => {

@@ -10,8 +10,8 @@ import { execa } from 'execa'
 import { captureDevProcessTree, readDevProcessIdentities } from '../../e2e/utils/devProcessCleanup/processes'
 import { parseWindowsProcessRows, serializeWindowsProcessRows } from '../../e2e/utils/devProcessCleanup/windowsProcessRows'
 import { runWithCleanup } from '../../e2e/utils/runWithCleanup'
-import { readManagedProcessIdentity, sameManagedProcess } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
-import { resolveWechatInspectionTimeout } from '../../packages/weapp-ide-cli/src/devtoolsTarget/inspection'
+import { readManagedProcessIdentity, sameManagedProcess } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
+import { resolveWechatInspectionTimeout } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/inspection'
 import { checkWindowsQueryEncoding } from './checkEncoding'
 
 assert.equal(process.platform, 'win32')

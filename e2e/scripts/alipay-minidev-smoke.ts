@@ -3,7 +3,7 @@ import process from 'node:process'
 import { fs } from '@weapp-core/shared/node'
 import { execa } from 'execa'
 import path from 'pathe'
-import { withMachineE2ELease } from '../../packages/devtools-runtime/src/lease/machine'
+import { withMachineE2ELease } from '../../weapp-vite/packages/devtools-runtime/src/lease/machine'
 
 interface MinidevBuildResult {
   project?: string

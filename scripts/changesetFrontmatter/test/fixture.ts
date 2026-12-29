@@ -11,6 +11,7 @@ const checker = path.join(repoRoot, 'scripts/check-changeset-frontmatter.mjs')
 const copiedFiles = [
   'lefthook.yml',
   'scripts/gitHooks/rc.sh',
+  'scripts/gitHooks/xargs.mjs',
   'scripts/gitHooks/commitMsg.mjs',
   'scripts/fix-wechat-devtools-project-config-eof.mjs',
   'scripts/check-changeset-frontmatter.mjs',

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
-import { localReporters, localTestPolicy } from '../scripts/verificationBenchmark/localReporterConfig.mjs'
+import { localReporters, localTestPolicy } from '../scripts/verification/localReporterConfig.mjs'
 import { DEV_PROCESS_CLEANUP_HOOK_TIMEOUT_MS } from './utils/devProcessCleanup/shutdown.ts'
 
 function toPosixPath(filePath: string) {

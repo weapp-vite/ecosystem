@@ -1,7 +1,0 @@
-{
-  "$schema": "https://vite.weapp.dev/page.json",
-  "usingComponents": {
-    "ScenarioPanel": "/components/ScenarioPanel/ScenarioPanel"
-  },
-  "navigationBarTitleText": "互动场景"
-}

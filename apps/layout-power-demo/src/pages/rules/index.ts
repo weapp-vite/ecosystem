@@ -1,5 +1,0 @@
-Page({
-  backToHome() {
-    wx.navigateBack()
-  },
-})

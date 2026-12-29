@@ -1,6 +1,0 @@
-{
-  "$schema": "https://vite.weapp.dev/page.json",
-  "navigationBarTitleText": "选择组件语义矩阵",
-  "navigationBarBackgroundColor": "#ffffff",
-  "navigationBarTextStyle": "black"
-}

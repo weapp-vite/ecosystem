@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 export const MACOS_VM_LABEL_PREFIX = 'wv-macos-vm-'
 export const MACOS_VM_MAIN_LABEL = `${MACOS_VM_LABEL_PREFIX}ci`
-export const MACOS_PROFILES = ['ci', 'ci-e2e', 'ci-create-weapp-vite', 'ci-acceptance-http', 'ci-acceptance', 'ci-vite-host-consumer', 'ci-vscode-extension', 'native-addon-correctness']
+export const MACOS_PROFILES = ['ci', 'ci-e2e']
 
 /** 平台切片保持相同命令和版本；Intel 目标始终单独使用 hosted runner。 */
 export function selectCiPlatforms(context, lane = 'all', runner = context.ciToolchain.runners.macos) {

@@ -5,7 +5,7 @@ const started = performance.now()
 let phase = 'module-import'
 let queryStarted: number | undefined
 try {
-  const { readManagedProcessIdentity } = await import('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host')
+  const { readManagedProcessIdentity } = await import('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host')
   phase = 'identity-query'
   queryStarted = performance.now()
   const identity = await readManagedProcessIdentity(Number(process.argv[2]))

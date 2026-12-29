@@ -4,14 +4,14 @@
   "version": "0.1.0",
   "description": "A2UI v1.0 的 Wevu 小程序渲染适配层",
   "license": "MIT",
-  "homepage": "https://github.com/weapp-vite/weapp-vite#readme",
+  "homepage": "https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/a2ui#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/weapp-vite/weapp-vite.git",
+    "url": "git+https://github.com/weapp-vite/ecosystem.git",
     "directory": "packages-runtime/a2ui"
   },
   "bugs": {
-    "url": "https://github.com/weapp-vite/weapp-vite/issues"
+    "url": "https://github.com/weapp-vite/ecosystem/issues"
   },
   "keywords": [
     "wevu",
@@ -60,7 +60,7 @@
   },
   "peerDependencies": {
     "vite": "^8.0.0",
-    "wevu": "workspace:*"
+    "wevu": "workspace:^"
   },
   "peerDependenciesMeta": {
     "vite": {

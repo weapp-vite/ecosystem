@@ -5,8 +5,8 @@ import type {
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { recommendedSkillsInstallation } from '../../packages/create-weapp-vite/src/skills'
-import { TEMPLATE_DEFINITIONS } from '../../packages/create-weapp-vite/src/templates'
+import { recommendedSkillsInstallation } from '../../weapp-vite/packages/create-weapp-vite/src/skills'
+import { TEMPLATE_DEFINITIONS } from '../../weapp-vite/packages/create-weapp-vite/src/templates'
 
 export class AgentManifestError extends Error {
   constructor(message: string) {

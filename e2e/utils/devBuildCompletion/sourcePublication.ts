@@ -1,9 +1,9 @@
-import type { HmrProfileJsonSample } from '../../../packages/weapp-vite/src/analyze/hmr'
-import type { HmrProfileSourceEvent } from '../../../packages/weapp-vite/src/utils/hmrProfile/provenance'
+import type { HmrProfileJsonSample } from '../../../weapp-vite/packages/weapp-vite/src/analyze/hmr'
+import type { HmrProfileSourceEvent } from '../../../weapp-vite/packages/weapp-vite/src/utils/hmrProfile/provenance'
 import type { NativePublicationCompletionEvidence, NativePublicationSourceEvidence } from '../nativePublication/files'
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { readHmrProfileLines } from '../../../packages/weapp-vite/src/analyze/hmr/reader'
+import { readHmrProfileLines } from '../../../weapp-vite/packages/weapp-vite/src/analyze/hmr/reader'
 import { nativePublicationHash } from '../nativePublication/files'
 import { nativeIdentitySources, normalizedSource } from './nativeIdentity'
 

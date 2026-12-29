@@ -1,4 +1,4 @@
-import type { HeadlessSession, HeadlessWxRequestOption } from '../../mpcore/packages/simulator/src'
+import type { HeadlessSession, HeadlessWxRequestOption } from '../../weapp-vite/mpcore/packages/simulator/src'
 import { readFile } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import path from 'node:path'

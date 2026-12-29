@@ -1,4 +1,4 @@
-import type { ManagedWechatProjectRecord } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
+import type { ManagedWechatProjectRecord } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
 import type { TaskResourceReport } from './types'
 
 /** 创建时间表示启动意图；只计算保守意图区间，绝不将其命名为原生窗口峰值。 */

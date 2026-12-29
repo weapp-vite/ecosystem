@@ -77,7 +77,7 @@ permissions:
 jobs:
   native-publication-gate:
     name: Decide whether native packages need building
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' }}
+    if: ${{ github.repository == 'weapp-vite/ecosystem' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -92,6 +92,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          submodules: true
           persist-credentials: false
       - name: Set up release planning tools
         uses: ./.github/actions/setup-node-pnpm
@@ -139,6 +140,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source-sha || github.sha }}
+          submodules: true
           persist-credentials: false
       - name: Check out native artifact receipt tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -156,7 +158,7 @@ jobs:
       - name: Install dependencies without lifecycle builds
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Install the package Rust toolchain
-        working-directory: packages/ast-native
+        working-directory: weapp-vite/packages/ast-native
         run: rustup show active-toolchain
       - name: Build and stage the target addon
         run: pnpm --filter @weapp-vite/ast-native native:build
@@ -168,14 +170,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ast-native-${{ matrix.id }}
-          path: packages/ast-native-${{ matrix.id }}
+          path: weapp-vite/packages/ast-native-${{ matrix.id }}
           if-no-files-found: error
           retention-days: 14
 
   release:
     needs: [native-publication-gate, native-addon-build]
     if: >-
-      ${{ !cancelled() && github.repository == 'weapp-vite/weapp-vite' &&
+      ${{ !cancelled() && github.repository == 'weapp-vite/ecosystem' &&
       github.event_name != 'schedule' && inputs.mode != 'nightly' && inputs.mode != 'oidc-audit' && inputs.mode != 'bootstrap' &&
       needs.native-publication-gate.result == 'success' &&
       (needs.native-addon-build.result == 'success' ||
@@ -217,6 +219,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          submodules: true
           # Git 与发布 API 统一复用内置令牌；自动 PR 的运行仍需要 GitHub 原生审批。
           token: ${{ github.token }}
 
@@ -395,6 +398,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          submodules: true
           persist-credentials: false
 
       - name: Setup Node.js environment
@@ -484,6 +488,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          submodules: true
           persist-credentials: false
 
       - name: Setup Node.js environment
@@ -544,7 +549,7 @@ jobs:
 
   oidc-audit:
     name: Audit npm OIDC
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' && github.event_name == 'workflow_dispatch' && inputs.mode == 'oidc-audit' }}
+    if: ${{ github.repository == 'weapp-vite/ecosystem' && github.event_name == 'workflow_dispatch' && inputs.mode == 'oidc-audit' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -562,6 +567,7 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          submodules: true
           persist-credentials: false
 
       - name: Setup Node.js environment
@@ -594,6 +600,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          submodules: true
           persist-credentials: false
 
       - name: Setup Node.js environment
@@ -636,7 +643,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   bootstrap-toolchain:
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' && github.event_name == 'workflow_dispatch' && inputs.mode == 'bootstrap' }}
+    if: ${{ github.repository == 'weapp-vite/ecosystem' && github.event_name == 'workflow_dispatch' && inputs.mode == 'bootstrap' }}
     uses: ./.github/workflows/reusable-repoctl-toolchain.yml
   bootstrap-publish:
     name: Publish bootstrap package

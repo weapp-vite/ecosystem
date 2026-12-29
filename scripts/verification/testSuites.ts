@@ -12,19 +12,13 @@ export const CI_SUITE_GLOBS = {
   'release': [
     'scripts/release/**/*.test.{ts,mjs}',
     'scripts/repoctlReleaseDeadline/**/*.test.ts',
-    'scripts/publicTypeTestCoverage/**/*.test.ts',
     'scripts/autoChangeset/**/*.test.mjs',
-    'scripts/docs/**/*.test.mjs',
-    'scripts/releaseIntent/**/*.test.ts',
     SHARED_CONTRACT_GLOB,
   ],
   'pr-actions': [
     'scripts/pr-actions/**/*.test.{ts,mjs}',
-    'scripts/performanceGate/**/*.test.{ts,mjs}',
     'scripts/prAdmission/**/*.test.mjs',
     'scripts/nodeSupport/**/*.test.mjs',
-    'scripts/consumerBatches/**/*.test.mjs',
-    'scripts/refresh-deepwiki/**/*.test.ts',
     SHARED_CONTRACT_GLOB,
   ],
   'repository-policy': [

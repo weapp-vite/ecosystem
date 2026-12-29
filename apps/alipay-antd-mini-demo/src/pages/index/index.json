@@ -1,8 +1,0 @@
-{
-  "$schema": "https://vite.weapp.dev/page.json",
-  "navigationBarTitleText": "支付宝 + antd-mini",
-  "usingComponents": {
-    "ant-button": "antd-mini/es/Button/index",
-    "native-counter": "/components/native-counter/index"
-  }
-}

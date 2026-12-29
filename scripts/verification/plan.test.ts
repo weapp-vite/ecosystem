@@ -523,25 +523,15 @@ it.each(['affected', 'shadow'] as const)('delegates direct and neighboring manag
 
 it.each(['quick', 'review'] as const)('routes workflow-only changes through the pr-actions suite under %s', async (source) => {
   const { root, files } = await createToolPlanRoot()
-  const managedSuite = 'scripts/performanceGate/devShutdown.integration.test.ts'
-  await mkdir(path.join(root, path.dirname(managedSuite)), { recursive: true })
-  await writeFile(path.join(root, managedSuite), '')
   try {
-    const all = [...files, managedSuite]
     const input = { root, packages, resources, selection: 'affected' as const, changes: changes(['.github/workflows/ci.yml']) }
     const plan = await createVerificationPlan({ ...input, mode: source })
-    if (source === 'quick') {
-      expect(plannedToolFiles(plan, all)).toEqual([
-        'scripts/pr-actions/pr-context.test.mjs',
-        'scripts/prAdmission/context.test.mjs',
-        'scripts/workflow-contracts/workflow.test.ts',
-      ])
-      expect(plan.remaining.some(item => item.includes(managedSuite) && item.includes('review / CI'))).toBe(true)
-    }
-    else {
-      expect(plannedToolFiles(plan, all)).toContain(managedSuite)
-      expect(plan.remaining.some(item => item.includes(managedSuite))).toBe(false)
-    }
+    expect(plannedToolFiles(plan, files)).toEqual([
+      'scripts/pr-actions/pr-context.test.mjs',
+      'scripts/prAdmission/context.test.mjs',
+      'scripts/workflow-contracts/workflow.test.ts',
+    ])
+    expect(plan.remaining.some(item => item.includes(managedViteTest))).toBe(false)
   }
   finally {
     await rm(root, { recursive: true, force: true })

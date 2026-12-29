@@ -1,4 +1,4 @@
-import type { HmrRuntimeFallbackCode } from '../../packages/weapp-vite/src/runtime/hmrRuntimeCapabilities'
+import type { HmrRuntimeFallbackCode } from '../../weapp-vite/packages/weapp-vite/src/runtime/hmrRuntimeCapabilities'
 import type { launchAutomator } from './automator'
 import type { startDevProcess } from './dev-process'
 import { access, readdir, readFile } from 'node:fs/promises'
@@ -12,7 +12,7 @@ import {
   WEAPP_VITE_STATEFUL_HMR_UPDATE_FILE,
 } from '@weapp-core/constants'
 import { expect, vi } from 'vitest'
-import { assertNoStatefulInstallations } from '../../packages/weapp-vite/scripts/consumerHmr/installedRuntime.mjs'
+import { assertNoStatefulInstallations } from '../../weapp-vite/packages/weapp-vite/scripts/consumerHmr/installedRuntime.mjs'
 import { createDevBuildCompletion } from './devBuildCompletion'
 import { captureNativePublication } from './nativePublication'
 

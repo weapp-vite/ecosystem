@@ -4,7 +4,7 @@ import path from 'node:path'
 import { renameAtomicFile } from './hmrAtomicRename'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
-export const NATIVE_BATCH_CLI = path.join(ROOT, 'packages/weapp-vite/bin/weapp-vite.js')
+export const NATIVE_BATCH_CLI = path.join(ROOT, 'weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
 export const NATIVE_BATCH_EXTENSIONS = ['js', 'wxml', 'wxss', 'json'] as const
 
 export async function createNativeBatchProject(runtime: 'classic' | 'stateful-experimental') {

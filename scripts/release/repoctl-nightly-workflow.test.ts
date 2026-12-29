@@ -148,13 +148,12 @@ describe('repoctl nightly workflow', () => {
     expect(diagnostics.with?.['retention-days']).toBe(14)
   })
 
-  it('keeps private packages in the nightly snapshot build scope', () => {
+  it('keeps ecosystem runtime packages in the nightly snapshot build scope', () => {
     const packageJson = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
       scripts: Record<string, string>
     }
     expect(packageJson.scripts.build).toMatch(/^pnpm run build:core\b/u)
-    expect(packageJson.scripts['build:core']).toContain('--filter=./packages-private/*')
-    expect(packageJson.scripts['build:core']).toContain('--filter=./extensions/*')
+    expect(packageJson.scripts['build:core']).toContain('--filter=./packages-runtime/*')
   })
 
   it('archives native reports and tarballs without recursively scanning isolated dependency trees', () => {

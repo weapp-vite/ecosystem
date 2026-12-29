@@ -1,5 +1,0 @@
-node_modules
-.turbo
-.weapp-vite
-dist
-vite.config.ts.timestamp-*.mjs

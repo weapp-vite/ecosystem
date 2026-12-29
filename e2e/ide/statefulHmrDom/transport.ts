@@ -1,7 +1,7 @@
-import type { HeadlessSession, HeadlessWxNetworkRequestTask, HeadlessWxRequestOption } from '../../../mpcore/packages/simulator/src'
+import type { HeadlessSession, HeadlessWxNetworkRequestTask, HeadlessWxRequestOption } from '../../../weapp-vite/mpcore/packages/simulator/src'
 import { readFile } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
-import { createRequestTask } from '../../../mpcore/packages/simulator/src/runtime/request/task'
+import { createRequestTask } from '../../../weapp-vite/mpcore/packages/simulator/src/runtime/request/task'
 import { observeHeadlessHmrConfigReload } from '../../utils/headlessHmrConfigReload'
 
 /** 仅将当前 CLI 控制文件声明的回环 HMR 端点交给真实 HTTP，不模拟发布响应。 */

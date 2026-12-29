@@ -1,4 +1,4 @@
-import type { AnalyzeModuleCategory, AnalyzeModuleOwner } from '../../packages/weapp-vite/src/analyze/subpackages/artifacts'
+import type { AnalyzeModuleCategory, AnalyzeModuleOwner } from '../../weapp-vite/packages/weapp-vite/src/analyze/subpackages/artifacts'
 
 /** 包内细分类仅用于诊断；不影响预算，也不把一个模块重复记入多个类别。 */
 export function runtimeModuleFacet(source: string, owner: AnalyzeModuleOwner | undefined, category: AnalyzeModuleCategory) {

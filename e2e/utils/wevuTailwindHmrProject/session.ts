@@ -1,4 +1,4 @@
-import type { HeadlessSession } from '../../../mpcore/packages/simulator/src'
+import type { HeadlessSession } from '../../../weapp-vite/mpcore/packages/simulator/src'
 import type { createWevuTailwindHmrProject } from './index'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'

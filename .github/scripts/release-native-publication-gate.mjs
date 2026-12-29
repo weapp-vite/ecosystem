@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { appendFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
@@ -80,7 +81,10 @@ export async function resolveNativePublicationGate({
       candidates = candidates.filter(pkg => pkg.name === env.REPO_RELEASE_PACKAGE && pkg.version === env.REPO_RELEASE_VERSION)
     }
     else if (receipt.action === 'prerelease') {
-      const plan = await createReleasePlan(options)
+      const plan = await createReleasePlan({
+        ...options,
+        spawn: options.spawn ?? ((command, args, spawnOptions) => spawnSync(command, args, { ...spawnOptions, shell: process.platform === 'win32' })),
+      })
       if (plan.status === 'blocked') {
         throw new Error(`Native publication plan blocked: ${plan.blockers.map(item => item.detail).join('\n')}`)
       }

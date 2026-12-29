@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node", "vitest/globals"],
-    "declaration": true,
-    "outDir": "./dist"
-  },
-  "include": ["src", "vitest.config.ts"]
-}

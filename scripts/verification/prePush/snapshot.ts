@@ -1,5 +1,8 @@
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 // eslint-disable-next-line e18e/ban-dependencies -- 使用跨平台执行器准备独立依赖，禁止借用 dirty workspace 链接。
 import { execa } from 'execa'
 import { verificationGitArgs } from '../git.ts'
@@ -45,7 +48,8 @@ export async function cleanupPushSnapshot(options: SnapshotCleanupOptions): Prom
     }
   }
   try {
-    await rm(owned, { recursive: true, force: true })
+    // Windows 上刚退出的校验子进程可能短暂持有文件句柄，交给 fs.rm 做有限退避重试。
+    await rm(owned, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
     if (removeError) {
       const after = await git(['worktree', 'list', '--porcelain', '-z'])
       if (isRegisteredWorktree(after.stdout, directory)) {
@@ -55,7 +59,7 @@ export async function cleanupPushSnapshot(options: SnapshotCleanupOptions): Prom
   }
   catch (error) {
     if (removeError) {
-      throw new AggregateError([removeError, error], '候选快照清理失败')
+      throw new AggregateError([removeError, error], `候选快照清理失败: ${String(removeError)}; ${String(error)}`)
     }
     throw error
   }
@@ -72,7 +76,8 @@ export async function withPushSnapshot<T>(options: SnapshotOptions, work: (direc
   if (current.stdout.trim() === head && !status.stdout && await (options.dependenciesReady ?? hasCandidateDependencies)(root)) {
     return work(root)
   }
-  const parent = path.join(root, '.tmp/verification/pre-push/checkouts')
+  // 放在系统临时目录而非仓库内：避免长路径超限，也避免清理候选目录被误判为批量删除仓库文件。
+  const parent = path.join(tmpdir(), 'weapp-vite-pp')
   await mkdir(parent, { recursive: true })
   const owned = await realpath(await mkdtemp(path.join(parent, 'candidate-')))
   const directory = path.join(owned, 'workspace')
@@ -82,14 +87,20 @@ export async function withPushSnapshot<T>(options: SnapshotOptions, work: (direc
   try {
     await git(['worktree', 'add', '--detach', directory, head])
     attached = true
+    // 生态仓通过 submodule 消费核心仓；候选快照必须检出子模块，否则依赖安装与契约测试读不到核心包。
+    if (existsSync(path.join(directory, '.gitmodules'))) {
+      // 本地开发机可能把 submodule URL 覆盖为本地路径；仅在此次隔离快照检出中允许 file 传输。
+      await git(['-c', 'protocol.file.allow=always', '-c', 'core.longpaths=true', 'submodule', 'update', '--init'], directory)
+    }
     if (options.install) {
       await options.install(directory)
     }
     else {
       await execa('pnpm', ['install', '--frozen-lockfile'], { cwd: directory, env: { ...env, INIT_CWD: directory, PNPM_SCRIPT_SRC_DIR: undefined }, stdio: 'inherit', cancelSignal: signal })
     }
-    if ((await git(['status', '--porcelain', '--untracked-files=normal'], directory)).stdout) {
-      throw new Error('冻结依赖安装修改了候选快照，不能作为待推提交验证')
+    const dirty = (await git(['status', '--porcelain', '--untracked-files=normal'], directory)).stdout
+    if (dirty) {
+      throw new Error(`冻结依赖安装修改了候选快照，不能作为待推提交验证:\n${dirty.slice(0, 2000)}`)
     }
     result = await work(directory)
   }
@@ -104,6 +115,9 @@ export async function withPushSnapshot<T>(options: SnapshotOptions, work: (direc
     failures.push(error)
   }
   if (failures.length > 1) {
+    for (const failure of failures) {
+      process.stderr.write(`${failure instanceof Error ? failure.message : String(failure)}\n`)
+    }
     throw new AggregateError(failures, '候选验证失败，且本任务隔离快照清理未完成')
   }
   if (failures.length) {

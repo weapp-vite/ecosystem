@@ -1,5 +1,0 @@
-{
-  "$schema": "https://vite.weapp.dev/page.json",
-  "usingComponents": {},
-  "navigationBarTitleText": "订单概览"
-}

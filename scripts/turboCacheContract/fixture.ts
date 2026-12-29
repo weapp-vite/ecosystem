@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { glob, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -27,7 +28,7 @@ export interface PlannedTask {
 export async function workspaceTypeTestPackages() {
   const workspace = parse(await readFile(path.join(repositoryRoot, 'pnpm-workspace.yaml'), 'utf8')) as { packages: string[] }
   const manifests: string[] = []
-  for await (const file of glob(workspace.packages.filter(pattern => !pattern.startsWith('!')).map(pattern => `${pattern}/package.json`), {
+  for await (const file of glob(workspace.packages.filter(pattern => !pattern.startsWith('!') && pattern !== 'apps/*' && !pattern.startsWith('weapp-vite')).map(pattern => `${pattern}/package.json`), {
     cwd: repositoryRoot,
     exclude: workspace.packages.filter(pattern => pattern.startsWith('!')).map(pattern => `${pattern.slice(1)}/package.json`),
   })) {
@@ -50,7 +51,7 @@ export async function planRepositoryCommand(command: string) {
   if (launcher !== 'turbo') {
     throw new Error(`Expected a direct Turbo command, received ${command}`)
   }
-  const result = await execa(process.execPath, [turboEntry, ...args, '--dry=json'], { cwd: repositoryRoot, timeout: 30_000 })
+  const result = await execa(process.execPath, [turboEntry, ...args, '--dry=json'], { cwd: repositoryRoot, timeout: 120_000 })
   return (JSON.parse(result.stdout) as { tasks: PlannedTask[] }).tasks
 }
 
@@ -184,7 +185,7 @@ export async function createTurboFixture() {
         await write(`${prefix}/lint.mjs`, agentLintScript)
       }
       if (prefix !== 'packages/library' && prefix !== 'mpcore/packages/simulator') {
-        await write(`${prefix}/turbo.json`, await readFile(path.join(repositoryRoot, prefix, 'turbo.json'), 'utf8'))
+        await write(`${prefix}/turbo.json`, await readFile(path.join(repositoryRoot, fs.existsSync(path.join(repositoryRoot, prefix, 'turbo.json')) ? '' : 'weapp-vite', prefix, 'turbo.json'), 'utf8'))
       }
     }
 

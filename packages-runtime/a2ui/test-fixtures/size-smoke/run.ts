@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 
 const root = import.meta.dirname
 const repository = resolve(root, '../../../..')
-const cli = process.env.A2UI_SIZE_SMOKE_CLI ?? resolve(repository, 'packages/weapp-vite/bin/weapp-vite.js')
+const cli = process.env.A2UI_SIZE_SMOKE_CLI ?? resolve(repository, 'weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
 const requestedMode = process.argv[2] ?? 'both'
 assert(requestedMode === 'both' || requestedMode === 'stock' || requestedMode === 'precompiled', 'Usage: node run.ts [stock|precompiled|both]')
 type Mode = 'stock' | 'precompiled'

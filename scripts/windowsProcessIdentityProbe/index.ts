@@ -6,7 +6,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 // eslint-disable-next-line e18e/ban-dependencies -- 诊断须保留生产身份查询使用的真实 execa 启动与超时行为。
 import { execa } from 'execa'
-import { resolveWechatInspectionTimeout } from '../../packages/weapp-ide-cli/src/devtoolsTarget/inspection'
+import { resolveWechatInspectionTimeout } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/inspection'
 import { candidateCommand, cimCommand, measuredCimCommand } from './commands'
 import { compareIdentities, hash, readIdentity, redact, summarizeIdentity } from './identity'
 import { observeProbePhases } from './phases'
@@ -240,7 +240,7 @@ try {
   if (!firstProvider) {
     throw new Error('First provider must be cim or candidate.')
   }
-  const source = readFileSync(new URL('../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host.ts', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host.ts', import.meta.url), 'utf8')
   // eslint-disable-next-line no-template-curly-in-string -- 此处按源码模板字面量校验生产命令，不能替换成当前 PID。
   if (!source.includes(cimCommand(1).replace('ProcessId=1', 'ProcessId=${pid}'))) {
     throw new Error('The production CIM expression changed; review the diagnostic before running it.')

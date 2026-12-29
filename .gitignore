@@ -2,10 +2,10 @@
 
 # dependencies
 node_modules
-!packages/rolldown-require/test/fixture/externalize-paths/node_modules/
-!packages/rolldown-require/test/fixture/externalize-paths/node_modules/**
-!packages/rolldown-require/test/fixture/externalize-paths/sub/node_modules/
-!packages/rolldown-require/test/fixture/externalize-paths/sub/node_modules/**
+!weapp-vite/packages/rolldown-require/test/fixture/externalize-paths/node_modules/
+!weapp-vite/packages/rolldown-require/test/fixture/externalize-paths/node_modules/**
+!weapp-vite/packages/rolldown-require/test/fixture/externalize-paths/sub/node_modules/
+!weapp-vite/packages/rolldown-require/test/fixture/externalize-paths/sub/node_modules/**
 !test/fixture-projects/weapp-vite/shared-chunk-modes/node_modules/
 test/fixture-projects/weapp-vite/shared-chunk-modes/node_modules/*
 !test/fixture-projects/weapp-vite/shared-chunk-modes/node_modules/fake-pkg/
@@ -14,7 +14,7 @@ test/fixture-projects/weapp-vite/shared-chunk-modes/node_modules/*
 e2e-apps/chunk-modes/node_modules/*
 !e2e-apps/chunk-modes/node_modules/fake-pkg/
 !e2e-apps/chunk-modes/node_modules/fake-pkg/**
-packages/weapp-vite/test/fixtures/asset/src/typed-router.d.ts
+weapp-vite/packages/weapp-vite/test/fixtures/asset/src/typed-router.d.ts
 .pnp
 .pnp.js
 
@@ -23,8 +23,8 @@ coverage
 # 覆盖率验收工具与冻结证据属于源码交付，不能被报告目录规则排除。
 !scripts/templateCorpus/coverage/
 !scripts/templateCorpus/coverage/**
-!packages/wxml/test/corpus/validation/reports/coverage/
-!packages/wxml/test/corpus/validation/reports/coverage/**
+!weapp-vite/packages/wxml/test/corpus/validation/reports/coverage/
+!weapp-vite/packages/wxml/test/corpus/validation/reports/coverage/**
 
 # Derived DOM coverage reports: generate locally / upload in CI, never commit.
 /e2e/dom-acceptance-inventory.json
@@ -34,8 +34,8 @@ coverage
 .next/
 out/
 build
-!packages/weapp-vite/src/cli/commands/build/
-!packages/weapp-vite/src/cli/commands/build/**
+!weapp-vite/packages/weapp-vite/src/cli/commands/build/
+!weapp-vite/packages/weapp-vite/src/cli/commands/build/**
 
 # misc
 .DS_Store
@@ -63,8 +63,8 @@ yarn-error.log*
 
 dist
 dist-plugin
-packages/ast-native/target/
-packages/ast-native/*.node
+weapp-vite/packages/ast-native/target/
+weapp-vite/packages/ast-native/*.node
 packages/ast-native-*/**/*.node
 .wevu
 .wevu-config
@@ -76,14 +76,14 @@ dist-web
 packages/wevu/.cache
 vite.config.ts.timestamp-*.mjs
 .vite-inspect
-packages/weapp-vite/test/fixtures/subpackage-dayjs/dist-duplicate
-packages/weapp-vite/test/fixtures/subpackage-dayjs/dist-hoist
-packages/weapp-vite/test/fixtures/shared-chunk-modes/dist-matrix
-packages/weapp-vite/test/fixtures/asset/typed-router.d.ts
-packages/weapp-vite/modules/analyze-dashboard
+weapp-vite/packages/weapp-vite/test/fixtures/subpackage-dayjs/dist-duplicate
+weapp-vite/packages/weapp-vite/test/fixtures/subpackage-dayjs/dist-hoist
+weapp-vite/packages/weapp-vite/test/fixtures/shared-chunk-modes/dist-matrix
+weapp-vite/packages/weapp-vite/test/fixtures/asset/typed-router.d.ts
+weapp-vite/packages/weapp-vite/modules/analyze-dashboard
 .vite
-packages/weapp-vite/test/fixtures/lib-mode/.tmp-dist
-packages/weapp-vite/test/fixtures/lib-mode/.tmp-dist-lib
+weapp-vite/packages/weapp-vite/test/fixtures/lib-mode/.tmp-dist
+weapp-vite/packages/weapp-vite/test/fixtures/lib-mode/.tmp-dist-lib
 e2e-apps/chunk-modes/dist-matrix
 e2e-apps/__temp__/
 e2e-apps/github-issues/dist-issue-*
@@ -92,7 +92,7 @@ e2e-apps/lib-mode/dist-lib
 e2e-apps/lib-mode/dist-lib-file
 e2e-apps/lib-mode/dist-matrix
 
-packages/weapp-vite/test-d/.tmp-tsd
+weapp-vite/packages/weapp-vite/test-d/.tmp-tsd
 .playwright-cli
 .playwright-mcp
 .vitest/
@@ -126,7 +126,7 @@ website/public/llms-index.json
 website/public/seo-quality-report.json
 
 # simulator browser test artifacts
-mpcore/packages/simulator/e2e/__screenshots__/
+weapp-vite/mpcore/packages/simulator/e2e/__screenshots__/
 
 # Reproducible external source/build caches
 /.cache/

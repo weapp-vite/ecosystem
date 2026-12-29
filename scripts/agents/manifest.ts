@@ -1,6 +1,6 @@
 import type { AgentManifest } from './types'
 import path from 'node:path'
-import { TEMPLATE_DEFINITIONS } from '../../packages/create-weapp-vite/src/templates'
+import { TEMPLATE_DEFINITIONS } from '../../weapp-vite/packages/create-weapp-vite/src/templates'
 
 const content = (name: string) => path.join('scripts/agents/content', name)
 const templateNames = TEMPLATE_DEFINITIONS.map(template => template.id)
@@ -48,8 +48,6 @@ export const agentManifest: AgentManifest = {
   },
   documents: [
     { path: 'AGENTS.md', title: 'AGENTS Guidelines (Global Baseline)', layer: 'root' },
-    { path: 'packages/dashboard/AGENTS.md', title: 'AGENTS Guidelines for @weapp-vite/dashboard', layer: 'dashboard' },
-    { path: 'apps/dashboard-ui-lab/AGENTS.md', title: 'AGENTS Guidelines for dashboard-ui-lab', layer: 'dashboard-ui-lab' },
   ],
   templates: Object.fromEntries(templateNames.map(name => [name, {
     title: 'AGENTS Guidelines',

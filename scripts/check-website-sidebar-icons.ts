@@ -2,7 +2,7 @@ import type { DefaultTheme } from 'vitepress/theme'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import config from '../website/.vitepress/config'
+import config from '../weapp-vite/website/.vitepress/config'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const sidebarStylePath = path.join(repoRoot, 'website/.vitepress/theme/styles/_sidebar.scss')

@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { parse } from 'yaml'
 import { nativeReportJobs, publishNativePrReport } from '../../.github/scripts/publish-native-pr-report.mjs'
 import { runtimeSizeSchema } from '../../.github/scripts/runtime-size-schema.mjs'
 import { policy, shards, smokeMetrics } from '../performanceGate/contract.mjs'
@@ -105,19 +103,6 @@ function fixture(refresh = false) {
 }
 
 describe('native PR completion reporting', () => {
-  it('selects the runtime size job under its current workflow name', () => {
-    const workflow = parse(readFileSync(new URL('../../.github/workflows/validate-wevu-runtime-size.yml', import.meta.url), 'utf8'))
-    const displayName = Object.values(workflow.jobs).find(job => job.name?.startsWith('Runtime Size'))?.name
-    expect(displayName).toBeDefined()
-    const name = `Wevu Runtime Size / ${displayName}`
-    const jobs = nativeReportJobs([
-      { name: 'Performance Smoke / Performance Smoke', steps: [{ name: 'Run correctness smoke' }] },
-      { name, steps: [] },
-    ])
-    expect(jobs.smoke).toBeDefined()
-    expect(jobs.runtime?.name).toBe(name)
-  })
-
   it.each([false, true].flatMap(refresh => ['Approve PR checks', 'Freeze approved PR target'].map(name => ({ refresh, name }))))('does not read artifacts or publish without successful $name (refresh=$refresh)', async ({ refresh, name }) => {
     const { state, options } = fixture(refresh)
     options.jobs.find(job => job.name === name).conclusion = 'failure'

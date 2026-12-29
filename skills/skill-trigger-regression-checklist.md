@@ -83,57 +83,6 @@ pnpm skills:score:json --file .tmp/trigger-results.md
 
 ## 用例清单
 
-### A. weapp-vite-best-practices
-
-1. 提问：我在别的仓库里装了 `weapp-vite`，AI 应该先看 `node_modules/weapp-vite/dist/docs` 还是网站文档？顺便把 `vite.config.ts` 的 `weapp` 配置和分包策略梳理一下。
-   预期 skill：`weapp-vite-best-practices`
-
-2. 提问：`app.json` 和自动路由怎么配合，才能保证 pages/subPackages 输出稳定？
-   预期 skill：`weapp-vite-best-practices`
-
-3. 提问：我们 CI 想拆成编译和 devtools preview 两步，而且希望 AI 默认会用 `wv` / `weapp-vite` 的命令，`weapp-ide-cli` 该怎么接入更稳？
-   预期 skill：`weapp-vite-best-practices`
-
-4. 提问：构建后 `typed-router.d.ts` 没更新，怎么排查是路由生成还是配置问题？
-   预期 skill：`weapp-vite-best-practices`
-
-5. 边界提问：`definePageJson` 和 `<json>` 优先级怎么判定？
-   预期 skill：`weapp-vite-vue-sfc-best-practices`
-
-### B. weapp-vite-vue-sfc-best-practices
-
-1. 提问：小程序里 `v-model` 为什么只能写可赋值表达式？`x + y` 为什么不行？
-   预期 skill：`weapp-vite-vue-sfc-best-practices`
-
-2. 提问：页面 SFC 用 `definePageJson` 后，`<json>` 里 `usingComponents` 还会生效吗？
-   预期 skill：`weapp-vite-vue-sfc-best-practices`
-
-3. 提问：页面 SFC 里能同时写 `definePageJson` 和 `definePageMeta` 吗？各自负责什么？
-   预期 skill：`weapp-vite-vue-sfc-best-practices`
-
-4. 提问：`v-bind="obj"` 在 weapp-vite 模板里行为不对，该怎么改写更稳？
-   预期 skill：`weapp-vite-vue-sfc-best-practices`
-
-5. 边界提问：我们要做分包首开性能优化，是选 `duplicate` 还是 `hoist`？
-   预期 skill：`weapp-vite-best-practices`
-
-### C. wevu-best-practices
-
-1. 提问：`setup()` 里 `await` 后再注册生命周期为什么不触发？
-   预期 skill：`wevu-best-practices`
-
-2. 提问：Pinia 在 wevu 里解构状态后丢响应性，`storeToRefs` 应该怎么用？
-   预期 skill：`wevu-best-practices`
-
-3. 提问：组件事件里 `emit(event, detail, options)` 的 `detail` 结构怎么设计更兼容小程序？
-   预期 skill：`wevu-best-practices`
-
-4. 提问：表单组件二次封装时，用 `bindModel` / `useBindModel` 的推荐模式是什么？
-   预期 skill：`wevu-best-practices`
-
-5. 边界提问：`definePageJson` 和 `defineComponentJson` 该怎么选？
-   预期 skill：`weapp-vite-vue-sfc-best-practices`
-
 ### D. native-to-weapp-vite-wevu-migration
 
 1. 提问：我们只想把原生小程序先接入 `weapp-vite + 原生`，暂时不引入 wevu，怎么分批做且可回滚？
@@ -149,40 +98,6 @@ pnpm skills:score:json --file .tmp/trigger-results.md
    预期 skill：`native-to-weapp-vite-wevu-migration`
 
 5. 边界提问：我们现在不是迁移，只是优化现有 weapp-vite 的分包配置。
-   预期 skill：`weapp-vite-best-practices`
-
-### E. weapp-vite-best-practices（吸收 CLI 治理）
-
-1. 提问：请把 `weapp-ide-cli` 的命令整理成统一目录导出，让上游 CLI 可以判断是否透传，尤其是 `screenshot` 这种 AI 会直接用到的命令。
-   预期 skill：`weapp-vite-best-practices`
-
-2. 提问：`weapp-vite` / `wv` 和 `weapp-ide-cli` 的命令分发优先级该怎么设计，避免 `screenshot`、`open` 这些命令冲突？
-   预期 skill：`weapp-vite-best-practices`
-
-3. 提问：`weapp-ide-cli` 的报错文案默认中文，但要支持切换英文，配置应该怎么落地？
-   预期 skill：`weapp-vite-best-practices`
-
-4. 提问：我需要给 `weapp-ide-cli` 新增 `config import/export/doctor` 的规范和测试策略。
-   预期 skill：`weapp-vite-best-practices`
-
-5. 边界提问：我们现在只想优化 `vite.config.ts` 的分包和 chunk，不改 CLI。
-   预期 skill：`weapp-vite-best-practices`
-
-### F. wevu-best-practices（吸收性能治理）
-
-1. 提问：页面滚动明显掉帧，怀疑是 `onPageScroll` 里频繁 `setData`，该怎么系统排查？
-   预期 skill：`wevu-best-practices`
-
-2. 提问：首屏还行，但页面切换经常慢半拍甚至白屏，我想按导航链路做性能治理。
-   预期 skill：`wevu-best-practices`
-
-3. 提问：商品图片列表在 iPhone 上容易触发内存告警，`wevu` 这边该怎么收敛资源和缓存？
-   预期 skill：`wevu-best-practices`
-
-4. 提问：想给 `weapp-vite + wevu` 项目建一套性能基线、回归信号和回滚开关，应该怎么设计？
-   预期 skill：`wevu-best-practices`
-
-5. 边界提问：我们主要是想调 `subpackage` 和 `sharedStrategy`，提升首开速度，先看哪个 skill？
    预期 skill：`weapp-vite-best-practices`
 
 ### G. docs-and-website-sync
@@ -256,23 +171,6 @@ pnpm skills:score:json --file .tmp/trigger-results.md
 5. 边界提问：我现在不是准备发版，而是要补 GitHub issue 的复现和 PR 闭环。
    预期 skill：`release-and-changeset-best-practices`
 
-### L. weapp-vite-react-best-practices
-
-1. 提问：`weapp.react` 的 auto、dynamic、static 三种 render mode 应该怎么选，哪些结构会直接编译失败？
-   预期 skill：`weapp-vite-react-best-practices`
-
-2. 提问：React 小程序页面里 `createReactMiniProgramRoot` 应该放在哪些 Page 生命周期，宿主 tap 事件怎么转发？
-   预期 skill：`weapp-vite-react-best-practices`
-
-3. 提问：React TSX 怎么通过 `createNativeComponent` 同时复用原生组件和 Wevu 组件，`usingComponents` 有什么约束？
-   预期 skill：`weapp-vite-react-best-practices`
-
-4. 提问：我想给 React 19 小程序开启 SWC React Compiler，缺少 native transform 时应该怎么回退和验证？
-   预期 skill：`weapp-vite-react-best-practices`
-
-5. 边界提问：这是纯 Wevu TSX 页面，没有启用 `weapp.react`，组件标签和响应式更新应该怎么处理？
-   预期 skill：`wevu-best-practices`
-
 ### N. wevu-json-render-best-practices
 
 1. 提问：项目同时装了 `@wevu/json-render` 和 `@wevu/json-render-components`，但 `<json-renderer>` 一直提示组件不存在，`JsonRendererResolver()` 和构建顺序应该怎么检查？
@@ -306,23 +204,6 @@ pnpm skills:score:json --file .tmp/trigger-results.md
 
 5. 边界提问：这里不是 A2UI surface，只是 Pinia store 解构后丢响应性，应该先看哪个 skill？
    预期 skill：`wevu-best-practices`
-
-### S. mpcore-test
-
-1. 提问：用 `weapp-vite/test` 测试构建后的页面，`buildTestArtifact` 和 `createTestProject` 应该怎么配合？
-   预期 skill：`mpcore-test`
-
-2. 提问：mpcore 组件点击后 `emitted('change')` 是空的，事件收集和 user 交互应该怎么配置？
-   预期 skill：`mpcore-test`
-
-3. 提问：测试快照总被 runtime ID 和编译 helper 改名影响，应该用哪个稳定快照入口？
-   预期 skill：`mpcore-test`
-
-4. 提问：Vitest 并发测试如何只构建一次产物，又让每个用例独立创建和关闭 project？
-   预期 skill：`mpcore-test`
-
-5. 边界提问：我要验证的是真实 DevTools 页面与截图，不是 headless 逻辑树。
-   预期 skill：`weapp-devtools-e2e-best-practices`
 
 ## 冲突场景回归
 
@@ -410,29 +291,6 @@ pnpm skills:score:json --file .tmp/trigger-results.md
 4. 回答中包含结构化输出（诊断、改动、验证）视为加分项。
 
 ## 近期能力边界用例
-
-### K. recent-capability-routing（能力主题路由）
-
-1. 提问：微信开发者工具里想保留页面状态做 HMR，同时要知道什么变化会完整重载。
-   预期 skill：`weapp-vite-best-practices`
-2. 提问：项目同时有主应用和插件，改了 pluginRoot 后怎么验证 dist 和 dist-plugin。
-   预期 skill：`weapp-vite-best-practices`
-3. 提问：我们要把原生 router 调用迁到 wevu/router，并处理 forward 失败语义。
-   预期 skill：`wevu-best-practices`
-4. 提问：DevTools 里 fetch 能用但 axios 报 URL is not a constructor，如何记录和隔离这个问题。
-   预期 skill：`weapp-devtools-e2e-best-practices`
-5. 提问：native AST 优化想拆成多个 N-API 查询，如何判断是否违反性能边界。
-   预期 skill：`weapp-vite-best-practices`
-6. 提问：新增一个公开 skill 后，website、AGENTS、元数据和触发评分需要怎么同步。
-   预期 skill：`docs-and-website-sync`
-7. 提问：同一份原生源码要覆盖微信、支付宝、抖音、百度、京东、小红书和 Web，是不是一次构建就能产出全部平台？
-   预期 skill：`weapp-vite-best-practices`
-8. 提问：同一个 IDE 场景要通过 runtime provider 同时跑 DevTools 和 headless，出现差异时该按谁的行为修复？
-   预期 skill：`weapp-devtools-e2e-best-practices`
-9. 提问：项目启用了 `weapp.react`，独立 TSX 和 `.vue` 里的 TSX 分别由哪条编译链处理？
-   预期 skill：`weapp-vite-react-best-practices`
-
-这些用例使用 K1-K9 作为评分脚本的稳定 ID。
 
 ## 验收场景新增用例
 

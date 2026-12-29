@@ -1,4 +1,4 @@
-import type { ManagedWechatHostIdentity } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
+import type { ManagedWechatHostIdentity } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
 import type { WindowsProcessGenerationDiagnostics, WindowsProcessQueryObservation } from './windowsGenerationDiagnostics'
 import { createWindowsGenerationDiagnosticCapture, reportWindowsGenerationDiagnostic } from './windowsGenerationDiagnostics'
 import { windowsLegacyProcessStarted } from './windowsKernelQuery'

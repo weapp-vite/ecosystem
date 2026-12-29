@@ -4,7 +4,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
-import { withMachineE2ELease } from '../../packages/devtools-runtime/src/lease/machine'
+import { withMachineE2ELease } from '../../weapp-vite/packages/devtools-runtime/src/lease/machine'
 import {
   assertGuideBuild,
   assertHandbookBuild,

@@ -1,8 +1,8 @@
 /* eslint-disable e18e/ban-dependencies -- 聚合入口需要 execa 的跨平台取消和进程组回收。 */
 import type { Options } from 'execa'
 import { execa } from 'execa'
-import { withMachineE2ELease } from '../../packages/devtools-runtime/src/lease/machine'
-import { MANAGED_PROJECT_JOURNAL_ENV } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership'
+import { withMachineE2ELease } from '../../weapp-vite/packages/devtools-runtime/src/lease/machine'
+import { MANAGED_PROJECT_JOURNAL_ENV } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership'
 import { createDevtoolsProjectJournal } from '../utils/devtoolsProcessOwnership'
 import { cleanupDevtoolsCommandScope } from '../utils/devtoolsScopeCleanup'
 import { OwnedCommandShutdownError, waitForOwnedCommand } from './ownedE2ECommand/shutdown'

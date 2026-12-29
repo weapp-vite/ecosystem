@@ -18,6 +18,19 @@ function pixel(red) {
   return PNG.sync.write({ width: 1, height: 1, data: Buffer.from([red, 0, 0, 255]) })
 }
 
+async function createSymlinkOrSkip(ctx, target, link, type) {
+  try {
+    await symlink(target, link, type)
+  }
+  catch (error) {
+    // Windows 需要开发者模式或管理员权限才能创建符号链接；无权限时跳过符号链接分支。
+    if (process.platform === 'win32' && error?.code === 'EPERM') {
+      ctx.skip()
+    }
+    throw error
+  }
+}
+
 it('publishes a screenshot from a directory spelled beneath the system temporary root', async () => {
   const folder = await sandbox()
   const write = await createNativeScreenshotWriter(folder)
@@ -38,24 +51,24 @@ it.runIf(process.platform === 'darwin')('accepts a system temp alias when TMPDIR
   assert.deepEqual(await readFile(path.join(folder, 'game.png')), frame)
 })
 
-it('does not write into a linked directory or descend through an unrelated alias', async () => {
+it('does not write into a linked directory or descend through an unrelated alias', async (ctx) => {
   const folder = await sandbox(await realpath(tmpdir()))
   const actual = path.join(folder, 'actual')
   const link = path.join(folder, 'alias')
   await mkdir(path.join(actual, 'child'), { recursive: true })
-  await symlink(actual, link, 'dir')
+  await createSymlinkOrSkip(ctx, actual, link, 'dir')
   await assert.rejects(createNativeScreenshotWriter(link), /not a link/)
   await assert.rejects(createNativeScreenshotWriter(path.join(link, 'child')), /require a real path/)
   assert.deepEqual(await readdir(path.join(actual, 'child')), [])
 })
 
-it('rejects a destination link or directory without invoking capture', async () => {
+it('rejects a destination link or directory without invoking capture', async (ctx) => {
   const folder = await sandbox()
   const write = await createNativeScreenshotWriter(folder)
   const original = path.join(folder, 'previous.png')
   const previous = pixel(16)
   await writeFile(original, previous)
-  await symlink(original, path.join(folder, 'linked.png'))
+  await createSymlinkOrSkip(ctx, original, path.join(folder, 'linked.png'))
   await mkdir(path.join(folder, 'dir.png'))
   let captured = false
   for (const file of ['linked.png', 'dir.png']) {

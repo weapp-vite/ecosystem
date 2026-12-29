@@ -17,7 +17,7 @@ const execute = promisify(execFile)
 const script = fileURLToPath(new URL('../../.github/scripts/native-pr-verdict.mjs', import.meta.url))
 const workflow = parse(readFileSync(new URL('../../.github/workflows/ci-pr.yml', import.meta.url), 'utf8'))
 
-function fixture(selected = ['ci', 'ci-performance'], documentationOnly = false) {
+function fixture(selected = ['ci', 'ci-e2e'], documentationOnly = false) {
   const context = {
     schemaVersion: 1,
     event: 'pull_request',
@@ -84,7 +84,7 @@ describe('native PR frozen snapshot verdict', () => {
     }
   })
 
-  it.each(['approval', 'plan', 'macos', 'ci', 'ci-performance'])('requires selected job %s to succeed', (name) => {
+  it.each(['approval', 'plan', 'macos', 'ci', 'ci-e2e'])('requires selected job %s to succeed', (name) => {
     for (const result of ['failure', 'cancelled', 'skipped', 'neutral', 'pending', '', null, undefined, true, 1]) {
       const state = fixture()
       state.needs[name].result = result
@@ -124,14 +124,14 @@ describe('native PR frozen snapshot verdict', () => {
   })
 
   it('rejects a skipped tier 1 job even when another job has already failed', () => {
-    const state = fixture(['ci', 'ci-performance'])
+    const state = fixture(['ci', 'ci-e2e'])
     state.needs.ci.result = 'skipped'
-    state.needs['ci-performance'].result = 'failure'
+    state.needs['ci-e2e'].result = 'failure'
     // 前置任务不等待其他验证，跳过只能来自取消或未执行，不能当作已验收。
     expect(() => assertFixture(state)).toThrow('Native PR job ci must be success')
   })
 
-  it.each(names.filter(name => !['ci', 'ci-performance'].includes(name)))('requires nonselected job %s to be exactly skipped', (name) => {
+  it.each(names.filter(name => !['ci', 'ci-e2e'].includes(name)))('requires nonselected job %s to be exactly skipped', (name) => {
     for (const result of ['success', 'failure', 'cancelled', 'neutral', null, undefined]) {
       const state = fixture()
       state.needs[name].result = result
@@ -221,7 +221,7 @@ describe('deferred job declaration', () => {
   })
 
   // 声明漂移会让裁决放宽错误的任务，比缺少声明更危险。
-  it.each([undefined, null, '["ci-dimina"]', {}, [null], 'ci-dimina', ['unknown'], ['ci-dimina', 'ci-dimina'], ['ci']])('rejects the drifted declaration %j', (value) => {
+  it.each([undefined, null, '["ci-policy"]', {}, [null], 'ci-policy', ['unknown'], ['ci-policy', 'ci-policy'], ['ci']])('rejects the drifted declaration %j', (value) => {
     expect(() => parseDeferredJobs(value, profiles)).toThrow()
   })
 

@@ -4,10 +4,10 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { ClassicIdeConfigOwner } from '../../packages/weapp-vite/src/runtime/classicIdeConfig'
+import { ClassicIdeConfigOwner } from '../../weapp-vite/packages/weapp-vite/src/runtime/classicIdeConfig'
 import { startDevProcess } from './dev-process'
 
-const packageRoot = fileURLToPath(new URL('../../packages/weapp-vite/', import.meta.url))
+const packageRoot = fileURLToPath(new URL('../../weapp-vite/packages/weapp-vite/', import.meta.url))
 const cliEntry = path.join(packageRoot, 'dist/cli.mjs')
 
 it('normally closes an active classic watch build before releasing its configuration to the next session', async () => {

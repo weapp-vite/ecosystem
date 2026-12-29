@@ -1,8 +1,0 @@
-{
-  "name": "fixture-tsconfig-paths",
-  "type": "module",
-  "private": true,
-  "devDependencies": {
-    "weapp-vite": "workspace:*"
-  }
-}

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
-import { withMachineE2ELease } from '../../packages/devtools-runtime/src/lease/machine'
+import { withMachineE2ELease } from '../../weapp-vite/packages/devtools-runtime/src/lease/machine'
 import { runOwnedE2ECommand } from './ownedE2ECommand'
 import { createSuiteSignalScope } from './suiteRunner/signals'
 

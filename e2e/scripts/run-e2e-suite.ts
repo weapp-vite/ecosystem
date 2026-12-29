@@ -11,7 +11,7 @@ import { withWechatE2ESelectionEnvironment } from '../utils/devtoolsCli'
 import { cleanupResidualIdeProcesses } from '../utils/ide-devtools-cleanup'
 import { createAcceptanceIdentity, isStrictDomAcceptanceSuite } from './domAcceptanceReport/helpers'
 import { createPlannedTaskCaseReader } from './domAcceptanceReport/taskCases'
-import { getSuiteTasks, listE2ESuites, partitionE2ETasks } from './e2e-suite-manifest'
+import { E2E_SUITES, getSuiteTasks, listE2ESuites, partitionE2ETasks } from './e2e-suite-manifest'
 import { parseE2ESuiteArguments } from './run-e2e-suite/arguments'
 import { isDevtoolsVitestTask, runTaskSuite } from './suiteRunner'
 import { createSuiteSignalScope } from './suiteRunner/signals'
@@ -172,9 +172,13 @@ async function runSelectedE2ESuiteCli(args: string[], callbacks: SuiteCallbacks)
   const plannedTasks = [...tasks]
 
   if (tasks.length === 0) {
-    console.error(`Unknown e2e suite: ${mode}`)
-    console.error(`Available suites: ${(await listE2ESuites()).map(suite => suite.name).join(', ')}, list`)
-    process.exitCode = 1
+    if (!(mode in E2E_SUITES)) {
+      console.error(`Unknown e2e suite: ${mode}`)
+      console.error(`Available suites: ${(await listE2ESuites()).map(suite => suite.name).join(', ')}, list`)
+      process.exitCode = 1
+      return
+    }
+    console.log(`[e2e:${mode}] no tasks in this repository`)
     return
   }
   try {

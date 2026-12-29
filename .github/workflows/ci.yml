@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   pr-context:
-    if: ${{ github.repository == 'weapp-vite/weapp-vite' || github.event_name != 'schedule' }}
+    if: ${{ github.repository == 'weapp-vite/ecosystem' || github.event_name != 'schedule' }}
     uses: ./.github/workflows/reusable-pr-context.yml
     permissions:
       contents: read

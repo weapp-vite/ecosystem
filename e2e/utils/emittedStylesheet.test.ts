@@ -2,10 +2,33 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { waitForBenchmarkOutput } from '../../scripts/benchmarkTemplatesHmr/emittedOutput'
 import { readEmittedStylesheet, waitForEmittedStylesheet } from './emittedStylesheet'
 
 const temporaryDirectories: string[] = []
+
+/** 等待给定读取函数的结果达到标记条件，读取失败时保留失败原因。 */
+async function waitForMarker(
+  read: () => Promise<string>,
+  marker: string,
+  options: { absent?: boolean, timeoutMs: number, intervalMs?: number },
+) {
+  const startedAt = Date.now()
+  let latestError = ''
+  do {
+    try {
+      const content = await read()
+      latestError = ''
+      if (content.includes(marker) !== Boolean(options.absent) && Date.now() - startedAt < options.timeoutMs) {
+        return content
+      }
+    }
+    catch (error) {
+      latestError = error instanceof Error ? error.message : String(error)
+    }
+    await new Promise(resolve => setTimeout(resolve, Math.min(options.intervalMs ?? 25, Math.max(0, options.timeoutMs - (Date.now() - startedAt)))))
+  } while (Date.now() - startedAt < options.timeoutMs)
+  throw new Error(`Timed out waiting for emitted output to ${options.absent ? 'omit' : 'contain'} marker: ${marker}${latestError ? `. ${latestError}` : ''}`)
+}
 
 async function fixture(files: Record<string, string>) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'emitted-stylesheet-'))
@@ -72,9 +95,9 @@ describe('emitted stylesheet graph', () => {
       'unused.wxss': '.unreachable-marker { color: red; }',
     })
     const read = () => readEmittedStylesheet(entry)
-    await expect(waitForBenchmarkOutput(read, 'updated-marker', { timeoutMs: 100 })).resolves.toContain('updated-marker')
+    await expect(waitForMarker(read, 'updated-marker', { timeoutMs: 100 })).resolves.toContain('updated-marker')
     await writeFile(path.join(path.dirname(entry), 'shared.wxss'), 'view { color: blue; }')
-    await expect(waitForBenchmarkOutput(read, 'updated-marker', { absent: true, timeoutMs: 100 })).resolves.toContain('blue')
-    await expect(waitForBenchmarkOutput(read, 'unreachable-marker', { timeoutMs: 30, intervalMs: 1 })).rejects.toThrow('Timed out')
+    await expect(waitForMarker(read, 'updated-marker', { absent: true, timeoutMs: 100 })).resolves.toContain('blue')
+    await expect(waitForMarker(read, 'unreachable-marker', { timeoutMs: 30, intervalMs: 1 })).rejects.toThrow('Timed out')
   })
 })

@@ -3,7 +3,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
-import fg from 'fast-glob'
+import { glob } from 'tinyglobby'
 import YAML from 'yaml'
 import { discoverPackageSkills } from './package-skills.mjs'
 
@@ -32,7 +32,7 @@ async function resolveTargetFiles(argv) {
       .filter(isSkillFile)
   }
 
-  return fg([
+  return glob([
     SKILLS_YAML_GLOB,
     ...packageSkillDirectories.map(directory => `${directory}/**/*.{yaml,yml}`),
   ], {

@@ -4,8 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import process from 'node:process'
-import { withMachineE2ELease } from '../../../../packages/devtools-runtime/src/lease/machine.ts'
-import { getPendingProductFixtures } from '../../../../packages/weapp-vite/scripts/viteProductContracts/support.ts'
+import { withMachineE2ELease } from '../../../../weapp-vite/packages/devtools-runtime/src/lease/machine.ts'
+import { getPendingProductFixtures } from '../../../../weapp-vite/packages/weapp-vite/scripts/viteProductContracts/support.ts'
 import { completeProductReport, createProductReport, failProductReport, parseProductArguments, recordProductResult } from '../../report.mjs'
 import { viteProductContractNames } from './inventory.mjs'
 import { ViteProductTerminationError, withViteProductOwnership } from './ownership.mjs'
@@ -26,7 +26,7 @@ try {
     pendingFixtures: getPendingProductFixtures,
     persist,
     async execute() {
-      const { verifyViteProductContracts } = await import('../../../../packages/weapp-vite/scripts/viteProductContracts/index.ts')
+      const { verifyViteProductContracts } = await import('../../../../weapp-vite/packages/weapp-vite/scripts/viteProductContracts/index.ts')
       const results = await verifyViteProductContracts((result) => {
         recordProductResult(report, result)
         writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`)

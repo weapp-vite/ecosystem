@@ -5,7 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { parse } from '@babel/parser'
 import traverseModule from '@babel/traverse'
-import fg from 'fast-glob'
+import { glob } from 'tinyglobby'
 
 const REPO_ROOT = process.cwd()
 const IDE_TEST_GLOB = 'e2e/ide/**/*.test.ts'
@@ -87,7 +87,7 @@ async function checkFile(filePath: string) {
 }
 
 async function main() {
-  const files = await fg(IDE_TEST_GLOB, {
+  const files = await glob(IDE_TEST_GLOB, {
     cwd: REPO_ROOT,
     absolute: true,
     onlyFiles: true,

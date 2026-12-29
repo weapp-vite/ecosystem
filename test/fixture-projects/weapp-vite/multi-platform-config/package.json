@@ -1,8 +1,0 @@
-{
-  "name": "fixture-multi-platform-config",
-  "type": "module",
-  "private": true,
-  "devDependencies": {
-    "weapp-vite": "workspace:*"
-  }
-}

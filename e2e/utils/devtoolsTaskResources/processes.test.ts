@@ -1,4 +1,4 @@
-import type { ResolvedWechatDevtoolsTarget } from '../../../packages/weapp-ide-cli/src/devtoolsTarget'
+import type { ResolvedWechatDevtoolsTarget } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget'
 import process from 'node:process'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { sampleInstallationProcesses } from './processes'

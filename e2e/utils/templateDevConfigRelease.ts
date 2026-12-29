@@ -1,6 +1,6 @@
 import { lstat } from 'node:fs/promises'
 import path from 'node:path'
-import { classicIdeConfigLeasePath } from '../../packages/weapp-vite/src/runtime/classicIdeConfig/leases'
+import { classicIdeConfigLeasePath } from '../../weapp-vite/packages/weapp-vite/src/runtime/classicIdeConfig/leases'
 
 /** 只验证开发命令自行释放配置；残留文件由原 owner 恢复，验收不能代删。 */
 export async function assertTemplateDevConfigReleased(projectRoot: string) {

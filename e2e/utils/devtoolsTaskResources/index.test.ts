@@ -1,5 +1,5 @@
-import type { MachineE2EChildScope } from '../../../packages/devtools-runtime/src/lease/machine'
-import type { ManagedWechatProjectRecord } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
+import type { MachineE2EChildScope } from '../../../weapp-vite/packages/devtools-runtime/src/lease/machine'
+import type { ManagedWechatProjectRecord } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/types'
 import type { DevtoolsHostExitEvidence, DevtoolsHostLease, DevtoolsHostSnapshot } from '../devtoolsHostLifecycle'
 import type { InstallationProcessSample, TaskResourceReport } from './types'
 import { createHash, randomUUID } from 'node:crypto'
@@ -8,8 +8,8 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { INHERITED_LEASE_ENV } from '../../../packages/devtools-runtime/src/lease/machineScope'
-import { initializeManagedJournalScope } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/scope'
+import { INHERITED_LEASE_ENV } from '../../../weapp-vite/packages/devtools-runtime/src/lease/machineScope'
+import { initializeManagedJournalScope } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/scope'
 import { quitClaimedDevtoolsHost } from '../devtoolsHostLifecycle'
 import { createTaskResourceRecorder } from './index'
 import { anchorForeignFrames, anchorForeignRows, summarizeAnchorForeignFrames } from './nativeInventory/anchorForeignFixture'
@@ -17,13 +17,13 @@ import { entry, fixtureForeign, fixtureSelected } from './nativeInventory/fixtur
 import { TASK_RESOURCE_EVENTS_ENV } from './wrappers'
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), processes: vi.fn(), inspectExited: vi.fn(), quit: vi.fn() }))
-vi.mock('../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership', async importOriginal => ({
-  ...await importOriginal<typeof import('../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership')>(),
+vi.mock('../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership')>(),
   readManagedWechatProjectRecords: mocks.journal,
 }))
 vi.mock('./processes', () => ({ sampleInstallationProcesses: mocks.processes }))
-vi.mock('../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/installationExit/processes', () => ({ inspectExitedWechatInstallation: mocks.inspectExited }))
-vi.mock('../../../packages/weapp-ide-cli/src/cli/run-wechat-cli', () => ({ runWechatCliCommand: mocks.quit }))
+vi.mock('../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/installationExit/processes', () => ({ inspectExitedWechatInstallation: mocks.inspectExited }))
+vi.mock('../../../weapp-vite/packages/weapp-ide-cli/src/cli/run-wechat-cli', () => ({ runWechatCliCommand: mocks.quit }))
 
 let directory: string
 let scopeToken: string

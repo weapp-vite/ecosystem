@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { createNativeHostControl } from '../../packages/weapp-vite/scripts/consumerHmr/hostControl/index.mjs'
+import { createNativeHostControl } from '../../weapp-vite/packages/weapp-vite/scripts/consumerHmr/hostControl/index.mjs'
 import { startDevProcess } from './dev-process'
 import { withDevProcessShutdownTrace } from './devProcessShutdownTrace'
 

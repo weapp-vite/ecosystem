@@ -32,7 +32,7 @@ it('passes cancellation to the active Git command and does not try another autom
   await expect(readChanges('.', { signal: controller.signal })).rejects.toBe(reason)
   expect(mocks.git.mock.calls.map(([, args]) => args)).toEqual([
     ['-c', 'core.fsmonitor=false', 'rev-parse', 'HEAD'],
-    ['-c', 'core.fsmonitor=false', 'merge-base', 'HEAD', 'origin/main'],
+    ['-c', 'core.fsmonitor=false', 'merge-base', 'HEAD', '@{upstream}'],
   ])
 })
 

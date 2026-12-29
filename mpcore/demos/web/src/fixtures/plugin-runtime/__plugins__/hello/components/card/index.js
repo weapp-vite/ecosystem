@@ -1,5 +1,0 @@
-Component({
-  properties: {
-    label: Number,
-  },
-})

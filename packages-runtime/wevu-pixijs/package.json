@@ -4,11 +4,23 @@
   "version": "0.1.1",
   "description": "Wevu 小游戏与交互图形：Canvas 2D、WebGL 3D 和多端启动入口",
   "license": "MIT",
+  "homepage": "https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/wevu-pixijs#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/weapp-vite/weapp-vite.git",
+    "url": "git+https://github.com/weapp-vite/ecosystem.git",
     "directory": "packages-runtime/wevu-pixijs"
   },
+  "bugs": {
+    "url": "https://github.com/weapp-vite/ecosystem/issues"
+  },
+  "keywords": [
+    "wevu",
+    "pixijs",
+    "mini-program",
+    "minigame",
+    "canvas",
+    "webgl"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {
@@ -46,7 +58,7 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "wevu": "workspace:*"
+    "wevu": "workspace:^"
   },
   "peerDependenciesMeta": {
     "wevu": {

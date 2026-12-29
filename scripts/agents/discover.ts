@@ -16,6 +16,7 @@ const ignoredDirectoryNames = new Set([
   '.turbo',
   '.weapp-vite',
   '.wevu-config',
+  'weapp-vite',
 ])
 
 const generatedDirectories = new Set([

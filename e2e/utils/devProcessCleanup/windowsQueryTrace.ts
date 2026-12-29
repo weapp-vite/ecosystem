@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { withPowerShellUtf8Output } from '../../../packages/weapp-ide-cli/src/utils/powershell'
+import { withPowerShellUtf8Output } from '../../../weapp-vite/packages/weapp-ide-cli/src/utils/powershell'
 import { serializeWindowsProcessRows } from './windowsProcessRows'
 
 const wirePrefix = 'WEAPP_DEV_QUERY_V2'

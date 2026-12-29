@@ -1,7 +1,7 @@
-import type { AnalyzeModuleCategory } from '../../packages/weapp-vite/src/analyze/subpackages/artifacts'
+import type { AnalyzeModuleCategory } from '../../weapp-vite/packages/weapp-vite/src/analyze/subpackages/artifacts'
 import type { RuntimeSizeTarget, RuntimeSizeTier, RuntimeSizeTierReport } from '../runtime-size'
 import path from 'node:path'
-import { classifyOwnedModule, createModuleOwnerResolver } from '../../packages/weapp-vite/src/analyze/subpackages/artifacts/owner'
+import { classifyOwnedModule, createModuleOwnerResolver } from '../../weapp-vite/packages/weapp-vite/src/analyze/subpackages/artifacts/owner'
 import { runtimeModuleFacet } from './facets'
 import { resolveRuntimeImportChain } from './modules'
 

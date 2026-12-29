@@ -5,7 +5,7 @@ import { execa } from 'execa'
 import path from 'pathe'
 import { describe, expect, it } from 'vitest'
 
-const CLI_PATH = path.resolve(import.meta.dirname, '../../packages/weapp-vite/bin/weapp-vite.js')
+const CLI_PATH = path.resolve(import.meta.dirname, '../../weapp-vite/packages/weapp-vite/bin/weapp-vite.js')
 const APP_ROOT = path.resolve(import.meta.dirname, '../../apps/wevu-vue-demo')
 const DIST_ROOT = path.join(APP_ROOT, 'dist')
 

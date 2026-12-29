@@ -10,12 +10,6 @@ beforeEach(() => vi.stubEnv('WEAPP_VITE_E2E_RUNTIME_PROVIDER', 'devtools'))
 afterEach(() => vi.unstubAllEnvs())
 
 describe('run-e2e-suite ide cleanup hooks', () => {
-  it('keeps the complete HMR acceptance and IDE-only entry awake through the shared wrapper', () => {
-    for (const stage of ['all', 'ide']) {
-      expect(selectSleepInhibitedE2EEntry(['hmr-acceptance', stage])).toEqual({ name: 'hmr-acceptance', args: [stage] })
-    }
-  })
-
   it('keeps suite arguments intact and gives caffeinate only the owner PID', () => {
     const args = ['ide-full', '--filter=github-issues']
     expect(selectSleepInhibitedE2EEntry(args)).toEqual({ name: 'suite', args })
@@ -49,16 +43,18 @@ describe('run-e2e-suite ide cleanup hooks', () => {
     ])
   })
 
-  it('freezes provider exclusions for reports from the normal strict-suite entry', async () => {
-    const planned = await readSuitePlannedCases(await getSuiteTasks('ide-full'))
-    const cases = planned['ide/sse-stream.runtime.test.ts']
-    expect(cases).toHaveLength(5)
-    expect(cases?.find(item => item.name.endsWith('rejects a host response without early status instead of assuming HTTP 200'))?.providerScope).toMatchObject({
-      providers: ['headless'],
-      provider: 'devtools',
-      scope: 'out-of-scope',
-    })
-    expect(planned['ide/app-prelude-native.inline.runtime.test.ts']).toHaveLength(1)
+  it('freezes planned cases for reports from the normal strict-suite entry', async () => {
+    const tasks = await getSuiteTasks('ide-full')
+    const planned = await readSuitePlannedCases(tasks)
+    expect(Object.keys(planned).sort()).toEqual(tasks.map(task => task.label).sort())
+    expect(planned['ide/wevu-a2ui.runtime.test.ts']).toHaveLength(4)
+    expect(planned['ide/wevu-vue-demo.script-setup.emit.runtime.test.ts']).toEqual([
+      {
+        file: 'e2e/ide/wevu-vue-demo.script-setup.emit.runtime.test.ts',
+        name: 'wevu-vue-demo script setup emit runtime > unwraps emitted detail for handler / $event / inline $event.title and preserves native event payloads',
+      },
+    ])
+    expect(Object.values(planned).flat().every(item => item.providerScope === undefined)).toBe(true)
   })
 
   it('keeps from as a non-wrapping suffix selection', () => {
@@ -74,7 +70,7 @@ describe('run-e2e-suite ide cleanup hooks', () => {
     ])
   })
 
-  it.each(['ide', 'ide-smoke', 'ide-gate', 'ide-full', 'ide-full:templates', 'hmr-regression'])(
+  it.each(['ide', 'ide-smoke', 'ide-gate', 'ide-full', 'ide-full:exhaustive'])(
     'enables cleanup for actual devtools tasks in %s',
     async (mode) => {
       const tasks = await getSuiteTasks(mode)

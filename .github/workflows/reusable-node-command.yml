@@ -173,6 +173,11 @@ jobs:
       runner_target: ${{ inputs.runs_on }}
   run:
     needs: vm-admission
+    # 托管 macOS runner 排队超过 15 分钟会被 GitHub 回收；用 2 个并发槽把其余任务留在 concurrency pending 队列而非 runner queued。
+    concurrency:
+      group: ${{ startsWith(inputs.runs_on, 'macos-') && format('macos-hosted-gate-{0}-{1}', github.run_id, (contains(inputs.artifact_name, 'shard-2') || contains(inputs.artifact_name, 'shard-4') || inputs.artifact_name == '') && 'b' || 'a') || format('macos-gate-bypass-{0}-{1}', github.run_id, inputs.timing_artifact_name) }}
+      queue: max
+      cancel-in-progress: false
     runs-on: ${{ startsWith(inputs.runs_on, 'wv-macos-vm-') && fromJSON(format('{{"group":"weapp-vite-macos-ci","labels":"{0}"}}', inputs.runs_on)) || inputs.runs_on }}
     timeout-minutes: ${{ inputs.timeout_minutes }}
     outputs:
@@ -213,6 +218,7 @@ jobs:
           # checkout v7 enables blob:none automatically for sparse checkouts. An explicit filter would override these patterns.
           sparse-checkout: ${{ inputs.sparse_checkout }}
           sparse-checkout-cone-mode: ${{ inputs.sparse_checkout == '' }}
+          submodules: true
       - name: Prepare dependency cache identity
         if: inputs.cache_dependency_path != 'pnpm-lock.yaml'
         shell: bash
@@ -391,17 +397,19 @@ jobs:
           name: ${{ inputs.build_artifact_name }}
           include-hidden-files: true
           path: |
-            packages/*/dist/**
+            weapp-vite/packages/*/dist/**
+            weapp-vite/packages-runtime/*/dist/**
             packages-runtime/*/dist/**
             packages-private/*/dist/**
-            @weapp-core/*/dist/**
+            weapp-vite/@weapp-core/*/dist/**
             benchmarks/*/dist/**
-            mpcore/packages/*/dist/**
-            packages/*/bin/**
+            weapp-vite/mpcore/packages/*/dist/**
+            weapp-vite/packages/*/bin/**
+            weapp-vite/packages-runtime/*/bin/**
             packages-runtime/*/bin/**
             packages-private/*/bin/**
-            @weapp-core/*/bin/**
-            mpcore/packages/*/bin/**
+            weapp-vite/@weapp-core/*/bin/**
+            weapp-vite/mpcore/packages/*/bin/**
             .cache/e2e-native/windows-kernel-inspector/snapshot.exe
             .cache/e2e-native/windows-kernel-inspector/manifest.json
             .tmp/build-artifact-manifest.json

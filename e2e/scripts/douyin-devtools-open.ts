@@ -2,7 +2,7 @@
 import process from 'node:process'
 import { execa } from 'execa'
 import path from 'pathe'
-import { withMachineE2ELease } from '../../packages/devtools-runtime/src/lease/machine'
+import { withMachineE2ELease } from '../../weapp-vite/packages/devtools-runtime/src/lease/machine'
 import { diagnosePlatformRuntime } from './platform-runtime-doctor'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')

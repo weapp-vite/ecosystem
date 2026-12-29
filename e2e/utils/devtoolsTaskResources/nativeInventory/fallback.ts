@@ -1,6 +1,6 @@
 import type { NativeFrame, NativeRow } from './model'
 import process from 'node:process'
-import { readDarwinTextImages } from '../../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/installationExit/darwin'
+import { readDarwinTextImages } from '../../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/installationExit/darwin'
 import { sameNativeIdentity, validNativeImage } from './model'
 
 export interface NativeTextImageRead {

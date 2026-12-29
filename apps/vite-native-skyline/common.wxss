@@ -1,5 +1,0 @@
-.common {
-  --xxx: #ddd;
-
-  color: var(--xxx);
-}

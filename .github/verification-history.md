@@ -11,6 +11,6 @@
 本地检查：
 
 ```sh
-pnpm exec vitest run --config scripts/vitest.config.mjs scripts/verification-history.test.mjs scripts/verificationBenchmark/ci/archive.test.mjs
-pnpm exec eslint .github/scripts/verification-artifacts.mjs .github/scripts/verification-history.mjs scripts/verification-history.test.mjs scripts/verificationBenchmark/ci/archive.test.mjs .github/verification-history.md
+pnpm exec vitest run --config scripts/vitest.config.mjs scripts/verification-history.test.mjs
+pnpm exec eslint .github/scripts/verification-artifacts.mjs .github/scripts/verification-history.mjs scripts/verification-history.test.mjs .github/verification-history.md
 ```

@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 // eslint-disable-next-line e18e/ban-dependencies -- 消费端按冻结源码重新核验 workspace 闭包，不重新打包。
 import { execa } from 'execa'
 import { readCiToolchain, supportedNodeMajors } from '../../.github/scripts/ci-toolchain.mjs'
-import { packConsumerTarballs } from '../../packages/weapp-vite/scripts/consumerTarballs.mjs'
+import { packConsumerTarballs } from '../../weapp-vite/packages/weapp-vite/scripts/consumerTarballs.mjs'
 
 const supportedMajors = supportedNodeMajors(readCiToolchain())
 const builderNodeMajors = {

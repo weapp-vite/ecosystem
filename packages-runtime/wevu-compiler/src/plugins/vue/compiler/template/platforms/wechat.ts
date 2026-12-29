@@ -1,1 +1,0 @@
-export { wechatPlatform } from './index'

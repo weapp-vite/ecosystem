@@ -7,16 +7,6 @@
   "profiles": [
     "ci",
     "ci-policy",
-    "ci-e2e",
-    "ci-create-weapp-vite",
-    "ci-acceptance-http",
-    "ci-acceptance",
-    "ci-vite-host-consumer",
-    "ci-vscode-extension",
-    "ci-tutorial-e2e",
-    "deploy-website",
-    "native-addon-correctness",
-    "ci-performance",
-    "wevu-runtime-size"
+    "ci-e2e"
   ]
 }

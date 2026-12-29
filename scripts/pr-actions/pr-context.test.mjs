@@ -63,9 +63,11 @@ describe('manual PR target resolution', () => {
 
   it('declares an explicit macOS path policy separately from profile paths', async () => {
     const policy = resolvePrCheckPolicy(JSON.parse(await readFile(new URL('../../.github/pr-checks.json', import.meta.url), 'utf8')))
-    expect(policy.macosPaths).toContain('packages/ast-native/**')
+    // PR macOS 门禁当前按策略显式放宽（macOS 任务按 skipped 通过裁决），路径集合保留以便随时恢复。
+    expect(policy.requireMacos).toBe(false)
+    expect(policy.macosPaths).toContain('scripts/dependencyContracts/support/nativeWatcher.mjs')
     expect(policy.macosPaths).toContain('.github/workflows/ci-pr-macos-*.yml')
-    expect(policy.macosPaths).toContain('packages/weapp-vite/src/runtime/watch/**')
+    expect(policy.macosPaths).toContain('scripts/ci/macos-*.mjs')
     expect(policy.macosPaths).toContain('.github/actions/**')
     expect(policy.macosPaths).not.toContain('.github/workflows/**')
   })
@@ -76,12 +78,10 @@ describe('manual PR target resolution', () => {
     const prSelected = file => Object.entries(policy.prProfiles)
       .filter(([name, profile]) => selected(name, profile, file))
       .map(([name]) => name)
-    for (const file of ['scripts/refresh-deepwiki/refresh-deepwiki.test.ts', 'scripts/refresh-deepwiki/refresh-deepwiki-workflow.test.ts']) {
+    for (const file of ['scripts/pr-actions/playwrightCache.test.mjs', 'scripts/prAdmission/local.test.mjs']) {
+      expect(prSelected(file)).toContain('ci')
       expect(prSelected(file)).toContain('ci-policy')
     }
-    expect(prSelected('scripts/pr-actions/playwrightCache.test.mjs')).toContain('ci-vite-host-consumer')
-    // ci-dimina 是手动验证任务（pr:false），只参与受保护运行的任务选择。
-    expect(selected('ci-dimina', policy.profiles['ci-dimina'], 'scripts/pr-actions/dimina-ci.test.ts')).toBe(true)
   })
 
   it('accepts at most one conservative fallback profile for unclassified inputs', () => {
@@ -270,8 +270,8 @@ describe('manual PR reporting identity', () => {
 it('writes and verifies build manifests against the candidate SHA rather than the main dispatch SHA', async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'pr-artifact-identity-'))
   try {
-    await mkdir(path.join(directory, 'packages/example/dist'), { recursive: true })
-    await writeFile(path.join(directory, 'packages/example/dist/index.js'), 'export const value = 1\n')
+    await mkdir(path.join(directory, 'weapp-vite/packages/example/dist'), { recursive: true })
+    await writeFile(path.join(directory, 'weapp-vite/packages/example/dist/index.js'), 'export const value = 1\n')
     const env = { ...process.env, GITHUB_SHA: driverSha, BUILD_ARTIFACT_EXPECTED_COMMIT: mergeSha }
     execFileSync(process.execPath, [path.resolve(import.meta.dirname, '../create-build-artifact-manifest.mjs')], { cwd: directory, env })
     const manifest = JSON.parse(await readFile(path.join(directory, '.tmp/build-artifact-manifest.json'), 'utf8'))

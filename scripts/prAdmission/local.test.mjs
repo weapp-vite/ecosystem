@@ -204,19 +204,6 @@ describe('offline PR admission contract', () => {
     })).toContainEqual(expect.objectContaining({ name: '单一审批后的任务清单' }))
   })
 
-  it('keeps the advisory website preview outside the terminal verdict', () => {
-    const { workflows } = localFixture()
-    const preview = workflows['ci-pr.yml'].jobs['website-preview']
-    expect(preview.needs).toEqual(['plan', 'deploy-website'])
-    expect(workflows['ci-pr.yml'].jobs.verdict.needs).not.toContain('website-preview')
-    expect(failures(({ workflows }) => {
-      workflows['ci-pr.yml'].jobs.verdict.needs.push('website-preview')
-    })).toContainEqual(expect.objectContaining({ name: 'verdict 等待全部冻结检查' }))
-    expect(failures(({ workflows }) => {
-      workflows['ci-pr.yml'].jobs['website-preview'].needs = 'plan'
-    })).toContainEqual(expect.objectContaining({ name: 'website-preview 复用已选中检查的产物' }))
-  })
-
   it.each(['approval', 'plan', 'ci', 'documentation'])('rejects status functions that can run %s after a skipped or cancelled dependency', (job) => {
     expect(failures(({ workflows }) => {
       workflows['ci-pr.yml'].jobs[job].if = '!cancelled()'
@@ -505,20 +492,6 @@ describe('offline PR admission contract', () => {
     })).toContainEqual(expect.objectContaining({ name: '完整性能验收不纳入 PR 审批' }))
   })
 
-  it.each(['failure', 'cancelled'])('detects a native report source guard changed to %s', (conclusion) => {
-    expect(failures(({ workflows }) => {
-      const step = workflows['ci-pr-status.yml'].jobs.report.steps.find(step => step.id === 'source')
-      step.if = step.if.replace('conclusion == \'success\'', `conclusion == '${conclusion}'`)
-    })).toContainEqual(expect.objectContaining({ name: '原生报告来源仅消费成功运行' }))
-  })
-
-  it('detects a native report source guard that drops the success requirement', () => {
-    expect(failures(({ workflows }) => {
-      const step = workflows['ci-pr-status.yml'].jobs.report.steps.find(step => step.id === 'source')
-      step.if = step.if.replace('conclusion == \'success\'', '')
-    })).toContainEqual(expect.objectContaining({ name: '原生报告来源仅消费成功运行' }))
-  })
-
   it('rejects publishing manual statuses for PR CI refresh runs', () => {
     expect(failures(({ workflows }) => {
       const step = workflows['ci-pr-status.yml'].jobs.report.steps.find(step => /manual PR statuses/iu.test(step.name ?? ''))
@@ -548,8 +521,8 @@ describe('offline PR admission contract', () => {
 
   it('checks guards on every reporting job as well as the native job', () => {
     expect(failures(({ workflows }) => {
-      delete workflows['ci-pr-status.yml'].jobs.performance.if
-    })).toContainEqual(expect.objectContaining({ name: 'performance 报告准入条件' }))
+      delete workflows['ci-pr-status.yml'].jobs.report.if
+    })).toContainEqual(expect.objectContaining({ name: 'report 报告准入条件' }))
   })
 
   it('accepts whitespace and expression wrappers without evaluating YAML code', () => {

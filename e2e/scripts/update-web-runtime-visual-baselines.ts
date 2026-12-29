@@ -7,7 +7,7 @@ import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { execa } from 'execa'
 import { PNG } from 'pngjs'
-import { withMachineE2ELease } from '../../packages/devtools-runtime/src/lease/machine'
+import { withMachineE2ELease } from '../../weapp-vite/packages/devtools-runtime/src/lease/machine'
 import { launchAutomator } from '../utils/automator'
 import { cleanupResidualDevtoolsProcesses } from '../utils/ide-devtools-cleanup'
 

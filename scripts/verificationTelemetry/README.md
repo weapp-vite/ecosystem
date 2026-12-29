@@ -1,6 +1,6 @@
 # 验证证据合约
 
-此目录保存验证链路的冻结 workflow 契约、覆盖率用例分类规则和平台映射，供 PR CI 守卫、覆盖率合并和性能采集共用。采样方法、比较协议和验收标准见 [`scripts/verificationBenchmark/README.md`](../verificationBenchmark/README.md)。
+此目录保存验证链路的冻结 workflow 契约、覆盖率用例分类规则和平台映射，供 PR CI 守卫、覆盖率合并和性能采集共用。本地验证采样的共用 reporter 与任务观察模块见 `scripts/verification/`。
 
 ## 验证拓扑
 

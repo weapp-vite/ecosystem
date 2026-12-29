@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["node", "vite/client"], "noEmit": true },
-  "include": ["components/**/*.ts", "index.d.ts"]
+  "include": ["components/**/*.ts", "test/**/*.ts", "index.d.ts"]
 }

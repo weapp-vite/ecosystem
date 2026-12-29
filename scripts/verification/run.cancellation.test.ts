@@ -4,7 +4,7 @@ import { createTaskExecutor } from './run.ts'
 
 const mocks = vi.hoisted(() => ({ command: vi.fn(), observed: vi.fn() }))
 vi.mock('execa', () => ({ execa: mocks.command }))
-vi.mock('../verificationBenchmark/localTask.mjs', () => ({ executeLocalTask: mocks.observed }))
+vi.mock('./localTask.mjs', () => ({ executeLocalTask: mocks.observed }))
 
 beforeEach(() => vi.resetAllMocks())
 afterEach(() => vi.unstubAllEnvs())

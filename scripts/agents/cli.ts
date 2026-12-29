@@ -43,11 +43,15 @@ async function expectedFiles(options: { target?: string, profile?: string } = {}
       `document:${document.path}`,
     ),
   })))
-  files.push({
-    path: 'packages/create-weapp-vite/src/generated/agents.ts',
-    // eslint-disable-next-line ts/no-use-before-define
-    content: await renderGeneratedTemplateSource(),
-  })
+  const generatedTemplatePath = 'packages/create-weapp-vite/src/generated/agents.ts'
+  // 生态仓通过 submodule 消费 create-weapp-vite，不再拥有其核心生成文件。
+  if (options.target === generatedTemplatePath || fs.existsSync(generatedTemplatePath)) {
+    files.push({
+      path: generatedTemplatePath,
+      // eslint-disable-next-line ts/no-use-before-define
+      content: await renderGeneratedTemplateSource(),
+    })
+  }
   if (!options.profile) {
     files.push({ path: 'CLAUDE.md', content: '@AGENTS.md\n' })
   }

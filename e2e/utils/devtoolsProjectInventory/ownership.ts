@@ -1,15 +1,15 @@
 /* eslint-disable e18e/ban-dependencies -- 扫描器身份登记使用现有 execa 子进程类型。 */
 import type { Subprocess } from 'execa'
-import type { MachineE2EChildScope, MachineE2ELease, MachineE2ELeaseOptions } from '../../../packages/devtools-runtime/src/lease/machine'
-import type { ManagedWechatHostIdentity } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership'
+import type { MachineE2EChildScope, MachineE2ELease, MachineE2ELeaseOptions } from '../../../weapp-vite/packages/devtools-runtime/src/lease/machine'
+import type { ManagedWechatHostIdentity } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
-import { withMachineE2ELease } from '../../../packages/devtools-runtime/src/lease/machine'
-import { machineStateDirectory } from '../../../packages/devtools-runtime/src/lease/machineContext'
-import { readManagedProcessIdentity } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/processIdentity'
+import { withMachineE2ELease } from '../../../weapp-vite/packages/devtools-runtime/src/lease/machine'
+import { machineStateDirectory } from '../../../weapp-vite/packages/devtools-runtime/src/lease/machineContext'
+import { readManagedProcessIdentity } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/processIdentity'
 import { OwnedCommandShutdownError } from '../../scripts/ownedE2ECommand/shutdown'
 
 interface ScanRequest {

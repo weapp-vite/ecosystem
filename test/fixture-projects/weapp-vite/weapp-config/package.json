@@ -1,9 +1,0 @@
-{
-  "name": "weapp-config-fixture",
-  "type": "module",
-  "version": "0.0.0",
-  "private": true,
-  "devDependencies": {
-    "weapp-vite": "workspace:*"
-  }
-}

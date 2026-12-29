@@ -1,6 +1,0 @@
-{
-  "name": "@mpcore/workspace",
-  "type": "module",
-  "private": true,
-  "description": "mpcore workspace root"
-}

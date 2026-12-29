@@ -45,7 +45,7 @@ it('allows a native run only for explicit main branch source recovery', () => {
   const env = {
     GITHUB_EVENT_NAME: 'workflow_dispatch',
     GITHUB_REF: 'refs/heads/main',
-    GITHUB_REPOSITORY: 'weapp-vite/weapp-vite',
+    GITHUB_REPOSITORY: 'weapp-vite/ecosystem',
     REPO_RELEASE_MODE: 'publish',
     REPO_RELEASE_RECOVERY_SOURCE_SHA: source,
     REPO_RELEASE_NATIVE_RUN_ID: '123',

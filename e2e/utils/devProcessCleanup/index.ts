@@ -1,7 +1,7 @@
 import type { DevProcessIdentity } from './processes'
 import type { DevProcessForcedShutdown, DevProcessStopOptions } from './shutdown'
 import process from 'node:process'
-import { sameManagedProcess } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/processIdentity'
+import { sameManagedProcess } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/processIdentity'
 import { traceCleanupStage } from '../cleanupTrace'
 import { captureDevProcessTree, DevProcessTerminationError, isDevProcessAlive, killWindowsDevProcesses, readDevProcessIdentities, UnconfirmedDevProcessTreeError } from './processes'
 import { waitForGracefulExit } from './shutdown'

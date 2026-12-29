@@ -1,12 +1,12 @@
 import type { Browser, BrowserContext, Page } from 'playwright'
-import type { AnalyzeSubpackagesResult } from '../../packages/weapp-vite/src/analyze/subpackages'
-import type { AnalyzeDashboardHandle } from '../../packages/weapp-vite/src/cli/analyze/dashboard'
+import type { AnalyzeSubpackagesResult } from '../../weapp-vite/packages/weapp-vite/src/analyze/subpackages'
+import type { AnalyzeDashboardHandle } from '../../weapp-vite/packages/weapp-vite/src/cli/analyze/dashboard'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { startAnalyzeDashboard } from '../../packages/weapp-vite/src/cli/analyze/dashboard'
-import { createDashboardArtifactSnapshot } from '../../packages/weapp-vite/src/dashboard'
+import { startAnalyzeDashboard } from '../../weapp-vite/packages/weapp-vite/src/cli/analyze/dashboard'
+import { createDashboardArtifactSnapshot } from '../../weapp-vite/packages/weapp-vite/src/dashboard'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 

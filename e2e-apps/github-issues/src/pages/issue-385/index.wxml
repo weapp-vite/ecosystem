@@ -1,4 +1,0 @@
-<view class="issue385-page">
-  <text>{{title}}</text>
-  <attach-probe id="attach-probe" />
-</view>

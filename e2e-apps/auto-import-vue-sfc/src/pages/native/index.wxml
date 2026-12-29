@@ -1,4 +1,0 @@
-<view class="page">
-  <NativeCard />
-  <ResolverCard />
-</view>

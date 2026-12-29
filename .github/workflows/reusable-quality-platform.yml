@@ -75,7 +75,7 @@ jobs:
           pnpm --filter @wevu/api typecheck:test
           pnpm --filter @wevu/api test
           pnpm --filter @wevu/api test:types
-          git diff --exit-code -- \
+          git -C weapp-vite diff --exit-code -- \
             @weapp-core/api/README.md \
             @weapp-core/api/src/core/apiCatalog.ts \
             @weapp-core/api/src/core/types.ts \
@@ -119,10 +119,8 @@ jobs:
       timeout_minutes: 40
       consume_build_artifact: ${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}
       main_command: |-
-        pnpm test:dependency-contracts
-        if [[ '${{ inputs.runs_on }}' == 'ubuntu-latest' ]]; then
-          pnpm exec vitest run --config scripts/vitest.config.mjs scripts/coverageShards scripts/testFixtures scripts/consumerArtifacts scripts/ci-timing.test.mjs scripts/ci-topology.test.mjs scripts/verification-history.test.mjs scripts/verificationBenchmark/ci/archive.test.mjs scripts/ci-types.test.mjs
-        fi
+        pnpm test:release
+        pnpm test:types:consumer
       artifact_name: dependency-contracts-${{ inputs.runs_on }}-node-${{ inputs.node_version }}
       artifact_path: .tmp/dependency-contracts
       timing_artifact_name: timing-contracts-${{ inputs.runs_on }}-${{ inputs.node_version }}
@@ -141,8 +139,8 @@ jobs:
       node_version: '${{ inputs.node_version }}'
       timeout_minutes: 40
       consume_build_artifact: ${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}
-      build_artifact_scope: packages/weapp-vite,packages-runtime/wevu,mpcore/packages/simulator
-      main_command: node scripts/ciTypes.mjs
+      build_artifact_scope: packages-runtime/a2ui,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
+      main_command: pnpm test:types
       artifact_name: type-contracts-plan-${{ inputs.runs_on }}-node-${{ inputs.node_version }}
       artifact_path: .tmp/ci-type-contracts-plan.json
       timing_artifact_name: timing-types-${{ inputs.runs_on }}-${{ inputs.node_version }}
@@ -161,12 +159,11 @@ jobs:
       node_version: '${{ inputs.node_version }}'
       timeout_minutes: 60
       consume_build_artifact: ${{ inputs.shared_build_artifact || format('quality-{0}-node-{1}-build', inputs.runs_on, inputs.node_version) }}
-      build_artifact_scope: packages/wxml
+      build_artifact_scope: packages-runtime/a2ui,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
       install_playwright: true
       main_command: |-
-        pnpm corpus:check
-        pnpm --filter @weapp-vite/wxml test:acceptance
-        pnpm --filter @weapp-vite/wxml test:coverage
+        pnpm typecheck
+        pnpm lint:local
       artifact_name: template-corpus-${{ inputs.runs_on }}-node-${{ inputs.node_version }}
       artifact_path: .tmp/template-corpus/reports
       timing_artifact_name: timing-template-corpus-${{ inputs.runs_on }}-${{ inputs.node_version }}
@@ -214,12 +211,13 @@ jobs:
     env:
       BUILD_ARTIFACT_EXPECTED_COMMIT: ${{ (fromJSON(inputs.pr_context).checkoutSha) }}
       BUILD_ARTIFACT_EXPECTED_NODE_MAJOR: ${{ needs.build.outputs.node_major }}
-      BUILD_ARTIFACT_EXPECTED_SCOPE: packages/weapp-vite,packages-runtime/wevu
+      BUILD_ARTIFACT_EXPECTED_SCOPE: packages-runtime/a2ui,packages-runtime/echarts,packages-runtime/json-render,packages-runtime/json-render-components,packages-runtime/wevu-hooks,packages-runtime/wevu-pixijs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ (fromJSON(inputs.pr_context).checkoutSha) }}
           persist-credentials: false
+          submodules: true
       - uses: ./.github/actions/setup-frozen-job
         with:
           context: ${{ inputs.pr_context }}

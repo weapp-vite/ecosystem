@@ -1,7 +1,0 @@
-@import 'tailwindcss';
-@source "./**/*.{wxml,js,ts,vue}";
-
-page {
-  color: #102340;
-  background: #f4f8ff;
-}

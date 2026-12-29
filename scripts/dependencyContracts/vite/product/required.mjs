@@ -4,8 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import process from 'node:process'
-import { withMachineE2ELease } from '../../../../packages/devtools-runtime/src/lease/machine.ts'
-import { getPendingProductFixtures } from '../../../../packages/weapp-vite/scripts/viteProductContracts/support.ts'
+import { withMachineE2ELease } from '../../../../weapp-vite/packages/devtools-runtime/src/lease/machine.ts'
+import { getPendingProductFixtures } from '../../../../weapp-vite/packages/weapp-vite/scripts/viteProductContracts/support.ts'
 import { completeProductReport, createProductReport, failProductReport, parseProductArguments, recordProductResult } from '../../report.mjs'
 import { applyViteAcceptancePolicy, finalizeViteAcceptanceReport } from './acceptance.mjs'
 import { viteRequiredContractNames } from './inventory.mjs'
@@ -21,7 +21,7 @@ function serialize() {
 const persist = () => writeFile(reportFile, serialize())
 try {
   // 从被测产品模块解析，不能由根目录的另一份 peer 版本继承豁免。
-  const require = createRequire(new URL('../../../../packages/weapp-vite/scripts/viteProductContracts/index.ts', import.meta.url))
+  const require = createRequire(new URL('../../../../weapp-vite/packages/weapp-vite/scripts/viteProductContracts/index.ts', import.meta.url))
   const viteManifestFile = require.resolve('vite/package.json')
   const vite = JSON.parse(await readFile(viteManifestFile, 'utf8'))
   const rolldown = JSON.parse(await readFile(createRequire(viteManifestFile).resolve('rolldown/package.json'), 'utf8'))
@@ -36,7 +36,7 @@ try {
     pendingFixtures: getPendingProductFixtures,
     persist,
     async execute() {
-      const { verifyViteProductAcceptance } = await import('../../../../packages/weapp-vite/scripts/viteProductContracts/index.ts')
+      const { verifyViteProductAcceptance } = await import('../../../../weapp-vite/packages/weapp-vite/scripts/viteProductContracts/index.ts')
       const results = await verifyViteProductAcceptance((result) => {
         recordProductResult(report, result)
         writeFileSync(reportFile, serialize())

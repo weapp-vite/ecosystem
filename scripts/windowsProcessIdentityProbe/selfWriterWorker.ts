@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { performance } from 'node:perf_hooks'
 import process from 'node:process'
-import { readManagedProcessIdentity, sameManagedProcess } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
-import { readManagedJournalWriterIdentity } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/writerIdentity'
-import { resolveWechatInspectionTimeout } from '../../packages/weapp-ide-cli/src/devtoolsTarget/inspection'
+import { readManagedProcessIdentity, sameManagedProcess } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/host'
+import { readManagedJournalWriterIdentity } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/writerIdentity'
+import { resolveWechatInspectionTimeout } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsTarget/inspection'
 
 // 此进程首次主动身份查询必须是生产 writer 自查，不能先用 CIM 或其他 PowerShell 预热。
 assert.equal(process.platform, 'win32')

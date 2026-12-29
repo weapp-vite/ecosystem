@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { acquireMachineE2ELease } from '../../../packages/devtools-runtime/src/lease/machine'
-import { isManagedWechatProjectFullyReleased } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership'
-import { createManagedWechatProjectJournal, MANAGED_PROJECT_JOURNAL_ENV, readManagedWechatProjectRecords } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal'
+import { acquireMachineE2ELease } from '../../../weapp-vite/packages/devtools-runtime/src/lease/machine'
+import { isManagedWechatProjectFullyReleased } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership'
+import { createManagedWechatProjectJournal, MANAGED_PROJECT_JOURNAL_ENV, readManagedWechatProjectRecords } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal'
 
 export interface IsolatedMachineLease {
   stateDirectory: string

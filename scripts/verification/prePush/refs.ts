@@ -52,7 +52,7 @@ async function commit(git: GitReader, ref: string): Promise<string | null> {
   }
 }
 
-/** 更新使用广告中的真实旧提交；新引用使用主线共同祖先，缺失对象回退完整范围。 */
+/** 更新使用广告中的真实旧提交；新引用优先当前分支跟踪分支，再回退主线共同祖先，缺失对象回退完整范围。 */
 export async function resolvePushTargets(refs: PushRef[], git: GitReader, fallbackBase = 'origin/main'): Promise<PushTarget[]> {
   const targets: PushTarget[] = []
   for (const ref of refs) {
@@ -65,7 +65,13 @@ export async function resolvePushTargets(refs: PushRef[], git: GitReader, fallba
     }
     let base = ZERO.test(ref.remoteSha) ? null : await commit(git, ref.remoteSha)
     if (ZERO.test(ref.remoteSha)) {
-      const baseline = await commit(git, fallbackBase)
+      let baseline: string | null = null
+      for (const candidate of ['@{upstream}', fallbackBase]) {
+        baseline = await commit(git, candidate)
+        if (baseline) {
+          break
+        }
+      }
       if (baseline) {
         try {
           base = (await git(['merge-base', head, baseline])).trim()

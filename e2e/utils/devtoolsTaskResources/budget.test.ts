@@ -3,12 +3,12 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MANAGED_PROJECT_MAX_WINDOWS_ENV } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership'
-import { initializeManagedJournalScope } from '../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/scope'
+import { MANAGED_PROJECT_MAX_WINDOWS_ENV } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership'
+import { initializeManagedJournalScope } from '../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/scope'
 import { createTaskResourceRecorder } from './index'
 
-vi.mock('../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership', async importOriginal => ({
-  ...await importOriginal<typeof import('../../../packages/weapp-ide-cli/src/devtoolsProjectOwnership')>(),
+vi.mock('../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership')>(),
   readManagedWechatProjectRecords: async () => ['first-window', 'second-window'].map(id => ({
     id,
     createdAt: '2026-10-20T00:00:00.000Z',

@@ -2,259 +2,85 @@
   "extends": "./tsconfig.base.json",
   "references": [
     {
-      "path": "./@weapp-core/constants"
+      "path": "./weapp-vite/@weapp-core/constants"
     },
     {
-      "path": "./@weapp-core/init/test/fixtures/cjs"
+      "path": "./weapp-vite/@weapp-core/init/test/fixtures/cjs"
     },
     {
-      "path": "./@weapp-core/init/test/fixtures/fullInit"
+      "path": "./weapp-vite/@weapp-core/init/test/fixtures/fullInit"
     },
     {
-      "path": "./@weapp-core/init/test/fixtures/initConfig"
+      "path": "./weapp-vite/@weapp-core/init/test/fixtures/initConfig"
     },
     {
-      "path": "./@weapp-core/init/test/fixtures/no-pkg-json"
+      "path": "./weapp-vite/@weapp-core/init/test/fixtures/no-pkg-json"
     },
     {
-      "path": "./@weapp-core/init/test/fixtures/vite-native-skyline"
+      "path": "./weapp-vite/@weapp-core/init/test/fixtures/vite-native-skyline"
     },
     {
-      "path": "./@weapp-core/init/test/fixtures/vite-native-ts-skyline"
+      "path": "./weapp-vite/@weapp-core/init/test/fixtures/vite-native-ts-skyline"
     },
     {
-      "path": "./@weapp-core/init/test/fixtures/vite-native-ts"
+      "path": "./weapp-vite/@weapp-core/init/test/fixtures/vite-native-ts"
     },
     {
-      "path": "./@weapp-core/init/test/fixtures/vite-native"
+      "path": "./weapp-vite/@weapp-core/init/test/fixtures/vite-native"
     },
     {
-      "path": "./@weapp-core/init"
+      "path": "./weapp-vite/@weapp-core/init"
     },
     {
-      "path": "./@weapp-core/logger"
+      "path": "./weapp-vite/@weapp-core/logger"
     },
     {
-      "path": "./@weapp-core/schematics"
+      "path": "./weapp-vite/@weapp-core/schematics"
     },
     {
-      "path": "./@weapp-core/shared"
+      "path": "./weapp-vite/@weapp-core/shared"
     },
     {
-      "path": "./apps/alipay-antd-mini-demo"
+      "path": "./weapp-vite/mpcore/demos/web"
     },
     {
-      "path": "./apps/api-extractor-vue-types-demo"
+      "path": "./weapp-vite/mpcore/packages/core"
     },
     {
-      "path": "./apps/dashboard-ui-lab"
+      "path": "./weapp-vite/mpcore/packages/simulator/test-d"
     },
     {
-      "path": "./apps/hmr-lab"
+      "path": "./weapp-vite/mpcore/packages/simulator"
     },
     {
-      "path": "./apps/mcp-demo"
+      "path": "./weapp-vite/mpcore/packages/test"
     },
     {
-      "path": "./apps/multi-platform-demo"
+      "path": "./weapp-vite/mpcore/packages/test/test-d"
     },
     {
-      "path": "./apps/multi-platform-wevu-tdesign-demo"
+      "path": "./weapp-vite/mpcore/packages/vitest"
     },
     {
-      "path": "./apps/plugin-demo"
+      "path": "./weapp-vite/mpcore/packages/vitest/test-d"
     },
     {
-      "path": "./apps/raw-ts"
+      "path": "./weapp-vite/mpcore/packages/weapp-vite"
     },
     {
-      "path": "./apps/runtime-bench-native"
+      "path": "./weapp-vite/mpcore/packages/weapp-vite/test-d"
     },
     {
-      "path": "./apps/runtime-bench-vue"
+      "path": "./weapp-vite/packages-runtime/weapi"
     },
     {
-      "path": "./apps/subpackage-shared-chunks"
+      "path": "./weapp-vite/packages-runtime/web-apis"
     },
     {
-      "path": "./apps/tdesign-miniprogram-starter-retail"
+      "path": "./weapp-vite/packages-runtime/web"
     },
     {
-      "path": "./apps/vite-native-skyline"
-    },
-    {
-      "path": "./apps/vite-native-ts-skyline"
-    },
-    {
-      "path": "./apps/vite-native-ts"
-    },
-    {
-      "path": "./apps/vite-native"
-    },
-    {
-      "path": "./apps/weapp-vite-web-demo"
-    },
-    {
-      "path": "./apps/weapp-wechat-zhihu"
-    },
-    {
-      "path": "./apps/wevu-bug"
-    },
-    {
-      "path": "./apps/wevu-comprehensive-demo"
-    },
-    {
-      "path": "./apps/wevu-graphics-games"
-    },
-    {
-      "path": "./apps/wevu-jsx-tsx-demo"
-    },
-    {
-      "path": "./apps/wevu-runtime-demo"
-    },
-    {
-      "path": "./apps/wevu-vue-demo"
-    },
-    {
-      "path": "./apps/wevu-vue-sfc-recording-demo"
-    },
-    {
-      "path": "./e2e-apps/app-lifecycle-native"
-    },
-    {
-      "path": "./e2e-apps/app-lifecycle-wevu-ts"
-    },
-    {
-      "path": "./e2e-apps/app-lifecycle-wevu-vue"
-    },
-    {
-      "path": "./e2e-apps/app-prelude-native"
-    },
-    {
-      "path": "./e2e-apps/auto-import-vue-sfc"
-    },
-    {
-      "path": "./e2e-apps/auto-routes-define-app-json"
-    },
-    {
-      "path": "./e2e-apps/base"
-    },
-    {
-      "path": "./e2e-apps/chunk-modes"
-    },
-    {
-      "path": "./e2e-apps/github-issues"
-    },
-    {
-      "path": "./e2e-apps/issue-340-hoist"
-    },
-    {
-      "path": "./e2e-apps/issue-814-tailwind4-broken"
-    },
-    {
-      "path": "./e2e-apps/issue-814-tailwind4"
-    },
-    {
-      "path": "./e2e-apps/lib-mode"
-    },
-    {
-      "path": "./e2e-apps/lifecycle-compare"
-    },
-    {
-      "path": "./e2e-apps/object-literal-bind-prop"
-    },
-    {
-      "path": "./e2e-apps/request-clients-real-native"
-    },
-    {
-      "path": "./e2e-apps/request-clients-real"
-    },
-    {
-      "path": "./e2e-apps/script-setup-macros-js-with-defaults-invalid"
-    },
-    {
-      "path": "./e2e-apps/script-setup-macros-mapping"
-    },
-    {
-      "path": "./e2e-apps/style-import-vue"
-    },
-    {
-      "path": "./e2e-apps/subpackage-shared-strategy-complex-a"
-    },
-    {
-      "path": "./e2e-apps/subpackage-shared-strategy-complex-b"
-    },
-    {
-      "path": "./e2e-apps/tdesign-dialog-import"
-    },
-    {
-      "path": "./e2e-apps/template-wevu-regression"
-    },
-    {
-      "path": "./e2e-apps/template-wevu-tdesign-regression"
-    },
-    {
-      "path": "./e2e-apps"
-    },
-    {
-      "path": "./e2e-apps/wevu-features"
-    },
-    {
-      "path": "./e2e-apps/wevu-runtime-e2e"
-    },
-    {
-      "path": "./e2e-apps/wevu-subpackage-placement"
-    },
-    {
-      "path": "./extensions/vscode/extension"
-    },
-    {
-      "path": "./extensions/vscode"
-    },
-    {
-      "path": "./mpcore/demos/web"
-    },
-    {
-      "path": "./mpcore/packages/core"
-    },
-    {
-      "path": "./mpcore/packages/simulator/test-d"
-    },
-    {
-      "path": "./mpcore/packages/simulator"
-    },
-    {
-      "path": "./mpcore/packages/test"
-    },
-    {
-      "path": "./mpcore/packages/test/test-d"
-    },
-    {
-      "path": "./mpcore/packages/vitest"
-    },
-    {
-      "path": "./mpcore/packages/vitest/test-d"
-    },
-    {
-      "path": "./mpcore/packages/weapp-vite"
-    },
-    {
-      "path": "./mpcore/packages/weapp-vite/test-d"
-    },
-    {
-      "path": "./packages-private/sfc-playground"
-    },
-    {
-      "path": "./packages-runtime/weapi"
-    },
-    {
-      "path": "./packages-runtime/web-apis"
-    },
-    {
-      "path": "./packages-runtime/web"
-    },
-    {
-      "path": "./packages-runtime/wevu-compiler"
+      "path": "./weapp-vite/packages-runtime/wevu-compiler"
     },
     {
       "path": "./packages-runtime/wevu-pixijs"
@@ -263,124 +89,88 @@
       "path": "./packages-runtime/wevu-hooks"
     },
     {
-      "path": "./packages-runtime/wevu-query"
+      "path": "./weapp-vite/packages-runtime/wevu-query"
     },
     {
-      "path": "./packages-runtime/wevu/test-d"
+      "path": "./weapp-vite/packages-runtime/wevu/test-d"
     },
     {
-      "path": "./packages-runtime/wevu"
+      "path": "./weapp-vite/packages-runtime/wevu"
     },
     {
-      "path": "./packages/ast"
+      "path": "./weapp-vite/packages/ast"
     },
     {
-      "path": "./packages/create-weapp-vite"
+      "path": "./weapp-vite/packages/create-weapp-vite"
     },
     {
-      "path": "./packages/dashboard"
+      "path": "./weapp-vite/packages/dashboard"
     },
     {
-      "path": "./packages/devtools-runtime"
+      "path": "./weapp-vite/packages/devtools-runtime"
     },
     {
-      "path": "./packages/mcp"
+      "path": "./weapp-vite/packages/mcp"
     },
     {
-      "path": "./packages/miniprogram-automator"
+      "path": "./weapp-vite/packages/miniprogram-automator"
     },
     {
-      "path": "./packages/qr"
+      "path": "./weapp-vite/packages/qr"
     },
     {
-      "path": "./packages/rolldown-require/test/fixture/resolve-tsconfig-paths"
+      "path": "./weapp-vite/packages/rolldown-require/test/fixture/resolve-tsconfig-paths"
     },
     {
-      "path": "./packages/rolldown-require"
+      "path": "./weapp-vite/packages/rolldown-require"
     },
     {
-      "path": "./packages/vite-plugin-performance"
+      "path": "./weapp-vite/packages/vite-plugin-performance"
     },
     {
-      "path": "./packages/volar"
+      "path": "./weapp-vite/packages/volar"
     },
     {
-      "path": "./packages/weapp-ide-cli"
+      "path": "./weapp-vite/packages/weapp-ide-cli"
     },
     {
-      "path": "./packages/weapp-vite"
+      "path": "./weapp-vite/packages/weapp-vite"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/asset"
+      "path": "./apps/wevu-a2ui-demo"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/auto-import"
+      "path": "./apps/wevu-bargain-activity"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/auto.import"
+      "path": "./apps/wevu-comprehensive-demo"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/basic"
+      "path": "./apps/wevu-graphics-games"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/import-umd"
+      "path": "./apps/wevu-graphics-particles"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/independent-subpackage"
+      "path": "./apps/wevu-json-render-demo"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/resolve-deps"
+      "path": "./apps/wevu-vue-demo"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/shared-chunks"
+      "path": "./packages-runtime/a2ui"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/style"
+      "path": "./packages-runtime/bloub"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/subPackages-dependencies"
+      "path": "./packages-runtime/echarts"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/subPackages"
+      "path": "./packages-runtime/json-render"
     },
     {
-      "path": "./test/fixture-projects/weapp-vite/subpackage-dayjs"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/subpackage-npm-no-main"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/subpackage-npm-normal"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/subpackage-root-util"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/tabbar-appbar"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/tsconfig-paths/no-paths"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/tsconfig-paths/refs"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/watch-no-npm"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/watch-no-subpackage"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/watch"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/worker-shared"
-    },
-    {
-      "path": "./test/fixture-projects/weapp-vite/wxs-project"
-    },
-    {
-      "path": "./website"
+      "path": "./packages-runtime/json-render-components"
     }
   ],
   "files": []

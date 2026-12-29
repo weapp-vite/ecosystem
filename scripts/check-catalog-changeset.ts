@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
-import fg from 'fast-glob'
+import { glob } from 'tinyglobby'
 import { parse } from 'yaml'
 
 const WORKSPACE_FILE = 'pnpm-workspace.yaml'
@@ -200,7 +200,7 @@ async function collectAffectedPackages(
   defaultCatalogKeys: string[],
   namedCatalogChangedKeys: Record<string, Set<string>>,
 ) {
-  const packageJsonFiles = await fg(['packages/**/package.json', 'packages-runtime/**/package.json', 'benchmarks/**/package.json'], {
+  const packageJsonFiles = await glob(['packages/**/package.json', 'packages-runtime/**/package.json', 'benchmarks/**/package.json'], {
     dot: false,
     onlyFiles: true,
     ignore: ['**/node_modules/**', '**/test/**'],
@@ -282,7 +282,7 @@ async function main() {
     return
   }
 
-  const allChangesetFiles = await fg(`${CHANGESET_DIR}/*.md`, {
+  const allChangesetFiles = await glob(`${CHANGESET_DIR}/*.md`, {
     dot: false,
     onlyFiles: true,
   })

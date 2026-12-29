@@ -3,12 +3,13 @@
   "compilerOptions": {
     "types": [
       "node",
-      "vitest/globals"
+      "vitest/globals",
+      "miniprogram-api-typings"
     ]
   },
   "include": [
     "**/*",
-    "../packages/weapp-ide-cli/src/types/pngjs.d.ts"
+    "../weapp-vite/packages/weapp-ide-cli/src/types/pngjs.d.ts"
   ],
   "exclude": [
     "node_modules",

@@ -1,1 +1,0 @@
-<view id="launch-login">login: {{from}}</view>

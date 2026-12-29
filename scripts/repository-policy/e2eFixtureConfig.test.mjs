@@ -6,8 +6,7 @@ import { expect, it } from 'vitest'
 it('declares a non-placeholder WeChat AppID in each E2E app and fixture', () => {
   const root = fileURLToPath(new URL('../..', import.meta.url))
   const files = globSync([
-    'e2e-apps/*/project.config.json',
-    'e2e-apps/*/fixtures/*/project.config.json',
+    'apps/*/project.config.json',
   ], { cwd: root }).sort()
 
   expect(files).not.toHaveLength(0)

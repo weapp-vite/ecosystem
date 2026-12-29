@@ -18,10 +18,9 @@ it('does not classify new simulator runtime regressions as validation tooling', 
 })
 
 it.each([
-  ['CI evidence', ['build-artifact-manifest', 'ci-timing', 'ci-topology', 'ci-types', 'verification-history']],
-  ['checkout and installation diagnostics', ['git-index-lock-doctor', 'hostCapabilityDiagnostic', 'print-rolldown-versions-at-install-tail', 'print-rolldown-versions']],
-  ['benchmark capture', ['verification-benchmark-capture', 'verification-benchmark-ci', 'verification-benchmark-evidence', 'verification-benchmark']],
-  ['bounded tooling modules', ['consumerArtifacts/manifest', 'nativeAddonCorrectness/addon', 'nativeAddonCorrectness/manifest', 'nativeAddonCorrectness/runner', 'pnpmLockfile/index', 'prAdmission/cli', 'prAdmission/live', 'prAdmission/local', 'provider-consumer-cost/cost', 'verify-native-addon-correctness']],
+  ['CI evidence', ['ci-timing', 'ci-types', 'verification-history']],
+  ['checkout and installation diagnostics', ['git-index-lock-doctor']],
+  ['bounded tooling modules', ['pnpmLockfile/index', 'prAdmission/cli', 'prAdmission/live', 'prAdmission/local']],
 ])('retains individually audited %s MJS tests with exact file classification receipts', (_, names) => {
   for (const name of names) {
     const file = `scripts/${name}.test.mjs`
@@ -44,7 +43,7 @@ it.each([
 })
 
 it('keeps unreviewed MJS scripts and package behavior tests as product instead of excluding every script', () => {
-  const files = ['scripts/new-product.test.mjs', 'scripts/nativeAddonCorrectness/new-product.test.mjs', 'packages/weapp-vite/test/runtime.test.mjs']
+  const files = ['scripts/new-product.test.mjs', 'scripts/verificationBenchmark/new-product.test.mjs', 'packages/weapp-vite/test/runtime.test.mjs']
   const scope = classifyCoverageScope({ files, cases: files.map(file => [file, 'product behavior', 'passed']) })
   expect(scope.product.files).toEqual(files)
   expect(scope.validation.files).toEqual([])

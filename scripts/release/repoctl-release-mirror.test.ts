@@ -53,7 +53,7 @@ it('isolates mirror synchronization from completion, npm serialization and docum
 
 it('downloads the stable run artifact and never scans workspace versions as a fallback', () => {
   const checkout = steps.find(step => step.uses?.startsWith('actions/checkout@'))!
-  expect(checkout.with).toEqual({ 'ref': expression('github.sha'), 'persist-credentials': false })
+  expect(checkout.with).toEqual({ 'ref': expression('github.sha'), 'submodules': true, 'persist-credentials': false })
   const download = steps.find(step => step.uses?.startsWith('actions/download-artifact@'))!
   expect(download.with).toEqual({
     name: `npm-publish-progress-${expression('github.run_id')}`,

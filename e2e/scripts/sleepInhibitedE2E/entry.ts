@@ -1,6 +1,6 @@
 export function selectSleepInhibitedE2EEntry(args: readonly string[]) {
   const name = args[0]
-  return name === 'devtools-matrix' || name === 'hmr-acceptance'
+  return name === 'devtools-matrix'
     ? { name, args: args.slice(1) }
     : { name: 'suite' as const, args: [...args] }
 }
@@ -12,12 +12,6 @@ export async function runSleepInhibitedE2EEntry(args: readonly string[], signal:
     const { runDevtoolsMatrixCli } = await import('../run-devtools-matrix')
     signal.throwIfAborted()
     return (await runDevtoolsMatrixCli(entry.args, { signal })).exitCode
-  }
-  if (entry.name === 'hmr-acceptance') {
-    const { runHmrAcceptanceCli } = await import('../run-hmr-acceptance')
-    signal.throwIfAborted()
-    await runHmrAcceptanceCli(entry.args, { signal })
-    return
   }
   const { runE2ESuiteCli } = await import('../run-e2e-suite')
   signal.throwIfAborted()

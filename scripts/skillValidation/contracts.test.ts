@@ -32,6 +32,8 @@ const packageConfigs = Object.fromEntries(packageSkills.map(pkg => [pkg.name, { 
 const catalog = (): CaseCatalog => structuredClone(cases)
 const feedbackCatalog = (): FeedbackCatalog => structuredClone(feedback)
 const selected = cases.cases[0]!
+const selectedOwner = packageSkills.find(pkg => pkg.skills.includes(selected.skill))!
+const selectedPackageName = selectedOwner.name
 const digest = 'a'.repeat(64)
 const current = { [selected.skill]: digest }
 const codes = (issues: { code: string, path: string }[]) => issues.map(issue => issue.code)
@@ -41,7 +43,7 @@ function report(): EvidenceReport {
     version: 1,
     caseId: selected.id,
     skillDigest: digest,
-    packages: { 'weapp-vite': '7.4.0' },
+    packages: { [selectedPackageName]: '7.4.0' },
     records: selected.criteria.map(criterion => ({
       criterionId: criterion.id,
       method: 'unverified',
@@ -122,7 +124,7 @@ describe('candidate case contract', () => {
   it('rejects missing coverage and duplicate case or criterion identities', () => {
     const value = catalog()
     value.cases.pop()
-    value.cases[1]!.id = value.cases[0]!.id
+    value.cases.push({ ...structuredClone(value.cases[0]!), id: value.cases[0]!.id })
     value.cases[0]!.criteria[1]!.id = value.cases[0]!.criteria[0]!.id
     expect(codes(validateCaseCatalog(value, packageConfigs))).toEqual(expect.arrayContaining(['case.missing-skill', 'case.id', 'criterion.id']))
     value.cases[0]!.criteria[0]!.id = ''
@@ -133,7 +135,7 @@ describe('candidate case contract', () => {
     const value = catalog()
     value.cases[0]!.skill = 'invented-skill'
     value.cases[1]!.dependencies.push('wevu')
-    value.cases[3]!.skill = value.cases[2]!.skill
+    value.cases[1]!.skill = value.cases[0]!.skill
     expect(codes(validateCaseCatalog(value, packageConfigs))).toEqual(expect.arrayContaining(['case.skill', 'case.dependencies', 'case.missing-skill']))
   })
 
@@ -226,7 +228,7 @@ describe('per-criterion evidence consistency', () => {
   it('rejects stale skill snapshots, absent actual versions and version ranges', () => {
     const value = report()
     value.skillDigest = 'old'
-    value.packages['weapp-vite'] = '^7.4.0'
+    value.packages[selectedPackageName] = '^7.4.0'
     expect(codes(validate(value))).toEqual(expect.arrayContaining(['report.stale-digest', 'report.package-version']))
     expect(codes(validate({ ...report(), packages: {} }))).toContain('report.missing-package')
     expect(codes(validateEvidenceReport(report(), cases, {}))).toContain('report.stale-digest')

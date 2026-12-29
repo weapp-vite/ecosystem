@@ -1,6 +1,0 @@
-{
-  "navigationBarTitleText": "issue-844-independent",
-  "usingComponents": {
-    "t-button": "tdesign-miniprogram/button/button"
-  }
-}

@@ -136,7 +136,7 @@ describe('release recovery native artifacts', () => {
     await expect(prepareReleaseNativeArtifacts(fixture)).resolves.toEqual(result)
   })
 
-  it('validates the whole download before restoring only binaries and receipts', async () => {
+  it('validates the whole download before restoring only binaries and receipts', async (ctx) => {
     const { sourceRoot, checkoutRoot, temporaryRoot, sourceSha } = await createReleaseFixture()
     const downloadRoot = path.join(temporaryRoot, 'download')
     for (const { packageDirectory } of nativeTargets) {
@@ -157,7 +157,15 @@ describe('release recovery native artifacts', () => {
     const savedReceipt = path.join(temporaryRoot, 'saved-receipt.json')
     await cp(firstReceipt, savedReceipt)
     await rm(firstReceipt)
-    await symlink(savedReceipt, firstReceipt)
+    try {
+      await symlink(savedReceipt, firstReceipt)
+    }
+    catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'EPERM') {
+        ctx.skip()
+      }
+      throw error
+    }
     await expect(restoreNativeArtifacts(args)).rejects.toThrow(/regular file/)
     await expect(readFile(binary)).rejects.toMatchObject({ code: 'ENOENT' })
 

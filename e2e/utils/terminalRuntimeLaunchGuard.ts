@@ -1,7 +1,7 @@
 import type { TerminalRuntimeFailure } from './terminalRuntimeFailure'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { resolveManagedJournalScope } from '../../packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/scope'
+import { resolveManagedJournalScope } from '../../weapp-vite/packages/weapp-ide-cli/src/devtoolsProjectOwnership/journal/scope'
 import { classifyTerminalRuntimeFailure, parseTerminalRuntimeFailureLine, TERMINAL_RUNTIME_FAILURE_MARKER } from './terminalRuntimeFailure'
 
 interface StoredTerminalFailure extends TerminalRuntimeFailure {
