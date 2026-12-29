@@ -80,6 +80,12 @@ describe('repoctl nightly workflow', () => {
     })
   })
 
+  it('checks out submodules when deploying docs so root workspace patches resolve', () => {
+    const docs = readWorkflowFixture('repoctl-docs-deploy.yml') as Workflow
+    const checkout = docs.jobs.deploy?.steps?.find(step => step.uses?.startsWith('actions/checkout@'))
+    expect(checkout?.with?.['submodules']).toBe(true)
+  })
+
   it('uses one existing publisher workflow with matching manual and scheduled routes', async () => {
     const config = await createJiti(import.meta.url).import<{
       commands: { release: { nightly: { provider: string, schedule: string } } }

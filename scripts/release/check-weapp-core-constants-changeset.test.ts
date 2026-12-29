@@ -25,6 +25,29 @@ it('accepts constants source changes with a constants changeset', () => {
   )
 })
 
+it('detects constants source changes under the weapp-vite submodule', () => {
+  const issues = collectConstantsChangesetIssues({
+    changedConstantsFiles: [
+      'weapp-vite/@weapp-core/constants/src/index.ts',
+      'weapp-vite/@weapp-core/constants/tsdown.config.ts',
+    ],
+    changesetPackages: new Set(['weapp-vite']),
+  })
+
+  assert.equal(issues.length, 1)
+  assert.match(issues[0]!, /Missing changeset for @weapp-core\/constants/)
+})
+
+it('recognizes submodule-relative constants release artifacts', () => {
+  assert.deepEqual(
+    collectConstantsChangesetIssues({
+      changedConstantsFiles: ['weapp-vite/@weapp-core/constants/package.json'],
+      changesetPackages: new Set(),
+    }),
+    [],
+  )
+})
+
 it('ignores unrelated changes when no constants files changed', () => {
   assert.deepEqual(
     collectConstantsChangesetIssues({

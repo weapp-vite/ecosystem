@@ -44,6 +44,8 @@ jobs:
         with:
           fetch-depth: 0
           ref: main
+          # 根 workspace 的 patchedDependencies 与文档源均引用 weapp-vite 子模块内的文件。
+          submodules: true
           persist-credentials: false
 
       - name: Setup Node and pnpm

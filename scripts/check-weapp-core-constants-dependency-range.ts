@@ -5,13 +5,33 @@ import process from 'node:process'
 const CONSTANTS_PACKAGE_NAME = '@weapp-core/constants'
 const EXPECTED_SPEC = 'workspace:*'
 const sections = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const
+/** 拆分前目录与拆分后 weapp-vite 子模块目录均纳入扫描；缺失目录按空目录处理。 */
+const PACKAGE_SCAN_ROOTS = [
+  'packages',
+  'packages-runtime',
+  '@weapp-core',
+  'weapp-vite/packages',
+  'weapp-vite/packages-runtime',
+  'weapp-vite/@weapp-core',
+] as const
+const SKIPPED_DIRS = new Set(['node_modules', 'test', 'tests', 'test-d', 'fixtures', 'fixture-projects'])
 
 async function collectPackageJsonFiles(dir: string) {
-  const entries = await fs.readdir(dir, { withFileTypes: true })
+  let entries: Awaited<ReturnType<typeof fs.readdir>>
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true })
+  }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return []
+    }
+    throw error
+  }
+
   const files: string[] = []
 
   for (const entry of entries) {
-    if (entry.name === 'node_modules') {
+    if (SKIPPED_DIRS.has(entry.name)) {
       continue
     }
 
@@ -31,11 +51,7 @@ async function collectPackageJsonFiles(dir: string) {
 
 async function main() {
   const packageJsonFiles = (
-    await Promise.all([
-      collectPackageJsonFiles('packages'),
-      collectPackageJsonFiles('packages-runtime'),
-      collectPackageJsonFiles('@weapp-core'),
-    ])
+    await Promise.all(PACKAGE_SCAN_ROOTS.map(dir => collectPackageJsonFiles(dir)))
   ).flat()
 
   const violations: string[] = []
