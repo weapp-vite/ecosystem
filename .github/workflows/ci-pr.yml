@@ -143,7 +143,7 @@ jobs:
           PR_DOCUMENTATION_PATHS: ${{ toJSON(fromJSON(needs.plan.outputs.pr_context).documentationPaths) }}
         run: node .github/scripts/lint-frozen-documentation.mjs
   verdict:
-    name: ${{ github.event_name == 'merge_group' && 'Merge Group Gate' || 'PR snapshot checks' }}
+    name: Merge Group Gate
     needs:
       - approval
       - plan

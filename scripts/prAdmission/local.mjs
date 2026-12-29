@@ -81,7 +81,8 @@ export async function readLocalAdmission(root) {
 function checkVerdictAdmission(job, profiles, policy, add) {
   const admitted = 'github.event_name == \'pull_request\' || github.event_name == \'merge_group\' || (github.event_name == \'workflow_dispatch\' && github.ref_type == \'branch\' && github.ref_name == github.event.repository.default_branch)'
   const candidate = '${{ success() && !cancelled() && needs.approval.result == \'success\' && needs.plan.result == \'success\' }}'
-  add('verdict 绑定唯一汇总检查', '${{ github.event_name == \'merge_group\' && \'Merge Group Gate\' || \'PR snapshot checks\' }}', job.name)
+  // 规则集把 Merge Group Gate 设为唯一必需检查；PR 与 merge_group 共用同名汇总任务，避免 PR head 永远等不到检查。
+  add('verdict 绑定唯一汇总检查', 'Merge Group Gate', job.name)
   add('verdict 等待全部冻结检查', sorted(['approval', 'plan', ...Object.keys(profiles), 'documentation', 'macos']), sorted(list(job.needs)))
   // GitHub 对单个 job 的 needs 上限为 20；余量用完前必须先替换或合并现有检查，否则整份工作流无法解析。
   add('verdict 槽位不超过平台上限', true, list(job.needs).length <= 20)
