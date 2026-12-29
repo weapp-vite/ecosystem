@@ -1,6 +1,5 @@
 {
-  "requireMacos": false,
-  "requireMacosNote": "TEMPORARY: weapp-vite/ecosystem Actions disabled at platform layer (HTTP 422); restore to true once Actions is re-enabled and macOS runner capacity is verified. See .github/macos-runners.json.",
+  "requireMacos": true,
   "alwaysPaths": [
     ".github/workflows/ci-pr.yml",
     ".github/workflows/ci-pr-close.yml",
