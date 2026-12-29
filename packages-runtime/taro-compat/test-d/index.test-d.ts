@@ -47,10 +47,21 @@ expectType<750>(DEFAULT_TARO_DESIGN_WIDTH)
 expectAssignable<TaroCompatPluginOptions>({
   designWidth: 750,
   strict: false,
+  nutui: true,
+})
+expectAssignable<TaroCompatPluginOptions>({
+  nutui: { style: 'css' },
+})
+expectAssignable<TaroCompatPluginOptions>({
+  nutui: { style: 'scss' },
+})
+expectAssignable<TaroCompatPluginOptions>({
+  nutui: { style: false },
 })
 expectError(taroCompat({ designWidth: '750' }))
 expectError(taroCompat({ strict: 'true' }))
 expectError(taroCompat({ platform: 123 }))
+expectError(taroCompat({ nutui: { style: 'less' } }))
 
 // 根入口与子路径导出基本类型契约
 expectType<string>(pxTransform(100))

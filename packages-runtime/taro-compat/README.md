@@ -34,6 +34,7 @@ export default defineConfig({
 | `deviceRatio` | `Record<number, number>` | - | 可选设备像素换算比例映射 |
 | `strict` | `boolean` | `false` | 严格模式：`true` 时对 `@tarojs/plugin-*` 与 `react-dom` 导入直接报错 |
 | `platform` | `string` | - | 可选平台覆盖值，注入 `__WEAPP_TARO_PLATFORM__` 供 `getEnv()` 读取 |
+| `nutui` | `boolean \| { style?: 'css' \| 'scss' \| false }` | `false` | 开启 `@nutui/nutui-react-taro` 按需组件与样式重写，避免根桶文件遍历并显著减小 WXSS 体积 |
 
 ## 子路径导出
 

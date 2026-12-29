@@ -11,6 +11,7 @@ export default defineConfig({
   plugins: [
     taroCompat({
       designWidth: 375,
+      nutui: true,
     }),
   ],
   weapp: {

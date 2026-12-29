@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_TARO_DESIGN_WIDTH, taroCompat } from './index'
+import { DEFAULT_TARO_DESIGN_WIDTH, taroCompat, transformNutuiImports } from './index'
 
 type ResolveIdHook = (
   this: { warn?: (message: string) => void } | void,
@@ -99,5 +99,47 @@ describe('taroCompat vite plugin', () => {
     expect(resolveId('@tarojs/taro')).toBeNull()
     expect(resolveId('react')).toBeNull()
     expect(resolveId('./App.tsx')).toBeNull()
+  })
+
+  it('rewrites @nutui/nutui-react-taro named component imports to on-demand paths and styles', () => {
+    const source = `
+import {
+  Cell,
+  ConfigProvider,
+  Button as NutButton,
+  type ButtonProps,
+  useConfig,
+} from '@nutui/nutui-react-taro'
+`
+    const cssResult = transformNutuiImports(source, { style: 'css' })
+    expect(cssResult).toContain(`import Cell from '@nutui/nutui-react-taro/dist/es/packages/cell'`)
+    expect(cssResult).toContain(`import '@nutui/nutui-react-taro/dist/es/packages/cell/style/css'`)
+    expect(cssResult).toContain(`import ConfigProvider from '@nutui/nutui-react-taro/dist/es/packages/configprovider'`)
+    expect(cssResult).toContain(`import NutButton from '@nutui/nutui-react-taro/dist/es/packages/button'`)
+    expect(cssResult).toContain(`import { type ButtonProps, useConfig } from '@nutui/nutui-react-taro'`)
+
+    const scssResult = transformNutuiImports(`import { Tag } from '@nutui/nutui-react-taro'`, { style: 'scss' })
+    expect(scssResult).toContain(`import '@nutui/nutui-react-taro/dist/es/packages/tag/style/index'`)
+
+    const noStyleResult = transformNutuiImports(`import { Tag } from '@nutui/nutui-react-taro'`, { style: false })
+    expect(noStyleResult).toBe(`import Tag from '@nutui/nutui-react-taro/dist/es/packages/tag'`)
+
+    expect(transformNutuiImports(`import type { ButtonProps } from '@nutui/nutui-react-taro'`)).toBeNull()
+  })
+
+  it('applies nutui transform hook only when enabled and outside node_modules', () => {
+    type TransformHook = (code: string, id: string) => { code: string, map: null } | null
+    const disabledPlugin = taroCompat()
+    const disabledTransform = disabledPlugin.transform as unknown as TransformHook
+    expect(disabledTransform(`import { Button } from '@nutui/nutui-react-taro'`, '/src/pages/index/view.tsx')).toBeNull()
+
+    const enabledPlugin = taroCompat({ nutui: true })
+    const enabledTransform = enabledPlugin.transform as unknown as TransformHook
+    expect(enabledTransform(`import { Button } from '@nutui/nutui-react-taro'`, '/node_modules/foo/index.js')).toBeNull()
+    expect(enabledTransform(`import { Button } from '@nutui/nutui-react-taro'`, '/src/styles.css')).toBeNull()
+
+    const transformed = enabledTransform(`import { Button } from '@nutui/nutui-react-taro'`, '/src/pages/index/view.tsx')
+    expect(transformed?.code).toContain(`import Button from '@nutui/nutui-react-taro/dist/es/packages/button'`)
+    expect(transformed?.code).toContain(`import '@nutui/nutui-react-taro/dist/es/packages/button/style/css'`)
   })
 })

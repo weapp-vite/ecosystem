@@ -14,7 +14,6 @@ import {
 } from '@tarojs/components'
 import Taro, { eventCenter, getEnv, pxTransform } from '@tarojs/taro'
 import { useEffect, useState } from 'react'
-import '@nutui/nutui-react-taro/dist/style.css'
 
 export function TaroCompatDemoPage() {
   const [count, setCount] = useState(0)

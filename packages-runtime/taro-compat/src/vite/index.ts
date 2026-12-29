@@ -1,7 +1,15 @@
 import type { Alias, Plugin, UserConfig } from 'vite'
-import type { TaroCompatPluginOptions, UnsupportedImportKind } from './types'
+import type {
+  TaroCompatNutuiOptions,
+  TaroCompatPluginOptions,
+  UnsupportedImportKind,
+} from './types'
 
-export type { TaroCompatPluginOptions, UnsupportedImportKind } from './types'
+export type {
+  TaroCompatNutuiOptions,
+  TaroCompatPluginOptions,
+  UnsupportedImportKind,
+} from './types'
 
 /**
  * 默认设计稿宽度（px）。
@@ -19,6 +27,83 @@ export const DEFAULT_TARO_DEVICE_RATIO: Readonly<Record<number, number>> = {
 }
 
 const TARO_PLUGIN_IMPORT_RE = /^@tarojs\/plugin-[^/]+(?:\/.*)?$/
+const NUTUI_PACKAGE_NAME = '@nutui/nutui-react-taro'
+const NUTUI_NAMED_IMPORT_RE = /import\s+\{([^}]+)\}\s+from\s+(['"])@nutui\/nutui-react-taro\2\s*;?/g
+const TRANSFORMABLE_SCRIPT_RE = /\.[cm]?[jt]sx?(?:\?.*)?$/
+const PASCAL_CASE_RE = /^[A-Z][A-Za-z0-9]*$/
+
+/**
+ * 将 `@nutui/nutui-react-taro` 根入口具名组件导入改写为按需单组件路径与对应样式导入。
+ *
+ * - 仅改写大驼峰组件名（如 `Button`、`ConfigProvider`），保留 `type` 导入与小写工具函数导入；
+ * - 可避免构建器遍历 NutUI 根桶文件而误触未使用的 Tier 3 `react-dom` 与 `lottie` 依赖。
+ */
+export function transformNutuiImports(
+  code: string,
+  options: TaroCompatNutuiOptions = {},
+): string | null {
+  if (!code.includes(NUTUI_PACKAGE_NAME)) {
+    return null
+  }
+
+  const styleMode = options.style ?? 'css'
+  let changed = false
+
+  const transformed = code.replace(NUTUI_NAMED_IMPORT_RE, (fullMatch, rawSpecifiers: string) => {
+    const specifiers = rawSpecifiers
+      .split(',')
+      .map(item => item.trim())
+      .filter(Boolean)
+
+    if (!specifiers.length) {
+      return fullMatch
+    }
+
+    const rewrittenLines: string[] = []
+    const remainingSpecifiers: string[] = []
+
+    for (const spec of specifiers) {
+      if (spec.startsWith('type ')) {
+        remainingSpecifiers.push(spec)
+        continue
+      }
+
+      const [importedRaw, localRaw] = spec.split(/\s+as\s+/).map(part => part.trim())
+      const imported = importedRaw
+      const local = localRaw || importedRaw
+
+      if (!imported || !PASCAL_CASE_RE.test(imported)) {
+        remainingSpecifiers.push(spec)
+        continue
+      }
+
+      const dirName = imported.toLowerCase()
+      const componentPath = `${NUTUI_PACKAGE_NAME}/dist/es/packages/${dirName}`
+      rewrittenLines.push(`import ${local} from '${componentPath}'`)
+
+      if (styleMode === 'css') {
+        rewrittenLines.push(`import '${componentPath}/style/css'`)
+      }
+      else if (styleMode === 'scss') {
+        rewrittenLines.push(`import '${componentPath}/style/index'`)
+      }
+    }
+
+    if (!rewrittenLines.length) {
+      return fullMatch
+    }
+
+    changed = true
+
+    if (remainingSpecifiers.length) {
+      rewrittenLines.push(`import { ${remainingSpecifiers.join(', ')} } from '${NUTUI_PACKAGE_NAME}'`)
+    }
+
+    return rewrittenLines.join('\n')
+  })
+
+  return changed ? transformed : null
+}
 
 interface UnsupportedImportDiagnostic {
   kind: UnsupportedImportKind
@@ -82,6 +167,11 @@ function diagnoseUnsupportedImport(
 export function taroCompat(options: TaroCompatPluginOptions = {}): Plugin {
   const designWidth = options.designWidth ?? DEFAULT_TARO_DESIGN_WIDTH
   const strict = options.strict ?? false
+  const nutuiOptions: TaroCompatNutuiOptions | null = options.nutui === true
+    ? { style: 'css' }
+    : options.nutui && typeof options.nutui === 'object'
+      ? options.nutui
+      : null
 
   const aliases: Alias[] = [
     {
@@ -132,6 +222,19 @@ export function taroCompat(options: TaroCompatPluginOptions = {}): Plugin {
       }
 
       return null
+    },
+    transform(code, id) {
+      if (!nutuiOptions) {
+        return null
+      }
+      if (id.includes('/node_modules/') || id.includes('\\node_modules\\')) {
+        return null
+      }
+      if (!TRANSFORMABLE_SCRIPT_RE.test(id)) {
+        return null
+      }
+      const nextCode = transformNutuiImports(code, nutuiOptions)
+      return nextCode ? { code: nextCode, map: null } : null
     },
   }
 }

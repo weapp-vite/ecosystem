@@ -1,4 +1,17 @@
 /**
+ * `@nutui/nutui-react-taro` 按需组件与样式导入配置。
+ */
+export interface TaroCompatNutuiOptions {
+  /**
+   * 按需自动注入的组件样式类型：
+   * - `'css'`：注入预编译 CSS（`@nutui/nutui-react-taro/dist/es/packages/<name>/style/css`），默认项，无需额外配置 Sass；
+   * - `'scss'`：注入组件源码 SCSS（`@nutui/nutui-react-taro/dist/es/packages/<name>/style/index`）；
+   * - `false`：仅重写组件 JS 按需路径，不自动注入样式。
+   */
+  style?: 'css' | 'scss' | false
+}
+
+/**
  * `@weapp-vite/taro-compat` Vite 插件配置项。
  */
 export interface TaroCompatPluginOptions {
@@ -22,6 +35,12 @@ export interface TaroCompatPluginOptions {
    * 将注入为编译期常量 `__WEAPP_TARO_PLATFORM__`，供 `getEnv()` 在多端小程序与 Web 边界下读取。
    */
   platform?: string
+  /**
+   * 是否启用 `@nutui/nutui-react-taro` 按需组件与样式重写，默认 `false`。
+   * 设为 `true` 等价于 `{ style: 'css' }`，会将根入口具名组件导入自动改写为单组件子路径并注入对应样式，
+   * 避免遍历根桶文件触发未使用的 Tier 3 `react-dom` / `lottie` 依赖，并大幅缩减 WXSS 体积。
+   */
+  nutui?: boolean | TaroCompatNutuiOptions
 }
 
 /**
