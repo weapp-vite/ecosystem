@@ -4,7 +4,10 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
-const CONSTANTS_PACKAGE_DIR = '@weapp-core/constants'
+/** 拆分后核心包位于 weapp-vite 子模块内；保留旧路径以兼容历史 diff 与契约测试。 */
+const CONSTANTS_PACKAGE_DIR = 'weapp-vite/@weapp-core/constants'
+const LEGACY_CONSTANTS_PACKAGE_DIR = '@weapp-core/constants'
+const CONSTANTS_PACKAGE_DIRS = [CONSTANTS_PACKAGE_DIR, LEGACY_CONSTANTS_PACKAGE_DIR] as const
 const CONSTANTS_PACKAGE_NAME = '@weapp-core/constants'
 
 function runGit(args: string[]) {
@@ -44,11 +47,10 @@ function isCurrentModuleEntry(entryArg: string | undefined, moduleUrl: string) {
 }
 
 export function isReleaseWorthyConstantsVersionFile(file: string) {
-  return file.startsWith(`${CONSTANTS_PACKAGE_DIR}/src/`)
-    || [
-      `${CONSTANTS_PACKAGE_DIR}/package.json`,
-      `${CONSTANTS_PACKAGE_DIR}/tsdown.config.ts`,
-    ].includes(file)
+  return CONSTANTS_PACKAGE_DIRS.some(dir => (
+    file.startsWith(`${dir}/src/`)
+    || [`${dir}/package.json`, `${dir}/tsdown.config.ts`].includes(file)
+  ))
 }
 
 export function collectConstantsReleaseVersionIssues(options: {
