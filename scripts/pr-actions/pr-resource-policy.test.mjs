@@ -241,6 +241,9 @@ describe('candidate workflow permissions and timeouts', () => {
   })
 
   it('bounds the timeout of every candidate job instead of relying on the default', async () => {
+    // macOS 等待任务不执行测试，只等待托管 macOS lane 串行跑完完整 E2E（约 110–120 分钟）；
+    // 该任务需要覆盖 controller 侧 150 分钟 deadline 与调度余量，其余候选任务仍限制在 120 分钟。
+    const LONG_WAIT_TIMEOUTS = new Map([['ci-pr.yml#macos', 160]])
     for (const name of [...readWorkflowGraph('ci-pr.yml').keys()]) {
       const workflow = await read(name)
       for (const [judge, job] of Object.entries(workflow.jobs ?? {})) {
@@ -250,7 +253,8 @@ describe('candidate workflow permissions and timeouts', () => {
         const minutes = job['timeout-minutes']
         expect(minutes, `${name}#${judge} 缺少 timeout-minutes`).toBeDefined()
         if (typeof minutes === 'number') {
-          expect(minutes, `${name}#${judge} 超时过长`).toBeLessThanOrEqual(120)
+          const limit = LONG_WAIT_TIMEOUTS.get(`${name}#${judge}`) ?? 120
+          expect(minutes, `${name}#${judge} 超时过长`).toBeLessThanOrEqual(limit)
         }
         else {
           // 复用工作流只能从调用方输入取值，避免用无界表达式绕过上限。

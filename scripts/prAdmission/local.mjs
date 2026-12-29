@@ -201,7 +201,8 @@ export function checkLocalAdmission({ policy, profiles, workflows }) {
     if (name === 'macos') {
       add('macOS 任务仅等待可信控制器', undefined, job.uses)
       add('macOS 按冻结路径选择', expression('github.event_name != \'merge_group\' && !fromJSON(needs.plan.outputs.pr_context).documentationOnly && fromJSON(needs.plan.outputs.pr_context).macosRequired == true && fromJSON(needs.plan.outputs.pr_context).preflightStatus == \'READY\''), expression(job.if))
-      add('macOS 等待保持只读', { runner: 'ubuntu-latest', timeout: 120 }, { runner: job['runs-on'], timeout: job['timeout-minutes'] })
+      // 托管 macOS lane 串行跑完整 E2E 约 110–120 分钟，等待任务需覆盖 controller 的 150 分钟 deadline。
+      add('macOS 等待保持只读', { runner: 'ubuntu-latest', timeout: 160 }, { runner: job['runs-on'], timeout: job['timeout-minutes'] })
       add('macOS 调用等待入口', 'node .github/scripts/macos-pr-ci.mjs wait', job.steps?.at(-1)?.run)
       continue
     }
