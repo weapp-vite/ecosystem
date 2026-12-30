@@ -1,5 +1,5 @@
 {
-  "requireMacos": false,
+  "requireMacos": true,
   "alwaysPaths": [
     ".github/workflows/ci-pr.yml",
     ".github/workflows/ci-pr-close.yml",

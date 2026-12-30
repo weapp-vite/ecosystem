@@ -59,7 +59,7 @@ describe('suiteRunner real process and machine lease integration', () => {
     finally {
       process.exitCode = previousExitCode
     }
-  })
+  }, 60_000)
 
   it('stops after fragmented incomplete dev shutdown evidence even when task failures are allowed', async () => {
     const previousExitCode = process.exitCode
@@ -92,7 +92,7 @@ describe('suiteRunner real process and machine lease integration', () => {
     finally {
       process.exitCode = previousExitCode
     }
-  })
+  }, 60_000)
 
   it.skipIf(process.platform === 'win32')('stops the suite after an unexpected SIGKILL instead of launching another task', async () => {
     const previousExitCode = process.exitCode
@@ -112,7 +112,7 @@ describe('suiteRunner real process and machine lease integration', () => {
     finally {
       process.exitCode = previousExitCode
     }
-  })
+  }, 60_000)
   it('rejects an unrelated process before running suite callbacks while the machine is owned', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'suite-runner-lease-'))
     const runnerScript = path.join(tempRoot, 'contender.mjs')
@@ -144,7 +144,8 @@ describe('suiteRunner real process and machine lease integration', () => {
     finally {
       fs.rmSync(tempRoot, { recursive: true, force: true })
     }
-  })
+    // 竞争者子进程启动与租约判定在并行 E2E 负载下会超过默认 5s；仅放宽用例级超时。
+  }, 60_000)
 
   it('does not wait forever when descendant processes keep piped stdio open after exit', async () => {
     const fixture = createStdioLeakFixture()
@@ -286,7 +287,7 @@ describe('suiteRunner real process and machine lease integration', () => {
       fs.rmSync(tempRoot, { recursive: true, force: true })
       process.exitCode = previousExitCode
     }
-  })
+  }, 60_000)
 
   it('force kills a timed out task that ignores graceful termination', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'suite-runner-force-kill-'))

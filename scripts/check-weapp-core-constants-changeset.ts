@@ -5,7 +5,10 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { collectChangesetPackages, hasReleaseArtifactsForPackage } from './changeset-utils'
 
-const CONSTANTS_PACKAGE_DIR = '@weapp-core/constants'
+/** 拆分后核心包位于 weapp-vite 子模块内；保留旧路径以兼容历史 diff 与契约测试。 */
+const CONSTANTS_PACKAGE_DIR = 'weapp-vite/@weapp-core/constants'
+const LEGACY_CONSTANTS_PACKAGE_DIR = '@weapp-core/constants'
+const CONSTANTS_PACKAGE_DIRS = [CONSTANTS_PACKAGE_DIR, LEGACY_CONSTANTS_PACKAGE_DIR] as const
 const CONSTANTS_PACKAGE_NAME = '@weapp-core/constants'
 
 function runGit(args: string[]) {
@@ -95,11 +98,10 @@ function getDiffFiles(baseRef: string, pathSpec?: string) {
 }
 
 function isReleaseWorthyConstantsFile(file: string) {
-  return file.startsWith('@weapp-core/constants/src/')
-    || [
-      '@weapp-core/constants/package.json',
-      '@weapp-core/constants/tsdown.config.ts',
-    ].includes(file)
+  return CONSTANTS_PACKAGE_DIRS.some(dir => (
+    file.startsWith(`${dir}/src/`)
+    || [`${dir}/package.json`, `${dir}/tsdown.config.ts`].includes(file)
+  ))
 }
 
 export function collectConstantsChangesetIssues(options: {
@@ -138,7 +140,7 @@ function isCurrentModuleEntry(entryArg: string | undefined, moduleUrl: string) {
 
 async function main() {
   const baseRef = resolveBaseRef()
-  const changedConstantsFiles = getDiffFiles(baseRef, '@weapp-core/constants')
+  const changedConstantsFiles = getDiffFiles(baseRef, CONSTANTS_PACKAGE_DIR)
   const changedChangesetFiles = getDiffFiles(baseRef, '.changeset')
     .filter(file => file.endsWith('.md') && path.basename(file) !== 'README.md')
 

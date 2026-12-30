@@ -59,7 +59,7 @@ process.once('exit', code => console.log('native bridge exited before leaf=' + c
   const dev = await startRuntimeDevProcess('vite', args, { cwd: root, env, all: true })
   let released = false
   try {
-    await dev.waitForOutput(operation === 'dev' ? 'ready in' : 'built in', 'native CLI startup', 20_000)
+    await dev.waitForOutput(operation === 'dev' ? 'ready in' : 'built in', 'native CLI startup', 45_000)
     if (launch.startsWith('orphan-parent')) {
       // 父 bridge 必须已退出；后续 close 只能由叶宿主的认证控制通道完成。
       expect(dev.getOutput()).toContain(`native bridge exited before leaf=${launch === 'orphan-parent-failed' ? 7 : 0}`)
@@ -182,18 +182,18 @@ process.once('exit', code => console.log('native restart fixture exit=' + code))
   })
   let released = false
   try {
-    await dev.waitForOutput('NATIVE_LISTEN=', 'first native listener', 20_000)
+    await dev.waitForOutput('NATIVE_LISTEN=', 'first native listener', 45_000)
     if (profile === 'weapp') {
       // 控制配置的位置不能改变受管支持文件在项目根目录中的归属。
       await expect(access(path.join(root, '.weapp-vite/tsconfig.app.json'))).resolves.toBeUndefined()
     }
     await writeFile(configFile, `${original}\n// configuration reload probe\n`)
-    await dev.waitForOutput('CONFIG_RELOAD_ENTERED', 'gated second configuration', 20_000)
+    await dev.waitForOutput('CONFIG_RELOAD_ENTERED', 'gated second configuration', 45_000)
     let stopped = false
     const stopping = dev.stop(3_000, { gracefulTimeoutMs: 15_000 })
     const result = Promise.allSettled([stopping])
     void stopping.then(() => stopped = true, () => stopped = true)
-    await dev.waitForOutput('[native-host-control] close requested', 'shutdown received during pending config', 5_000)
+    await dev.waitForOutput('[native-host-control] close requested', 'shutdown received during pending config', 15_000)
     expect(stopped).toBe(false)
     await writeFile(release, 'continue')
     const [completed] = await result

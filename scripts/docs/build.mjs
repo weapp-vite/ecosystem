@@ -8,4 +8,4 @@ await execa('pnpm', ['exec', 'turbo', 'run', 'build', '--filter=website-weapp-vi
 await execa('pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], { stdio: 'inherit' })
 await execa('pnpm', ['--filter', 'website-weapp-vite', 'test'], { stdio: 'inherit' })
 await execa('pnpm', ['--filter', 'website-weapp-vite', 'build'], { stdio: 'inherit' })
-await verifyDocsArtifacts('website/dist', process.env.REPO_DOCS_CHANNEL || 'preview')
+await verifyDocsArtifacts('weapp-vite/website/dist', process.env.REPO_DOCS_CHANNEL || 'preview')

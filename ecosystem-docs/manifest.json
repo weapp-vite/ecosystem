@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "site": "website",
+  "sourceRepository": "weapp-vite/ecosystem",
+  "files": [
+    {
+      "path": "sidebar.json",
+      "sha256": "c16631eadd70e85651fe87e4276c3a8365de47a690f62503d09ff0ecdce62f48"
+    },
+    {
+      "path": "website/.vitepress/components/wevu/ExtensionVisual.vue",
+      "sha256": "eb0be8fdf7da4bff004b2803feadabcafc9211664b404f86a10fcd4ec41de766"
+    },
+    {
+      "path": "website/.vitepress/components/wevu/GraphicsScene.vue",
+      "sha256": "4359657b92f1504099bb53cb97f782fac6099c3621c426983b11f33062068bef"
+    },
+    {
+      "path": "website/.vitepress/components/wevu/VisitsChart.vue",
+      "sha256": "7e574e48472fbc246d83bafe6fce26a026d78392dcf70a128d61d4f56282a684"
+    },
+    {
+      "path": "website/.vitepress/components/WevuExtensions.vue",
+      "sha256": "e40ba9f7b4784a549a54209969886b28d7d350c3e63956a446d0a89bdf3ca2a9"
+    },
+    {
+      "path": "website/guide/ai-workflows.md",
+      "sha256": "5c5fd1dc6af442e7fbb18e5887461cbd9308d546ea0b22f538787d765142f006"
+    },
+    {
+      "path": "website/guide/ai.md",
+      "sha256": "69de2bed2059e97e89de0dbacca1909b98c5d216bef26caa360101e31c51e387"
+    },
+    {
+      "path": "website/guide/skills.md",
+      "sha256": "fad053a26963e1fb941f87d8c394696046bdb66d92d902d445b76a02a6c1db7b"
+    },
+    {
+      "path": "website/packages/index.md",
+      "sha256": "5d1196d3b84fa6e6023c56f5ea8a9613669c74010995a9707e2067849d705ce1"
+    },
+    {
+      "path": "website/packages/wevu-a2ui.md",
+      "sha256": "d8ecdc92c72a9b5c242af91eb1beaac3b30d0112a4994dd6e1592d596263a801"
+    },
+    {
+      "path": "website/packages/wevu-bloub.md",
+      "sha256": "63f91c2ae1f0849ea0679831d2610bd0c1c134f0ac3b166651880a5efe2a95e2"
+    },
+    {
+      "path": "website/packages/wevu-echarts.md",
+      "sha256": "2654636ebcbbcdba6f1d9b8723649a1c3cae4e3dda3fc31ebcc2b9685b20200c"
+    },
+    {
+      "path": "website/packages/wevu-hooks.md",
+      "sha256": "88afdf86286d822e204576b6f5d2928605d6e541ea38f40a0e3bca520c8f10d4"
+    },
+    {
+      "path": "website/packages/wevu-json-render-components.md",
+      "sha256": "c61ff9a62ad3f649b8b0cc2da433969251b79070a5650b23bd5f5ea7a737c9ca"
+    },
+    {
+      "path": "website/packages/wevu-json-render.md",
+      "sha256": "263122b6122e1c127c0e703ca4b8199b1d19489918e55d2863f6b25b7c82b45a"
+    },
+    {
+      "path": "website/packages/wevu-pixijs.md",
+      "sha256": "57382957b1646ae58c3a82a0bd7bda65832871fa14776c93e70b9c19724df59d"
+    },
+    {
+      "path": "website/tests/wevu-extensions.e2e.spec.ts",
+      "sha256": "bcd6f269d48dd17f179a8e439cb7e2f1bef3a2bf0f1aeb6d353d0922a11cea94"
+    },
+    {
+      "path": "website/wevu/index.md",
+      "sha256": "056d02a8e2bb59aee0e9777667d3993737ca87557d8462168137bbd64901bcc8"
+    }
+  ]
+}

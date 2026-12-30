@@ -15,6 +15,7 @@ import { verifyNativePrContext } from './native-pr-identity.mjs'
 export const CONTROLLER_WORKFLOW = 'ci-pr-macos-controller.yml'
 export const WORKER_WORKFLOW = 'ci-pr-macos-worker.yml'
 const macosRunnerPolicy = JSON.parse(readFileSync(new URL('../macos-runners.json', import.meta.url), 'utf8'))
+const MACOS_LANE_TIMEOUT_MINUTES = 150
 const mainWorkflowPaths = new Set(macosRunnerPolicy.mainWorkflows.map(name => `.github/workflows/${name}`))
 const positive = value => /^[1-9]\d*$/u.test(String(value)) && Number.isSafeInteger(Number(value))
 const sourceKey = (id, attempt) => `source=${id} attempt=${attempt}`
@@ -131,7 +132,7 @@ export async function verifyDefaultRun(context, get, env) {
   return { repo, run }
 }
 
-export function createApi({ repository, token, apiUrl = 'https://api.github.com', deadline = Date.now() + 110 * 60_000 }) {
+export function createApi({ repository, token, apiUrl = 'https://api.github.com', deadline = Date.now() + MACOS_LANE_TIMEOUT_MINUTES * 60_000 }) {
   return async function request(endpoint, method = 'GET', body, retry = true) {
     assert(endpoint.startsWith('/') || endpoint === '', 'Invalid API endpoint')
     const response = await fetch(`${apiUrl}/repos/${repository}${endpoint}`, {
@@ -221,7 +222,7 @@ async function workers(api, id, attempt) {
 async function main() {
   const env = process.env
   const mode = process.argv[2]
-  const deadline = Date.now() + (['wait', 'controller'].includes(mode) ? 110 : 4) * 60_000
+  const deadline = Date.now() + (['wait', 'controller'].includes(mode) ? MACOS_LANE_TIMEOUT_MINUTES : 4) * 60_000
   const api = createApi({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, apiUrl: env.GITHUB_API_URL, deadline })
   const { reviewers } = JSON.parse(await readFile(new URL('../pr-admission.json', import.meta.url), 'utf8'))
   if (mode === 'admit') {
@@ -308,7 +309,7 @@ async function main() {
       // 每轮都要重新核对 PR、审批和所有 worker；避免并行 PR 耗尽仓库共享配额。
       await delay(90_000)
     }
-    throw new Error('Required macOS lane exceeded 110 minutes')
+    throw new Error(`Required macOS lane exceeded ${MACOS_LANE_TIMEOUT_MINUTES} minutes`)
   }
   finally {
     await cancel(api, (await workers(api, id, attempt)).filter(run => run.display_title.endsWith(` controller=${env.GITHUB_RUN_ID}`)))

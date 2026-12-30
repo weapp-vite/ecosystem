@@ -23,7 +23,7 @@ import {
   isReleaseWorthyWorkspaceFile,
 } from '../check-publishable-workspace-changeset'
 import { collectWorkspaceProtocolViolations } from '../check-publishable-workspace-dependency-protocols'
-import { collectConstantsReleaseVersionIssues } from '../check-weapp-core-constants-release-version'
+import { collectConstantsReleaseVersionIssues, isReleaseWorthyConstantsVersionFile } from '../check-weapp-core-constants-release-version'
 
 it('extractChangesetPackages reads package names from frontmatter', () => {
   const packages = extractChangesetPackages([
@@ -395,6 +395,12 @@ it('collectConstantsReleaseVersionIssues reports unchanged versions with changed
 
   assert.equal(issues.length, 1)
   assert.match(issues[0]!, /@weapp-core\/constants is still at 0\.1\.7/)
+})
+
+it('isReleaseWorthyConstantsVersionFile recognizes submodule-relative constants paths', () => {
+  assert.equal(isReleaseWorthyConstantsVersionFile('weapp-vite/@weapp-core/constants/src/index.ts'), true)
+  assert.equal(isReleaseWorthyConstantsVersionFile('weapp-vite/@weapp-core/constants/package.json'), true)
+  assert.equal(isReleaseWorthyConstantsVersionFile('weapp-vite/@weapp-core/constants/test/index.test.ts'), false)
 })
 
 it('collectConstantsReleaseVersionIssues accepts constants versions without an existing tag', () => {

@@ -80,6 +80,19 @@ describe('repoctl nightly workflow', () => {
     })
   })
 
+  it('checks out submodules when deploying docs so root workspace patches resolve', () => {
+    const docs = readWorkflowFixture('repoctl-docs-deploy.yml') as Workflow
+    const checkout = docs.jobs.deploy?.steps?.find(step => step.uses?.startsWith('actions/checkout@'))
+    expect(checkout?.with?.['submodules']).toBe(true)
+  })
+
+  it('leaves documentation deployment to the core repository where the site source lives', async () => {
+    const config = await createJiti(import.meta.url).import<{
+      commands: { docs?: { sites?: Record<string, unknown> } }
+    }>('../../repoctl.config.ts', { default: true })
+    expect(config.commands.docs?.sites ?? {}).toEqual({})
+  })
+
   it('uses one existing publisher workflow with matching manual and scheduled routes', async () => {
     const config = await createJiti(import.meta.url).import<{
       commands: { release: { nightly: { provider: string, schedule: string } } }

@@ -2,74 +2,10 @@ import type { MonorepoConfig } from 'repoctl'
 
 export default {
   commands: {
-    docs: {
-      sites: {
-        website: {
-          packages: [
-            'weapp-vite',
-            'wevu',
-            'create-weapp-vite',
-            'weapp-ide-cli',
-            '@weapp-vite/acceptance',
-            '@weapp-agent/cli',
-            '@weapp-vite/mcp',
-            '@weapp-vite/volar',
-            '@weapp-vite/eslint',
-            '@weapp-vite/oxlint',
-            '@weapp-vite/oxfmt',
-            '@weapp-vite/tailwindcss',
-            '@weapp-vite/react',
-            '@weapp-vite/i18n',
-            '@weapp-vite/web',
-            '@wevu/api',
-            '@wevu/web-apis',
-            '@wevu/query',
-            '@wevu/test-utils',
-            '@wevu/json-render',
-            '@wevu/json-render-components',
-            '@mpcore/core',
-            '@mpcore/simulator',
-            '@mpcore/test',
-            '@mpcore/vitest',
-            '@mpcore/weapp-vite',
-            '@weapp-core/api',
-          ],
-          releaseInputs: {
-            'create-weapp-vite': [
-              'packages/create-weapp-vite/**',
-              'templates/**',
-              'skills/**',
-              'scripts/agents/**',
-              '!**/CHANGELOG*',
-              '!**/test/**',
-              '!**/tests/**',
-              '!**/__tests__/**',
-              '!**/test-d/**',
-              '!**/*.test.*',
-              '!**/*.spec.*',
-            ],
-          },
-          buildScript: 'docs:build',
-          patchPaths: ['website/**/*.md', 'website/public/**/*.{png,jpg,jpeg,webp,gif,svg,ico,avif}'],
-          preview: {
-            provider: 'cloudflare-workers',
-            config: 'website/wrangler.preview.jsonc',
-            workerName: 'weapp-vite-preview',
-            accountId: '2db8e8dc78d5ffdd9fe579a7188b7826',
-            url: 'https://preview.vite.weapp.dev',
-            readiness: {},
-          },
-          stable: {
-            provider: 'cloudflare-workers',
-            config: 'website/wrangler.jsonc',
-            workerName: 'weapp-vite',
-            accountId: '2db8e8dc78d5ffdd9fe579a7188b7826',
-            url: 'https://vite.weapp.dev',
-            readiness: {},
-          },
-        },
-      },
-    },
+    // 文档站点源码与 Cloudflare 配置都位于 weapp-vite 核心仓，并由核心仓的 Documentation 工作流部署。
+    // repoctl docs deploy 在冻结 checkout 中不会初始化 submodule，且两仓部署同一 Worker 会产生版本竞争；
+    // 本仓保留文档工作流基建，但不配置 docs.sites，避免重复部署与 provider-config-unreadable。
+    docs: { sites: {} },
     release: {
       notes: { mode: 'summary' },
       nightly: { provider: 'npm', schedule: '17 22 * * *' },

@@ -23,7 +23,7 @@ function readOption(name: string) {
 function getChangedMarkdownPaths(baseRef: string) {
   const output = execFileSync(
     'git',
-    ['diff', '--name-only', '--diff-filter=ACMR', `${baseRef}...HEAD`, '--', 'website'],
+    ['diff', '--name-only', '--diff-filter=ACMR', `${baseRef}...HEAD`, '--', 'weapp-vite/website'],
     {
       cwd: repoRoot,
       encoding: 'utf8',
