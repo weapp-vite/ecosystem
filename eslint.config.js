@@ -52,6 +52,14 @@ export default await defineEslintConfig({
         'vue/no-useless-template-attributes': 'off',
       },
     }, {
+      // 文档站点组件运行在浏览器端，不属于 Wevu 小程序运行时源码。
+      files: ['ecosystem-docs/website/**/*.{js,ts,vue}'],
+      rules: {
+        'wevu/no-risky-api': 'off',
+        'wevu/no-unsupported-api': 'off',
+        'wevu/no-unsupported-template-feature': 'off',
+      },
+    }, {
       files: ['**/*.md', '**/*.md/**'],
       rules: {
         'wevu/no-risky-api': 'off',

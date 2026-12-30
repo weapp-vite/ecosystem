@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { createGitHubGet } from './github-api.mjs'
+import { matchesStackedBase, readNativeChangedFiles } from './native-pr-snapshot.mjs'
 
 const fullSha = value => typeof value === 'string' && /^[a-f\d]{40}$/u.test(value)
 
@@ -114,12 +115,10 @@ export async function evaluatePreflight({ context, get, changedFiles, readChange
     const currentPull = await get(`/pulls/${context.prNumber}`)
     const currentBase = await get(`/git/ref/heads/${encodeURIComponent(context.baseRef)}`)
     const currentMerge = await get(`/git/ref/pull/${context.prNumber}/merge`)
-    resolvedFreshness = classifyFreshness(
-      context,
-      currentPull,
-      currentBase.object?.sha,
-      currentMerge.object?.sha,
-    )
+    const branchSha = currentBase.object?.sha
+    const stacked = branchSha !== context.baseSha && currentMerge.object?.sha === context.checkoutSha
+      && await matchesStackedBase(context, currentPull, branchSha, get)
+    resolvedFreshness = classifyFreshness(context, currentPull, stacked ? context.baseSha : branchSha, currentMerge.object?.sha)
     if (context.event === 'native_refresh' && resolvedFreshness.status === 'STALE_BASE') {
       resolvedFreshness = {
         ...resolvedFreshness,
@@ -158,37 +157,28 @@ function changedFilePaths(files, message) {
 }
 
 /** 读取冻结比较中的文件；达到 Compare API 上限时改用 PR 文件分页接口。 */
-export async function readChangedFiles(baseSha, checkoutSha, get, prNumber) {
-  const comparison = await get(`/compare/${baseSha}...${checkoutSha}?per_page=100`)
-  assert(comparison?.base_commit?.sha === baseSha && Array.isArray(comparison.files), 'Invalid preflight changed-files response')
-  const comparisonPaths = changedFilePaths(comparison.files, 'Invalid preflight changed-files response')
-  if (comparison.files.length < 300) {
-    return [...new Set(comparisonPaths)]
-  }
-
-  assert(Number.isSafeInteger(prNumber) && prNumber > 0, 'Preflight comparison reached the 300-file limit without a PR number for paginated retrieval')
-  const files = []
-  let fileCount = 0
-  for (let page = 1; page <= 30; page++) {
-    const rows = await get(`/pulls/${prNumber}/files?per_page=100&page=${page}`)
-    const paths = changedFilePaths(rows, 'Invalid preflight PR changed-files response')
-    files.push(...paths)
-    fileCount += rows.length
-    if (fileCount >= 3000) {
-      throw new Error('Preflight PR changed-files response reached the 3000-file API limit')
+export async function readChangedFiles(baseSha, checkoutSha, get, prNumber, headSha = checkoutSha, context) {
+  const result = await readNativeChangedFiles(baseSha, checkoutSha, get, prNumber, headSha, context)
+  if (!result.complete) {
+    if (result.reason === 'missing-pr-number') {
+      assert(false, 'Preflight comparison reached the 300-file limit without a PR number for paginated retrieval')
     }
-    if (rows.length < 100) {
-      return [...new Set(files)]
+    if (result.reason === 'api-limit') {
+      assert(false, 'Preflight PR changed-files response reached the 3000-file API limit')
     }
+    if (result.reason === 'pr-target-moved') {
+      assert(false, 'PR target changed during preflight file selection')
+    }
+    assert(false, 'Preflight PR changed-files response exceeded the supported pagination limit')
   }
-  throw new Error('Preflight PR changed-files response exceeded the supported pagination limit')
+  return [...new Set(changedFilePaths(result.files, 'Invalid preflight changed-files response'))]
 }
 
 async function main() {
   const context = JSON.parse(process.env.PR_FROZEN_CONTEXT ?? '{}')
   const repository = process.env.GITHUB_REPOSITORY
   const get = createGitHubGet({ repository, token: process.env.GITHUB_TOKEN, apiUrl: process.env.GITHUB_API_URL })
-  const files = await readChangedFiles(context.baseSha, context.checkoutSha, get, context.prNumber)
+  const files = await readChangedFiles(context.baseSha, context.checkoutSha, get, context.prNumber, context.headSha, context)
   const result = await evaluatePreflight({
     context,
     get,

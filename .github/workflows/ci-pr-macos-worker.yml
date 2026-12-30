@@ -12,7 +12,7 @@ on:
       lane:
         required: true
         type: choice
-        options: [hosted, self-hosted]
+        options: [hosted]
       controller-run-id:
         required: true
         type: string
@@ -39,41 +39,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node .github/scripts/macos-pr-ci.mjs worker
-  macos-shared-build:
+  macos-build-smoke:
     needs: plan
-    if: >-
-      ${{
-        fromJSON(needs.plan.outputs.pr_context).platformLane == 'macos' &&
-        (
-          fromJSON(needs.plan.outputs.pr_context).selections['ci'] ||
-          fromJSON(needs.plan.outputs.pr_context).selections['ci-e2e']
-        )
-      }}
-    name: Shared macOS workspace build
+    if: ${{ fromJSON(needs.plan.outputs.pr_context).platformLane == 'macos' }}
+    name: macOS ARM64 workspace build smoke
     uses: ./.github/workflows/reusable-node-command.yml
     with:
       pr_context: ${{ needs.plan.outputs.pr_context }}
-      pr_profile: ${{ fromJSON(needs.plan.outputs.pr_context).selections['ci'] && 'ci' || 'ci-e2e' }}
-      runs_on: ${{ fromJSON(needs.plan.outputs.pr_context).ciToolchain.runners.macos }}
+      pr_profile: ci
+      runs_on: macos-15
       node_version: lts
-      timeout_minutes: 40
-      build_command: ${{ fromJSON(needs.plan.outputs.pr_context).selections['ci'] && 'pnpm build:ci:macos' || 'pnpm build:pkgs:ci:macos' }}
+      timeout_minutes: 25
+      build_command: pnpm build:ci:macos
       main_command: node --version
-      build_artifact_name: macos-pr-shared-workspace-build
-      timing_artifact_name: timing-macos-pr-shared-workspace-build
+      timing_artifact_name: timing-macos-pr-build-smoke
       cache: pnpm
     secrets: inherit
-  ci:
-    needs: [plan, macos-shared-build]
-    if: ${{ fromJSON(needs.plan.outputs.pr_context).selections['ci'] }}
-    uses: ./.github/workflows/validate-ci.yml
-    with:
-      pr_context: ${{ needs.plan.outputs.pr_context }}
-      shared_macos_build_artifact: ${{ needs.macos-shared-build.result == 'success' && 'macos-pr-shared-workspace-build' || '' }}
-  ci-e2e:
-    needs: [plan, macos-shared-build]
-    if: ${{ fromJSON(needs.plan.outputs.pr_context).selections['ci-e2e'] }}
-    uses: ./.github/workflows/validate-ci-e2e.yml
-    with:
-      pr_context: ${{ needs.plan.outputs.pr_context }}
-      shared_macos_build_artifact: ${{ needs.macos-shared-build.result == 'success' && 'macos-pr-shared-workspace-build' || '' }}

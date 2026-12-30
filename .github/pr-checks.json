@@ -10,7 +10,8 @@
     ".node-version",
     ".github/verification-workload.json",
     ".github/pr-checks.json",
-    "weapp-vite/**"
+    "weapp-vite/**",
+    "ecosystem-docs/**"
   ],
   "macosPaths": [
     "pnpm-lock.yaml",

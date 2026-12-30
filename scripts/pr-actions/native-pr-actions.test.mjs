@@ -49,6 +49,10 @@ function fixture() {
     if (pathname === `/git/commits/${driverSha}`) {
       return { sha: driverSha, parents: [{ sha: baseSha }, { sha: headSha }] }
     }
+    if (pathname.startsWith('/pulls/42/files?')) {
+      const page = Number(new URLSearchParams(pathname.split('?')[1]).get('page'))
+      return structuredClone(state.files.slice((page - 1) * 100, page * 100))
+    }
     if (pathname === `/compare/${baseSha}...${headSha}?per_page=100`) {
       return { base_commit: { sha: baseSha }, files: structuredClone(state.files.slice(0, 300)) }
     }
@@ -108,13 +112,22 @@ describe('native PR approval context', () => {
     expect((await resolveNativePrContext(options, get)).macosRequired).toBe(true)
   })
 
-  it('requires macOS when the changed-file comparison is incomplete', async () => {
+  it('selects macOS from the complete paginated diff rather than the capped comparison', async () => {
     const { options, get, state } = fixture()
     options.macosPaths = ['packages/darwin/**']
     state.files = Array.from({ length: 300 }, (_, index) => ({ filename: `docs/${index}.md`, status: 'modified' }))
+    state.files.push({ filename: 'packages/darwin/late-binding.ts', status: 'modified' })
     const context = await resolveNativePrContext(options, get)
     expect(context.macosRequired).toBe(true)
+    expect(context.macosExecution).toBe('direct-smoke')
     expect(context.documentationOnly).toBe(false)
+  })
+
+  it('marks ordinary PR macOS validation as an inline direct smoke', async () => {
+    const { options, get, run } = fixture()
+    const context = await resolveNativePrContext(options, get)
+    expect(context.macosExecution).toBe('direct-smoke')
+    expect(validateNativePrContext(context, run, repository)).toBe(context)
   })
 
   it('honors policy-level requireMacos opt-out and defaults to requiring macOS', async () => {
@@ -225,10 +238,13 @@ describe('native PR approval context', () => {
     expect(() => projectPrContext(context, profiles.ci, 'unknown')).toThrow('Missing native PR profile')
   })
 
-  it('keeps all path checks when the changed-files API reaches its truncation boundary', async () => {
+  it('uses the complete paginated diff when the comparison API reaches its cap', async () => {
     const { options, get, state } = fixture()
     state.files = Array.from({ length: 300 }, (_, index) => ({ filename: `docs/page-${index}.md`, status: 'modified' }))
-    expect((await resolveNativePrContext(options, get)).selections).toEqual({ ci: true, smoke: true, excluded: false })
+    const context = await resolveNativePrContext(options, get)
+    expect(context.documentationOnly).toBe(true)
+    expect(context.selections).toEqual({ ci: false, smoke: false, excluded: false })
+    expect(context.macosRequired).toBe(false)
   })
 
   it('authenticates native artifact identity separately from manual dispatch', async () => {
@@ -354,7 +370,8 @@ describe('native approval workflow graph', () => {
     expect(Object.keys(checks)).toEqual(Object.keys(profiles))
     expect(macos.needs).toBe('plan')
     expect(macos.if).toContain('github.event_name != \'merge_group\'')
-    expect(macos.steps.at(-1).run).toBe('node .github/scripts/macos-pr-ci.mjs wait')
+    expect(macos.uses).toBe('./.github/workflows/reusable-node-command.yml')
+    expect(macos.with).toMatchObject({ runs_on: 'macos-15', build_command: 'pnpm build:ci:macos', timeout_minutes: 25 })
     expect(verdict.needs).toContain('macos')
     for (const shared of ['.github/scripts/native-pr-workload.mjs', NATIVE_PR_WORKLOAD_PATH, '.github/actions/setup-frozen-job/action.yml']) {
       expect(alwaysPaths.some(pattern => matchesFilters([shared], [pattern])), shared).toBe(true)

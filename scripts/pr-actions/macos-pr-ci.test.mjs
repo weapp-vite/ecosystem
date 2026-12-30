@@ -7,9 +7,9 @@ import process from 'node:process'
 import { promisify } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
-import { MACOS_PROFILES, MACOS_VM_MAIN_LABEL, selectCiPlatforms } from '../../.github/scripts/ci-platforms.mjs'
+import { MACOS_VM_MAIN_LABEL, selectCiPlatforms } from '../../.github/scripts/ci-platforms.mjs'
 import { exportCiToolchain, readCiToolchain } from '../../.github/scripts/ci-toolchain.mjs'
-import { contextArtifact, controllerTitle, controllerWaitOutcome, createApi, paginatedItems, parseWorkerTitle, selectPrMacosLane, sourceRunEndedBeforeMacosDispatch, verifyControllerLineage, verifyDefaultRun, verifySource, verifyWorker, workerOutcome, workerTitle } from '../../.github/scripts/macos-pr-ci.mjs'
+import { contextArtifact, controllerTitle, controllerWaitOutcome, createApi, MACOS_LANE_TIMEOUT_MINUTES, paginatedItems, parseWorkerTitle, selectPrMacosLane, shouldDispatchMacosWorker, sourceRunEndedBeforeMacosDispatch, verifyControllerLineage, verifyDefaultRun, verifySource, verifyWorker, workerOutcome, workerTitle } from '../../.github/scripts/macos-pr-ci.mjs'
 import { assertMacosRunnerGroup, macosRunnerPolicy, macosRunnerSettings } from '../ci/macos-runner-policy.mjs'
 import { assignedVmRunnerJob, cancelRunAfterVmExit, orderVmJobCandidates, releaseVmOwner, vmCloneArguments, vmJobCandidate, vmLabelHasActiveOwner, vmReadinessCheckCommand, vmRunArguments, vmRunnerPath } from '../ci/macos-vm-host.mjs'
 
@@ -244,7 +244,19 @@ describe('macOS routing and runner boundary', () => {
   it('treats a completed source run before dispatch as a clean no-op', () => {
     expect(sourceRunEndedBeforeMacosDispatch({ status: 'completed', run_attempt: 1 }, 1)).toBe(true)
     expect(sourceRunEndedBeforeMacosDispatch({ status: 'in_progress', run_attempt: 1 }, 1)).toBe(false)
-    expect(() => sourceRunEndedBeforeMacosDispatch({ status: 'completed', run_attempt: 2 }, 1)).toThrow('Source run attempt changed before macOS dispatch')
+    expect(sourceRunEndedBeforeMacosDispatch({ status: 'in_progress', run_attempt: 2 }, 1)).toBe(true)
+    expect(() => sourceRunEndedBeforeMacosDispatch({ status: 'completed', run_attempt: 1 }, 2)).toThrow('Invalid source run attempt')
+    expect(() => sourceRunEndedBeforeMacosDispatch({ status: 'completed' }, 1)).toThrow('Invalid source run attempt')
+  })
+
+  it('bounds the required PR macOS lane to 30 minutes', () => {
+    expect(MACOS_LANE_TIMEOUT_MINUTES).toBe(30)
+  })
+
+  it('does not dispatch a duplicate worker when the PR runs its smoke inline', () => {
+    const { context } = fixture()
+    expect(shouldDispatchMacosWorker(context)).toBe(true)
+    expect(shouldDispatchMacosWorker({ ...context, macosExecution: 'direct-smoke' })).toBe(false)
   })
 
   it('requires the single selected lane to complete successfully', () => {
@@ -435,9 +447,11 @@ describe('macOS routing and runner boundary', () => {
     expect(() => assertMacosRunnerGroup(macosRunnerSettings, repositories, 2)).toThrow()
   })
 
-  it('covers all macOS profiles and gates every VM-capable reusable workflow', async () => {
+  it('keeps one hosted worker smoke and gates each explicit VM-capable reusable workflow', async () => {
     const worker = await readWorkflow('ci-pr-macos-worker.yml')
-    expect(Object.keys(worker.jobs).filter(name => !['plan', 'macos-shared-build'].includes(name))).toEqual(MACOS_PROFILES)
+    expect(Object.keys(worker.jobs).sort()).toEqual(['macos-build-smoke', 'plan'])
+    expect(worker.jobs['macos-build-smoke'].with.runs_on).toBe('macos-15')
+    expect(worker.jobs['macos-build-smoke'].with.build_command).toBe('pnpm build:ci:macos')
     expect(Object.values(worker.permissions).every(value => value === 'read')).toBe(true)
     for (const workflow of macosRunnerPolicy.vmWorkflows) {
       const definition = await readWorkflow(workflow)
