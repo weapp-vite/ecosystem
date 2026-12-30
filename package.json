@@ -54,7 +54,7 @@
     "release:recover": "repo release ci --mode publish-unpublished",
     "release:vscode-marketplace": "pnpm --dir extensions/vscode run release:marketplace",
     "ci": "node --import tsx scripts/run-scoped-turbo.ts run build --filter=./packages-runtime/*",
-    "ci:release": "turbo run --concurrency=2 build --filter=./packages-runtime/*",
+    "ci:release": "turbo run --concurrency=2 build --filter=./packages-runtime/* --filter=@weapp-vite/oxfmt --filter=@weapp-vite/react",
     "//": " lint test",
     "e2e": "node --import tsx ./e2e/scripts/run-e2e-suite.ts full",
     "e2e:build-tools": "node --import tsx ./e2e/scripts/run-e2e-commands.ts node --import tsx scripts/e2eNativeTools/build.ts",
