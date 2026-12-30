@@ -256,6 +256,7 @@ overrides:
   '@microsoft/api-extractor@7.61.2>semver': 7.8.6
 
 patchedDependencies:
+  '@icebreakers/monorepo@6.7.2': patches/@icebreakers__monorepo@6.7.2.patch
   vite@8.4.6: weapp-vite/patches/vite@8.4.6.patch
 
 allowBuilds:

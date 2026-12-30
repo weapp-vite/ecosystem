@@ -469,9 +469,9 @@ function resolveWorkspacePackageSpecVersion(spec, dependencyName, workspaceManif
 function getManagedRolldownCatalogReferences(projectRoot, readPackageJsonImpl = readPackageJson) {
   const references = [
     ['package.json', 'devDependencies'],
-    ['packages-runtime/web/package.json', 'dependencies'],
-    ['packages/weapp-vite/package.json', 'dependencies'],
-    ['packages/rolldown-require/package.json', 'peerDependencies'],
+    ['weapp-vite/packages-runtime/web/package.json', 'dependencies'],
+    ['weapp-vite/packages/weapp-vite/package.json', 'dependencies'],
+    ['weapp-vite/packages/rolldown-require/package.json', 'peerDependencies'],
   ].map(([relativePath, section]) => ({
     expected: 'catalog:',
     filePath: path.join(projectRoot, relativePath),
@@ -561,14 +561,14 @@ function syncRolldownCatalogReferences(
 }
 
 function verifyRolldownRequirePeer(projectRoot, workspaceManifest = readWorkspaceManifest(projectRoot)) {
-  const packageJsonPath = path.join(projectRoot, 'packages/rolldown-require/package.json')
+  const packageJsonPath = path.join(projectRoot, 'weapp-vite/packages/rolldown-require/package.json')
   const packageJson = readPackageJson(packageJsonPath)
   const expected = resolveCatalogDependencyVersion(workspaceManifest, 'rolldown')
   const actual = resolveDependencySpecVersion(packageJson.peerDependencies?.rolldown, 'rolldown', workspaceManifest)
   if (actual !== expected) {
     throw new Error(
       [
-        'packages/rolldown-require peerDependencies.rolldown is out of date',
+        'weapp-vite/packages/rolldown-require peerDependencies.rolldown is out of date',
         `expected: ${expected}`,
         `actual: ${String(actual)}`,
         `file: ${packageJsonPath}`,

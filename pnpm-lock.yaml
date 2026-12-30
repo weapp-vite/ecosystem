@@ -636,6 +636,7 @@ overrides:
   '@microsoft/api-extractor@7.61.2>semver': 7.8.6
 
 patchedDependencies:
+  '@icebreakers/monorepo@6.7.2': 119e30647cc17134b86233e7cd41004ab51a83dfee96231e5fa7df5154e714d9
   vite@8.4.6: e5bf05baba28e37b09a501c7368945bdc57ea6533dd959d8888153206605330c
 
 importers:
@@ -20422,7 +20423,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@icebreakers/monorepo@6.7.2(3123f5411cb7f3f53b29e4fd80cc2402)':
+  '@icebreakers/monorepo@6.7.2(patch_hash=119e30647cc17134b86233e7cd41004ab51a83dfee96231e5fa7df5154e714d9)(3123f5411cb7f3f53b29e4fd80cc2402)':
     dependencies:
       '@arethetypeswrong/core': 0.18.5
       '@babel/parser': 8.1.9
@@ -31161,7 +31162,7 @@ snapshots:
 
   repoctl@6.7.2(3123f5411cb7f3f53b29e4fd80cc2402):
     dependencies:
-      '@icebreakers/monorepo': 6.7.2(3123f5411cb7f3f53b29e4fd80cc2402)
+      '@icebreakers/monorepo': 6.7.2(patch_hash=119e30647cc17134b86233e7cd41004ab51a83dfee96231e5fa7df5154e714d9)(3123f5411cb7f3f53b29e4fd80cc2402)
     optionalDependencies:
       '@commitlint/cli': 21.3.0(conventional-commits-parser@7.1.6)(typescript@6.0.3)
       eslint: 10.17.0(jiti@2.7.0)(supports-color@7.2.0)

@@ -333,11 +333,11 @@ it('repoctl release lifecycle keeps PR-only intent guards outside main push chec
     default: {
       commands: {
         release: {
-          hooks: {
-            beforeVersion: string[]
-            afterVersion: string[]
-            beforePublish: string[]
-            afterPublish: Array<{ script: string, continueOnError?: boolean }>
+          hooks?: {
+            beforeVersion?: string[]
+            afterVersion?: string[]
+            beforePublish?: string[]
+            afterPublish?: Array<{ script: string, continueOnError?: boolean }>
           }
           qualityScripts: string[]
         }
@@ -360,14 +360,7 @@ it('repoctl release lifecycle keeps PR-only intent guards outside main push chec
   assert.equal(releaseConfig.qualityScripts.includes('check:publishable-workspace-dependency-protocols'), false)
   assert.equal(releaseConfig.qualityScripts.includes('check:publishable-workspace-changeset'), false)
   assert.equal(releaseConfig.qualityScripts.includes('check:weapp-core-constants-changeset'), false)
-  assert.deepEqual(releaseConfig.hooks, {
-    beforeVersion: ['catalog:sync:create-weapp-vite'],
-    afterVersion: ['check:weapp-core-constants-release-version'],
-    beforePublish: ['check:weapp-core-constants-release-version'],
-    afterPublish: [
-      { script: 'release:vscode-marketplace' },
-    ],
-  })
+  assert.equal(releaseConfig.hooks, undefined)
 })
 
 it('ci:release keeps release build concurrency bounded', async () => {
