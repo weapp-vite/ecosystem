@@ -59,7 +59,7 @@ export default defineConfig({
 | `@weapp-vite/compat/vite` | Vite 插件入口（alias、define、NutUI 按需改写与不兼容依赖中文诊断） |
 | `@weapp-vite/compat/taro` | `@tarojs/taro` 兼容运行时（基于 `@weapp-core/api`） |
 | `@weapp-vite/compat/taro/components` | `@tarojs/components` 兼容组件与事件适配 |
-| `@weapp-vite/compat/uni` | `@dcloudio/uni-app` Phase 0 兼容骨架（基于 `@weapp-core/api`） |
+| `@weapp-vite/compat/uni` | `@dcloudio/uni-app` 兼容层（生命周期转发至 `wevu` + 基于 `@weapp-core/api` 的 `uni` API 与 `installUniGlobal`） |
 
 ## 不兼容依赖诊断
 

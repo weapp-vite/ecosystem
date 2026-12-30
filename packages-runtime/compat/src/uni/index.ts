@@ -1,29 +1,54 @@
-import { createWeapi } from '@weapp-core/api'
+import { uni } from './api'
 
-/**
- * 标记当前 `@weapp-vite/compat/uni` 处于 Phase 0 实验骨架阶段；
- * 完整的 uni-app 生命周期与组件运行时适配将在后续版本中基于 `wevu` 持续完善。
- */
-export const UNI_COMPAT_EXPERIMENTAL = true
+export {
+  createUniApi,
+  installUniGlobal,
+  uni,
+  UNI_COMPAT_EXPERIMENTAL,
+} from './api'
 
-/**
- * uni-app 兼容 API 实例类型（基于 `@weapp-core/api` 的多端小程序适配层）。
- */
-export type UniCompatApi = ReturnType<typeof createWeapi>
+export type {
+  InstallUniGlobalOptions,
+  UniCompatApi,
+  UniCompatExtensions,
+  UniEventHandler,
+  UniSafeArea,
+} from './api'
 
-/**
- * 创建基于 `@weapp-core/api` 的 `uni` API 代理实例。
- *
- * 自动解析当前运行宿主（微信 `wx`、支付宝 `my`、抖音 `tt`、百度 `swan` 等）小程序全局对象，
- * 避免直接硬编码单一平台全局 API。
- */
-export function createUniApi(options?: Parameters<typeof createWeapi>[0]): UniCompatApi {
-  return createWeapi(options)
-}
+export {
+  onAddToFavorites,
+  onBackPress,
+  onError,
+  onExit,
+  onHide,
+  onInit,
+  onLaunch,
+  onLoad,
+  onNavigationBarButtonTap,
+  onNavigationBarSearchInputChanged,
+  onNavigationBarSearchInputClicked,
+  onNavigationBarSearchInputConfirmed,
+  onPageNotFound,
+  onPageScroll,
+  onPullDownRefresh,
+  onReachBottom,
+  onReady,
+  onResize,
+  onSaveExitState,
+  onShareAppMessage,
+  onShareTimeline,
+  onShow,
+  onTabItemTap,
+  onThemeChange,
+  onUnhandledRejection,
+  onUnload,
+  resetUniLifecycleWarnings,
+} from './lifecycle'
 
-/**
- * 默认 `uni` 兼容 API 单例（Phase 0 骨架，复用 `@weapp-core/api` 多端适配器）。
- */
-export const uni: UniCompatApi = createUniApi()
+export type {
+  UniBackPressOptions,
+  UniNavigationBarButtonTapOptions,
+  UniNavigationBarSearchInputEvent,
+} from './lifecycle'
 
 export default uni

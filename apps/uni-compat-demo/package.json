@@ -1,0 +1,29 @@
+{
+  "name": "uni-compat-demo",
+  "type": "module",
+  "version": "0.0.1",
+  "private": true,
+  "description": "weapp-vite Wevu + @weapp-vite/compat (target: uni) + @uni-helper/uni-use + wot-design-uni 兼容探针示例",
+  "scripts": {
+    "build": "wv build",
+    "dev": "wv dev",
+    "dev:open": "wv dev -o",
+    "postinstall": "wv prepare",
+    "typecheck": "vue-tsc --noEmit --skipLibCheck -p .weapp-vite/tsconfig.app.json"
+  },
+  "dependencies": {
+    "@uni-helper/uni-use": "0.21.1",
+    "@weapp-vite/compat": "workspace:*",
+    "wevu": "workspace:*",
+    "wot-design-uni": "1.14.0"
+  },
+  "devDependencies": {
+    "miniprogram-api-typings": "catalog:",
+    "sass": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vue": "catalog:",
+    "vue-tsc": "catalog:",
+    "weapp-vite": "workspace:*"
+  }
+}

@@ -32,6 +32,16 @@ import {
 } from '@weapp-vite/compat/taro/components'
 import uniDefault, {
   createUniApi,
+  installUniGlobal,
+  onBackPress,
+  onHide,
+  onInit,
+  onLaunch,
+  onLoad,
+  onPageScroll,
+  onReady,
+  onShow,
+  onUnload,
   uni,
   UNI_COMPAT_EXPERIMENTAL,
 } from '@weapp-vite/compat/uni'
@@ -99,8 +109,11 @@ expectAssignable<WebViewProps>({ src: 'https://example.com', progressbarColor: '
 void _components
 void _hooks
 
-// uni-app Phase 0 子路径导出类型契约
+// uni-app 子路径导出类型契约
 expectType<true>(UNI_COMPAT_EXPERIMENTAL)
 expectType<UniCompatApi>(uni)
 expectType<UniCompatApi>(uniDefault)
 expectType<UniCompatApi>(createUniApi())
+expectType<UniCompatApi>(installUniGlobal())
+const _uniHooks = { onLaunch, onInit, onLoad, onShow, onHide, onReady, onUnload, onPageScroll, onBackPress }
+void _uniHooks
