@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createJiti } from 'jiti'
@@ -84,6 +84,30 @@ describe('repoctl nightly workflow', () => {
     const docs = readWorkflowFixture('repoctl-docs-deploy.yml') as Workflow
     const checkout = docs.jobs.deploy?.steps?.find(step => step.uses?.startsWith('actions/checkout@'))
     expect(checkout?.with?.['submodules']).toBe(true)
+  })
+
+  it('resolves documentation configs and patch paths from the weapp-vite submodule', async () => {
+    const config = await createJiti(import.meta.url).import<{
+      commands: {
+        docs: {
+          sites: {
+            website: {
+              patchPaths: string[]
+              preview: { config: string }
+              stable: { config: string }
+            }
+          }
+        }
+      }
+    }>('../../repoctl.config.ts', { default: true })
+    const site = config.commands.docs.sites.website
+    for (const channel of ['preview', 'stable'] as const) {
+      const configPath = site[channel].config
+      expect(configPath.startsWith('weapp-vite/website/')).toBe(true)
+      expect(existsSync(new URL(`../../${configPath}`, import.meta.url))).toBe(true)
+    }
+    expect(site.patchPaths.length).toBeGreaterThan(0)
+    expect(site.patchPaths.every(path => path.startsWith('weapp-vite/website/'))).toBe(true)
   })
 
   it('uses one existing publisher workflow with matching manual and scheduled routes', async () => {

@@ -6,7 +6,7 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 export const repoRoot = path.resolve(__dirname, '..', '..')
-export const websiteRoot = path.resolve(repoRoot, 'website')
+export const websiteRoot = path.resolve(repoRoot, 'weapp-vite', 'website')
 export { siteBaseUrl }
 
 export const markdownIgnoreGlobs = [

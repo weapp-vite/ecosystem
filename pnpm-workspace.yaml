@@ -44,6 +44,7 @@ packages:
   # 核心测试直接以子模块内 apps / e2e-apps 的 node_modules 作为 fixture 依赖解析根，需一并纳入外层 workspace。
   - weapp-vite/apps/*
   - weapp-vite/e2e-apps/*
+  - weapp-vite/website
   - weapp-vite/packages-private/*
   - weapp-vite/test/fixture-projects/weapp-vite/*
   - '!weapp-vite/test/fixture-projects/weapp-vite/.tmp-*'

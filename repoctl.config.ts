@@ -36,10 +36,10 @@ export default {
           ],
           releaseInputs: {
             'create-weapp-vite': [
-              'packages/create-weapp-vite/**',
-              'templates/**',
-              'skills/**',
-              'scripts/agents/**',
+              'weapp-vite/packages/create-weapp-vite/**',
+              'weapp-vite/templates/**',
+              'weapp-vite/skills/**',
+              'weapp-vite/scripts/agents/**',
               '!**/CHANGELOG*',
               '!**/test/**',
               '!**/tests/**',
@@ -50,10 +50,10 @@ export default {
             ],
           },
           buildScript: 'docs:build',
-          patchPaths: ['website/**/*.md', 'website/public/**/*.{png,jpg,jpeg,webp,gif,svg,ico,avif}'],
+          patchPaths: ['weapp-vite/website/**/*.md', 'weapp-vite/website/public/**/*.{png,jpg,jpeg,webp,gif,svg,ico,avif}'],
           preview: {
             provider: 'cloudflare-workers',
-            config: 'website/wrangler.preview.jsonc',
+            config: 'weapp-vite/website/wrangler.preview.jsonc',
             workerName: 'weapp-vite-preview',
             accountId: '2db8e8dc78d5ffdd9fe579a7188b7826',
             url: 'https://preview.vite.weapp.dev',
@@ -61,7 +61,7 @@ export default {
           },
           stable: {
             provider: 'cloudflare-workers',
-            config: 'website/wrangler.jsonc',
+            config: 'weapp-vite/website/wrangler.jsonc',
             workerName: 'weapp-vite',
             accountId: '2db8e8dc78d5ffdd9fe579a7188b7826',
             url: 'https://vite.weapp.dev',
