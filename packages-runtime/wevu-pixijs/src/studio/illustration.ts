@@ -1,0 +1,7 @@
+export { createBitmapFont2D } from './illustration/bitmap'
+export type { BitmapFont2D, BitmapText2D, BitmapTextOptions2D } from './illustration/bitmap'
+export { createDragonBones2D } from './illustration/dragon'
+export type { DragonBonesOptions2D } from './illustration/dragon'
+export type { RegionMesh2D, RegionResolver2D, RegionRig2D, RegionRigOptions2D, RegionSlot2D, RigImage } from './illustration/rig'
+export type { RigEvent2D } from './illustration/slotTracks'
+export { createSpine2D } from './illustration/spine'

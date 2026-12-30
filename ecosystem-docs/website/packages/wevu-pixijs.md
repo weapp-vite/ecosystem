@@ -89,6 +89,17 @@ const surface = page.mount('#scene', createRenderer2D, ({ stage }, assets) => {
 | `@wevu/pixijs/2d` | `createRenderer2D`、`loadSpriteAtlas`、`createSpriteAnimation`、`createRasterLayer2D`：2D 场景树、图集、九宫格拉伸与拾取。 |
 | `@wevu/pixijs/3d` | `createScene3D`、`createRenderer3D`：WebGL 1 基础几何、贴图、透明度排序、投影与盒子拾取。 |
 | `@wevu/pixijs/game` | 按宿主具名导入启动函数：`startMiniGame`（微信）、`startDouyinGame`（抖音）、`startAlipayGame`（支付宝）、`startBaiduGame`（百度）、`startJdGame`（京东）、`startXiaohongshuGame`（小红书试验入口）与 `startWebGame`（H5 / App WebView）。 |
+| `@wevu/pixijs/effects` | `createWebGLRenderer2D` 复用场景树，按顺序合批并应用片元滤镜。 |
+| `@wevu/pixijs/gltf` | 读取 glTF / GLB、播放骨骼动画、渲染蒙皮 PBR 和双灯阴影。 |
+| `@wevu/pixijs/physics`、`@wevu/pixijs/physics-wasm` | 刚体、关节与可选的独立 WASM 物理世界。 |
+| `@wevu/pixijs/studio` | 按需组合资产、光照、动画、物理诊断及编辑能力。 |
+
+
+只绘图且不需要资源服务时，用 `useGraphicsPageLite()` 或微信小游戏 `startMiniGameLite()`。多画布页面可用 `renderMode: 'scene'` 跳过静态层；跨画布更新调用页面的 `invalidate()`。参见[轻量入口与帧调度](https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/wevu-pixijs#只加载画布与帧循环)。
+
+大量同图页精灵可在独立 WebGL 1 画布使用 [`createSpriteBatch2D`](https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/wevu-pixijs#单图集批绘)。`createInstancedSpriteBatch2D` 优先使用 GPU 实例化，不支持时退回索引批绘；用 `batch.backend` 确认实际路径。场景树支持拾取、裁剪，九宫格等复杂图元可由离屏画布合成。
+
+固定槽位的大量粒子可用 [`createParticleBatch2D`](https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/wevu-pixijs#连续粒子数组)，直接写入坐标、角度和透明度数组，再 `commit()` 标记更新范围。规律运动可用 `setOrbit` 和 `time`，没有实例化支持时由 CPU 计算。页面可显式选择 `frameClock: 'canvas'` 使用原生画布时钟。
 
 ## 小游戏与 Web 入口
 
@@ -133,5 +144,6 @@ pnpm --filter wevu-graphics-games dev:web --mode fleet
 
 - 独立使用 `@wevu/pixijs/2d`、`@wevu/pixijs/3d` 或 `@wevu/pixijs/game` 不要求安装 `wevu`。根入口用于 Wevu 普通页面，默认支持微信、抖音的节点式 Canvas、支付宝 Canvas 2D 和 H5／App WebView 的 DOM Canvas。
 - 六个小游戏入口不代表六个普通小程序页面都有同步画布。小红书、百度和京东普通页面若能取得兼容节点，可通过 `useGraphicsPage({ resolveCanvas })` 提供画布和布局；旧式异步绘图上下文不能直接传入。
-- 3D 基于 WebGL 1，不包含 WebGPU、灯光、自定义着色器、通用 3D 模型加载、物理或骨骼动画；不提供 SVG 栅格化。
+- 3D 基于 WebGL 1。`@wevu/pixijs/3d` 提供 `createShader3D`、`createMaterial3D` 和 `createLitMaterial3D`，可选环境光、方向光和最多四个点光源。默认不启用光照。小程序建议复用材质，按真机性能控制点光数量和画布分辨率。用法见[材质与灯光](https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/wevu-pixijs#3d-着色器材质和灯光)。
+- [图形工作台](https://github.com/weapp-vite/ecosystem/tree/main/apps/wevu-graphics-particles) 用 `pnpm --filter wevu-graphics-particles build:studio` 构建。`studio?unit=swarm` 展示合批，`studio?unit=hangar` 展示角色与阴影。浏览器专属的 WebGPU 后端不代表小程序可以使用 WebGPU。
 - 各宿主当前验收范围不同：非微信小游戏入口目前主要经由构建产物与 Chromium 宿主模拟回归，`startXiaohongshuGame` 为试验入口；真机与目标平台 IDE 仍需按各平台官方规范单独验收。

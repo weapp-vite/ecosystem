@@ -158,6 +158,12 @@ export interface MiniGameContext extends MiniGameAssets {
   invalidateLayout: () => void
 }
 
+/** 轻量入口只提供画布辅助和帧调度，不初始化资源、音频、存档等服务。 */
+export type MiniGameLiteContext = Pick<MiniGameContext, 'createOffscreenCanvas' | 'createPath2D' | 'onFrame' | 'invalidate' | 'invalidateLayout'>
+
+/** 使用相同的布局、输入和生命周期初始化轻量小游戏。 */
+export type CreateMiniGameLite = (canvas: CanvasTarget, context: MiniGameLiteContext) => MiniGame
+
 /** 用屏幕画布以及当前游戏的服务初始化小游戏。 */
 export type CreateMiniGame = (canvas: CanvasTarget, context: MiniGameContext) => MiniGame
 
@@ -270,6 +276,9 @@ export interface MiniGameOptions extends GameStartOptions {
   layout?: ResolveMiniGameLayout
 }
 
+/** 轻量入口支持的画布、宿主、时钟和布局选项。 */
+export type MiniGameLiteOptions = Pick<MiniGameOptions, 'canvas' | 'host' | 'createOffscreenCanvas' | 'offscreenCanvasFactory' | 'clock' | 'preferredFrameRate' | 'maxFrameDelta' | 'minContentHeight' | 'maxPixelRatio' | 'layout'>
+
 type RuntimeHost = Omit<MiniGameHost, 'getWindowInfo'> & { getWindowInfo?: MiniGameHost['getWindowInfo'] }
 
 declare const wx: RuntimeHost & {
@@ -329,12 +338,9 @@ function checkMaxPixelRatio(maxPixelRatio: number | undefined) {
   }
 }
 
-function runGame(create: CreateMiniGame, host: RuntimeHost, {
-  canvas,
+function createGameServices(host: RuntimeHost, isStopped: () => boolean, isRunning: () => boolean, {
   maxCachedImages,
   maxCachedImageBytes,
-  createOffscreenCanvas,
-  offscreenCanvasFactory,
   readAssetText,
   readRemoteAssetText,
   readAssetBytes,
@@ -346,31 +352,9 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
   loadFont,
   loadRemoteFont,
   storage,
-  clock,
   bundleSubpackages = 'native',
-  preferredFrameRate,
-  maxFrameDelta,
   manageAudioInterruption = true,
-  minContentHeight = 480,
-  maxPixelRatio = 2,
-  layout,
-  commitTouchOrigin,
-}: GameRuntimeOptions, compatibility?: StartupCompatibility): () => void {
-  if (canvas !== undefined && typeof canvas?.getContext !== 'function') {
-    throw new TypeError('options.canvas must be a canvas object, not a selector')
-  }
-  checkMaxPixelRatio(maxPixelRatio)
-  if (preferredFrameRate !== undefined && !(preferredFrameRate >= 1 && preferredFrameRate <= 60)) {
-    throw new RangeError('preferredFrameRate must be between 1 and 60')
-  }
-  const frameInterval = preferredFrameRate === undefined ? 0 : Math.ceil(1000 / preferredFrameRate) / 1000
-  const deltaLimit = maxFrameDelta ?? Math.max(0.05, frameInterval)
-  if (!(deltaLimit > 0)) {
-    throw new RangeError('maxFrameDelta must be positive')
-  }
-  const frameClock = clock === undefined ? { ...nativeFrames, now: createElapsedTimeReader() } : clock
-  let state: 'starting' | 'hidden' | 'running' | 'stopped' = 'starting'
-  const isStopped = () => state === 'stopped'
+}: GameRuntimeOptions, compatibility?: StartupCompatibility) {
   const network = createGameNetwork(host, isStopped)
   const subpackages = createGameSubpackages(host)
   const bundles = createGameBundles(subpackages, isStopped, bundleSubpackages === 'native')
@@ -408,10 +392,14 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
       }
     : undefined)
   const fonts = createGameFonts(loadFont ?? host.loadFont?.bind(host), remoteFont)
-  let frameUpdates: Map<number, Parameters<MiniGameContext['onFrame']>[0]> | undefined
-  let nextFrameUpdateId = 0
-  function disposeServices(release: (operation: () => void) => void) {
-    frameUpdates?.clear()
+  const audio = createGameAudio(
+    () => host.createInnerAudioContext?.(),
+    isRunning,
+    manageAudioInterruption && host.createInnerAudioContext ? host : undefined,
+    host.supportsSoundVolume,
+  )
+  const createSave = createGameSaveFactory(() => storage ??= resolveNativeStorage(host))
+  function dispose(release: (operation: () => void) => void) {
     release(bundles.dispose)
     release(files.dispose)
     release(fonts.dispose)
@@ -419,6 +407,85 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
     release(images.dispose)
     release(downloads.dispose)
     release(network.dispose)
+  }
+  function extend(context: MiniGameLiteContext): MiniGameContext {
+    return Object.assign(context, images.assets, {
+      downloadAsset: downloads.downloadAsset,
+      loadBundle: bundles.loadBundle,
+      loadBytes: files.loadBytes,
+      loadJson: files.loadJson,
+      loadText: files.loadText,
+      loadFont: fonts.loadFont,
+      loadSubpackage: subpackages.loadSubpackage,
+      playSound: audio.playSound,
+      stopSounds: () => audio.stopAll(),
+      vibrate: createGameHaptics(host, isRunning),
+      async copyText(text: string) {
+        if (!isRunning()) {
+          return false
+        }
+        try {
+          const write = host.setClipboardData
+          if (!write || !isRunning()) {
+            return false
+          }
+          return await new Promise<boolean>((resolve) => {
+            const success = () => resolve(true)
+            const fail = () => resolve(false)
+            const result = write.call(host, { data: text, success, fail })
+            if (typeof result?.then === 'function') {
+              void Promise.resolve(result).then(success, fail)
+            }
+          })
+        }
+        catch {
+          return false
+        }
+      },
+      getGamepads: createGamepadReader(isRunning, host, readGamepads),
+      getNetworkStatus: network.getNetworkStatus,
+      createSave,
+    })
+  }
+  return { audio, dispose, extend, images, cacheEnabled: maxCachedImages !== 0 && maxCachedImageBytes !== 0 }
+}
+
+type GameStarter = { create: CreateMiniGame, services: typeof createGameServices } | { create: CreateMiniGameLite, services?: never }
+
+function runGame(starter: GameStarter, host: RuntimeHost, options: GameRuntimeOptions, compatibility?: StartupCompatibility): () => void {
+  const {
+    canvas,
+    createOffscreenCanvas,
+    offscreenCanvasFactory,
+    clock,
+    preferredFrameRate,
+    maxFrameDelta,
+    minContentHeight = 480,
+    maxPixelRatio = 2,
+    layout,
+    commitTouchOrigin,
+  } = options
+  if (canvas !== undefined && typeof canvas?.getContext !== 'function') {
+    throw new TypeError('options.canvas must be a canvas object, not a selector')
+  }
+  checkMaxPixelRatio(maxPixelRatio)
+  if (preferredFrameRate !== undefined && !(preferredFrameRate >= 1 && preferredFrameRate <= 60)) {
+    throw new RangeError('preferredFrameRate must be between 1 and 60')
+  }
+  const frameInterval = preferredFrameRate === undefined ? 0 : Math.ceil(1000 / preferredFrameRate) / 1000
+  const deltaLimit = maxFrameDelta ?? Math.max(0.05, frameInterval)
+  if (!(deltaLimit > 0)) {
+    throw new RangeError('maxFrameDelta must be positive')
+  }
+  const frameClock = clock === undefined ? { ...nativeFrames, now: createElapsedTimeReader() } : clock
+  let state: 'starting' | 'hidden' | 'running' | 'stopped' = 'starting'
+  const isStopped = () => state === 'stopped'
+  const services = starter.services?.(host, isStopped, () => state === 'running', options, compatibility)
+  let frameUpdates: Map<number, Parameters<MiniGameContext['onFrame']>[0]> | undefined
+  let nextFrameUpdateId = 0
+  function disposeServices(release: (operation: () => void) => void) {
+    frameUpdates?.clear()
+    services?.dispose(release)
   }
   let startupEntry: MiniGameEntry | undefined
   let startupHasResume = false
@@ -436,13 +503,6 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
   let gamePixelRatioLimit: number | undefined
   let layoutPending = false
   let explicitFrame = false
-  const audio = createGameAudio(
-    () => host.createInnerAudioContext?.(),
-    () => state === 'running',
-    manageAudioInterruption && host.createInnerAudioContext ? host : undefined,
-    host.supportsSoundVolume,
-  )
-  const createSave = createGameSaveFactory(() => storage ??= resolveNativeStorage(host))
   let game: MiniGame
   let screenAwake: ReturnType<typeof createGameScreenAwake> | undefined
 
@@ -614,7 +674,7 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
     if (!screenCanvas) {
       throw new Error('Mini-game requires a screen canvas; supply one or provide host.createCanvas')
     }
-    const context: MiniGameContext & { readonly [frameOwnerActive]: () => boolean } = {
+    const context: MiniGameLiteContext & { readonly [frameOwnerActive]: () => boolean } = {
       [frameOwnerActive]: () => !isStopped(),
       createOffscreenCanvas(options) {
         const width = options?.width
@@ -654,42 +714,6 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
           return undefined
         }
       },
-      ...images.assets,
-      downloadAsset: downloads.downloadAsset,
-      loadBundle: bundles.loadBundle,
-      loadBytes: files.loadBytes,
-      loadJson: files.loadJson,
-      loadText: files.loadText,
-      loadFont: fonts.loadFont,
-      loadSubpackage: subpackages.loadSubpackage,
-      playSound: audio.playSound,
-      stopSounds: () => audio.stopAll(),
-      vibrate: createGameHaptics(host, () => state === 'running'),
-      async copyText(text) {
-        if (state !== 'running') {
-          return false
-        }
-        try {
-          const write = host.setClipboardData
-          if (!write || state !== 'running') {
-            return false
-          }
-          return await new Promise<boolean>((resolve) => {
-            const success = () => resolve(true)
-            const fail = () => resolve(false)
-            const result = write.call(host, { data: text, success, fail })
-            if (typeof result?.then === 'function') {
-              void Promise.resolve(result).then(success, fail)
-            }
-          })
-        }
-        catch {
-          return false
-        }
-      },
-      getGamepads: createGamepadReader(() => state === 'running', host, readGamepads),
-      getNetworkStatus: network.getNetworkStatus,
-      createSave,
       invalidate: frames.invalidate,
       onFrame(update) {
         if (isStopped()) {
@@ -719,7 +743,8 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
       },
       invalidateLayout,
     }
-    game = create(screenCanvas, context)
+    const { create, services: prepare } = starter
+    game = prepare ? create(screenCanvas, services!.extend(context)) : create(screenCanvas, context)
   }
   catch (error) {
     state = 'stopped'
@@ -785,7 +810,7 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
   let detachMemoryWarning: (() => void) | undefined
   function onMemoryWarning(warning?: MiniGameMemoryWarning) {
     if (state === 'running' || state === 'hidden') {
-      images.releaseImageCacheOnWarning()
+      services?.images.releaseImageCacheOnWarning()
       game.memoryWarning?.(warning ?? {})
     }
   }
@@ -927,7 +952,9 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
       releaseAll((release) => {
         release(() => accelerometer?.setActive(false))
         release(frames.cancel)
-        release(audio.stopAll)
+        if (services) {
+          release(services.audio.stopAll)
+        }
         release(() => input?.cancel())
         release(() => keys?.cancel())
         release(() => {
@@ -984,7 +1011,9 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
       disposeServices(release)
       release(() => accelerometer?.dispose())
       release(frames.cancel)
-      release(audio.dispose)
+      if (services) {
+        release(services.audio.dispose)
+      }
       release(() => screenAwake?.pause())
       if (watchResize) {
         release(() => host.offWindowResize?.(onWindowResize))
@@ -1025,7 +1054,7 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
     if (game.keepScreenOn === true) {
       screenAwake = createGameScreenAwake(host)
     }
-    audio.attach()
+    services?.audio.attach()
     host.onShow(onShow)
     host.onHide(onHide)
     input?.attach()
@@ -1064,7 +1093,7 @@ function runGame(create: CreateMiniGame, host: RuntimeHost, {
     syncScreenAwake()
     frames.invalidate()
     keys?.attach()
-    if ((maxCachedImages !== 0 && maxCachedImageBytes !== 0) || game.memoryWarning) {
+    if (services?.cacheEnabled || game.memoryWarning) {
       const { onMemoryWarning: subscribeMemoryWarning, offMemoryWarning } = host
       if (subscribeMemoryWarning && offMemoryWarning) {
         detachMemoryWarning = () => offMemoryWarning.call(host, onMemoryWarning)
@@ -1096,8 +1125,7 @@ export function checkGameStartOptions(options: object | undefined) {
   }
 }
 
-/** 创建屏幕画布并启动小游戏；切到后台会暂停，返回的停止函数可重复调用。 */
-export function startMiniGame(create: CreateMiniGame, options: MiniGameOptions = {}): () => void {
+function startNativeGame(starter: GameStarter, options: MiniGameOptions) {
   checkGameStartOptions(options)
   const suppliedHost = options.host
   const host: typeof wx = suppliedHost ?? getDefaultWeChatHost()
@@ -1107,7 +1135,7 @@ export function startMiniGame(create: CreateMiniGame, options: MiniGameOptions =
     ? { on: onFold.bind(host), off: offFold.bind(host) }
     : undefined
   let useSimulatorPath: boolean | undefined
-  return runGame(create, host, options, {
+  return runGame(starter, host, options, {
     get legacyWindowInfo() {
       return suppliedHost === undefined && 'getSystemInfoSync' in host ? host.getSystemInfoSync : undefined
     },
@@ -1124,6 +1152,16 @@ export function startMiniGame(create: CreateMiniGame, options: MiniGameOptions =
   })
 }
 
+/** 创建屏幕画布并启动小游戏；切到后台会暂停，返回的停止函数可重复调用。 */
+export function startMiniGame(create: CreateMiniGame, options: MiniGameOptions = {}): () => void {
+  return startNativeGame({ create, services: createGameServices }, options)
+}
+
+/** 仅启动画布、帧循环、布局、输入及生命周期；单独导入可裁剪完整服务。 */
+export function startMiniGameLite(create: CreateMiniGameLite, options: MiniGameLiteOptions = {}): () => void {
+  return startNativeGame({ create }, options)
+}
+
 export function startHostedGame(create: CreateMiniGame, options: GameRuntimeOptions & { host: MiniGameHost }): () => void {
-  return runGame(create, options.host, options)
+  return runGame({ create, services: createGameServices }, options.host, options)
 }

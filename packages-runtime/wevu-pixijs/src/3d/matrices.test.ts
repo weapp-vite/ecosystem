@@ -1,9 +1,61 @@
 import { describe, expect, it } from 'vitest'
-import { pickProjectedPoint, projectPoint, writeScreenRay } from './matrices'
+import { pickProjectedPoint, projectPoint, writeScreenRay, writeViewProjection } from './matrices'
 import { intersectScreenPlane } from './planeProjection'
+import { createPosePicker3D } from './posePicker'
 import { createProjection3D } from './projection'
 
 describe('3D projection', () => {
+  it('selects the front surface rather than the nearest center and rejects empty box corners', () => {
+    const picker = createPosePicker3D(200, 200, {}, new Float32Array([1, 1, 1, 1, 1, 0.1, 0.1, 0]))
+    picker.update(new Float32Array([0, 0, 0, 0, 0, 0, 1, 0, 0, 0.5, 0, 0, 0, 1]))
+    expect(picker.pick(100, 100)).toMatchObject({ id: 0, depth: 4 })
+    expect(picker.pick(130, 80)).toBeNull()
+    expect(picker.pick(137, 100)?.id).toBe(1)
+    expect(picker.pick(-1, 100)).toBeNull()
+  })
+
+  it('covers the swept interval and matches the displayed shortest-arc OBB orientation', () => {
+    const picker = createPosePicker3D(200, 200, {}, new Float32Array([1, 0.05, 0.1, 0]))
+    picker.update(new Float32Array([-2, 0, 0, 0, 0, 0, 1]))
+    picker.update(new Float32Array([2, 0, 0, 0, 0, -Math.SQRT1_2, -Math.SQRT1_2]))
+    picker.display(0.5)
+    expect(picker.pick(120, 80)?.depth).toBeCloseTo(4.9)
+    expect(picker.pick(120, 120)).toBeNull()
+    picker.display(1)
+    expect(picker.pick(120, 80)).toBeNull()
+    expect(picker.pick(169, 80)?.id).toBe(0)
+  })
+
+  it('excludes distant screen cells even when the camera is oblique', () => {
+    const picker = createPosePicker3D(320, 200, { position: [5, 0, 0] }, new Float32Array([0.1, 0.1, 0.1, 1, 0.1, 0.1, 0.1, 1]))
+    picker.update(new Float32Array([0, 0, 0, 0, 0, 0, 1, 0, 0, 3, 0, 0, 0, 1]))
+    expect(picker.pick(160, 100)).toMatchObject({ id: 0, tested: 1 })
+  })
+
+  it('tracks mutable camera coordinates, aspect and a newly requested sort axis across cached projections', () => {
+    const matrix = new Float32Array(16)
+    const cache = new Float64Array(8)
+    const axis = new Float64Array(3)
+    const position: [number, number, number] = [0, 0, 5]
+    const target: [number, number, number] = [0, 0, 0]
+    const camera = { position, target }
+    const point = [1, 0, 0] as const
+    function project(width: number) {
+      const expected = projectPoint(new Float32Array(16), width, 100, point, camera)
+      expect(projectPoint(matrix, width, 100, point, camera, undefined, cache)).toEqual(expected)
+    }
+    project(100)
+    project(220)
+    position[0] = 3
+    project(220)
+    target[1] = 2
+    project(220)
+    writeViewProjection(matrix, 2.2, camera, axis, cache)
+    expect([...axis]).toEqual([-3, 2, -5])
+    expect(() => writeViewProjection(matrix, 2.2, { position, target: position }, axis, cache)).toThrow(RangeError)
+    project(220)
+  })
+
   it('projects editable boxes and maps a tap back to the ground without a WebGL canvas', () => {
     const position: [number, number, number] = [0, 6, 8]
     const projection = createProjection3D(360, 640, { position })

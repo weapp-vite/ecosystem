@@ -5,9 +5,17 @@ import { chromium } from 'playwright'
 import { verifyDataUrlCapture, verifyOffscreenCapture, verifyWebGLDataUrlCapture } from './canvasCaptureCheck.mjs'
 import { verifyContextRecovery } from './contextRecoveryCheck.mjs'
 import { verifyBoundedImageCache, verifyDecodedImageBudget, verifyDownloadedArtwork, verifySharedTextRead } from './downloadCheck.mjs'
+import { verifyEffects } from './effectsCheck.mjs'
 import { verifyAtlasResolution, verifyBlendModes, verifyGameLayout, verifyLayerOrder, verifyPivot, verifyRoundedRects, verifySlicedSprites } from './layoutCheck.mjs'
-import { verifyMeshAlpha, verifySteppedMotion, verifyTransparentSort } from './meshAlphaCheck.mjs'
+import { verifyGpuSkin, verifyMaterials } from './materialCheck.mjs'
+import { verifyGltfAlpha, verifyMeshAlpha, verifySteppedMotion, verifyTransparentSort } from './meshAlphaCheck.mjs'
+import { verifyParticles } from './particleCheck.mjs'
 import { verifyClippedContainers, verifyPathNodes } from './pathCheck.mjs'
+import { verifyResourceBudget } from './resourceBudget.mjs'
+import { verifyRetention } from './retentionCheck.mjs'
+import { verifyScenePipeline } from './sceneCheck.mjs'
+import { verifySpriteBatch } from './spriteBatchCheck.mjs'
+import { verifyStudio } from './studioCheck.mjs'
 import { verifyTextNodes } from './textCheck.mjs'
 import { verifyDynamicTexture, verifyLinkedAtlas, verifyMeshTextures, verifyPlane, verifyPlaneAtlas } from './textureCheck.mjs'
 
@@ -35,6 +43,8 @@ try {
     })
   })
   await page.goto('http://graphics.test/')
+  console.log('WebGL resource budget:', await verifyResourceBudget(page))
+  await verifyRetention(page)
   const result = await page.evaluate(async () => {
     const { Container2D, createRenderer2D, Rect2D, Sprite2D } = await import('/2d.mjs')
     const { createBoxGeometry, createRenderer3D, createScene3D } = await import('/3d.mjs')
@@ -301,6 +311,9 @@ try {
   await verifyPlaneAtlas(page)
   await verifyLinkedAtlas(page)
   await verifyMeshAlpha(page)
+  await verifyGltfAlpha(page)
+  await verifyMaterials(page)
+  await verifyGpuSkin(page)
   await verifySteppedMotion(page)
   await verifyTransparentSort(page)
   await verifyContextRecovery(page)
@@ -310,6 +323,11 @@ try {
   await verifyBlendModes(page)
   await verifyRoundedRects(page)
   await verifyAtlasResolution(page)
+  await verifySpriteBatch(page)
+  await verifyEffects(page)
+  await verifyScenePipeline(page)
+  await verifyStudio(page)
+  await verifyParticles(page)
   await verifySlicedSprites(page)
   await verifyOffscreenCapture(page)
   await verifyDataUrlCapture(page)

@@ -4,17 +4,23 @@ import { describe, expect, it, vi } from 'vitest'
 import { createSpriteAnimation, sliceSpriteSheet, Sprite2D } from './2d'
 import { createTapGesture, startMiniGame } from './game'
 import { createGameAbortController } from './gameAbort'
+import { startMiniGameLite } from './gameEntry'
 import { animateProgress, loopProgress } from './progressAnimation'
 
-function fixture(
-  options: Pick<MiniGameOptions, 'canvas' | 'clock' | 'createOffscreenCanvas' | 'layout' | 'loadFont' | 'loadRemoteFont' | 'loadImage' | 'manageAudioInterruption' | 'maxFrameDelta' | 'offscreenCanvasFactory' | 'preferredFrameRate' | 'readAssetBytes' | 'readAssetText' | 'readGamepads' | 'minContentHeight' | 'maxPixelRatio' | 'storage'> & {
-    frameHandle?: (sequence: number) => number
-    onCancelFrame?: () => void
-    onCreate?: (assets: MiniGameContext) => void
-    onRequestFrame?: (id: number) => void
-  } = {},
+type FixtureOptions<Context> = Pick<MiniGameOptions, 'canvas' | 'clock' | 'createOffscreenCanvas' | 'layout' | 'loadFont' | 'loadRemoteFont' | 'loadImage' | 'manageAudioInterruption' | 'maxFrameDelta' | 'offscreenCanvasFactory' | 'preferredFrameRate' | 'readAssetBytes' | 'readAssetText' | 'readGamepads' | 'minContentHeight' | 'maxPixelRatio' | 'storage'> & {
+  frameHandle?: (sequence: number) => number
+  onCancelFrame?: () => void
+  onCreate?: (assets: Context) => void
+  onRequestFrame?: (id: number) => void
+}
+
+type BeforeStart = (host: MiniGameHost, game: MiniGame, listenerCount: () => number) => void
+
+function gameFixture<Context>(
+  start: (create: (canvas: CanvasTarget, context: Context) => MiniGame, options: MiniGameOptions) => () => void,
+  options: FixtureOptions<Context>,
   onFrame?: () => void,
-  beforeStart?: (host: MiniGameHost, game: MiniGame, listenerCount: () => number) => void,
+  beforeStart?: BeforeStart,
 ) {
   const frames = new Map<number, () => void>()
   const viewports: MiniGameViewport[] = []
@@ -64,9 +70,9 @@ function fixture(
   }
   const listenerCount = () => Object.values(listeners).reduce((total, handlers) => total + handlers.size, 0)
   beforeStart?.(host, game, listenerCount)
-  let assets!: MiniGameContext
+  let assets!: Context
   let screen!: NonNullable<MiniGameOptions['canvas']>
-  const stop = startMiniGame((canvas, gameAssets) => {
+  const stop = start((canvas, gameAssets) => {
     screen = canvas
     assets = gameAssets
     options.onCreate?.(gameAssets)
@@ -143,6 +149,54 @@ function fixture(
     activeListeners: listenerCount,
   }
 }
+
+function fixture(options: FixtureOptions<MiniGameContext> = {}, onFrame?: () => void, beforeStart?: BeforeStart) {
+  return gameFixture(startMiniGame, options, onFrame, beforeStart)
+}
+
+it('runs on-demand frames and cancels touches across lite game suspension without full services', () => {
+  const enter = vi.fn()
+  const suspend = vi.fn()
+  const session = gameFixture(startMiniGameLite, {}, undefined, (host, game) => {
+    Object.defineProperty(host, 'loadFont', {
+      get() {
+        throw new Error('Unexpected font initialization')
+      },
+    })
+    game.frameMode = 'on-demand'
+    game.enter = enter
+    game.suspend = suspend
+  })
+  expect(session.assets).not.toHaveProperty('downloadAsset')
+  expect(session.assets).not.toHaveProperty('playSound')
+  expect(session.viewports[0]).toMatchObject({ width: 360, pixelRatio: 2 })
+  expect(enter).toHaveBeenCalledWith(undefined, 'start')
+  session.draw(10)
+  expect(session.pendingFrames()).toBe(0)
+  session.tap(12, 34)
+  session.assets.invalidate()
+  session.assets.invalidate()
+  expect(session.pendingFrames()).toBe(1)
+  session.hide()
+  expect(session.pendingFrames()).toBe(0)
+  expect(session.touches).toEqual([['start', 12, 34, 1], ['cancel', 12, 34, 1]])
+  expect(suspend).toHaveBeenCalledOnce()
+  const update = vi.fn(() => false as const)
+  session.assets.onFrame(update)
+  expect(session.pendingFrames()).toBe(0)
+  session.show()
+  expect(enter).toHaveBeenLastCalledWith(undefined, 'resume')
+  session.draw(1000)
+  expect(session.seconds).toEqual([0, 0])
+  expect(update).toHaveBeenCalledWith(0)
+  expect(session.pendingFrames()).toBe(0)
+  session.assets.invalidateLayout()
+  session.stop()
+  session.stop()
+  expect(session.disposed()).toBe(1)
+  expect(session.activeListeners()).toBe(0)
+  expect(session.pendingFrames()).toBe(0)
+})
 
 it.each([
   ['input', 'hide'],

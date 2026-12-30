@@ -129,6 +129,67 @@ describe('createRenderer2D', () => {
     expect(frame).toEqual([{ color: 'red', alpha: 0.25 }])
   })
 
+  it('draws plain rectangles in parent coordinates without leaking color to an invalid fill', () => {
+    const { renderer, context, frame } = testRenderer()
+    let color = 'black'
+    Object.defineProperty(context, 'fillStyle', {
+      get: () => color,
+      set(value: string) {
+        if (value !== 'invalid') {
+          color = value
+        }
+      },
+    })
+    const translate = vi.fn()
+    Object.assign(context, { translate })
+    const fill = vi.spyOn(context, 'fillRect')
+    const layer = renderer.stage.group({ x: 7, alpha: 0.5 })
+    layer.rect({ x: 2, y: 3, width: 4, height: 5, color: 'red' })
+    layer.rect({ x: 1, y: 2, width: 3, height: 4, color: 'invalid' })
+
+    renderer.render()
+    expect(translate).toHaveBeenCalledExactlyOnceWith(7, 0)
+    expect(fill.mock.calls).toEqual([[2, 3, 4, 5], [1, 2, 3, 4]])
+    expect(frame).toEqual([{ color: 'red', alpha: 0.5 }, { color: 'black', alpha: 0.5 }])
+  })
+
+  it('draws translated sprites in parent coordinates across a blend change', () => {
+    const { renderer, context } = testRenderer(false)
+    const translate = vi.fn()
+    Object.assign(context, { translate })
+    const states: [number, string][] = []
+    context.drawImage.mockImplementation(() => {
+      states.push([context.globalAlpha, context.globalCompositeOperation])
+    })
+    const layer = renderer.stage.group({ x: 7, alpha: 0.5, blendMode: 'screen' })
+    const image = { width: 16, height: 16 }
+    layer.sprite(image, { x: 10, y: 1, anchorX: 0.5 })
+    layer.sprite(image, { alpha: 0.5, blendMode: 'lighter' })
+    layer.sprite(image, {
+      x: 8,
+      y: 6,
+      anchorX: 0.5,
+      anchorY: 1,
+      frame: {
+        x: 1,
+        y: 2,
+        width: 4,
+        height: 6,
+        resolution: 2,
+        trim: { offsetX: 2, offsetY: 1, originalWidth: 8, originalHeight: 10 },
+      },
+    })
+
+    renderer.render()
+    expect(translate).toHaveBeenCalledExactlyOnceWith(7, 0)
+    expect(context.drawImage.mock.calls).toEqual([
+      [image, 2, 1, 16, 16],
+      [image, 0, 0, 16, 16],
+      [image, 1, 2, 4, 6, 7, 1.5, 2, 3],
+    ])
+    expect(states).toEqual([[0.5, 'screen'], [0.25, 'lighter'], [0.5, 'screen']])
+  })
+
   it('keeps drawing scaled sprites on hosts with no image smoothing control', () => {
     const { context } = testRenderer(false)
     Object.preventExtensions(context)

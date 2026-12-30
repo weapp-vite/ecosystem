@@ -3,22 +3,29 @@ import type { SpriteFrame2D } from './spriteFrame'
 import type { SpriteSlice2D } from './spriteSlice'
 import { resizeCanvas } from '../canvas'
 import { sourceImageHeight, sourceImageWidth } from '../imageSize'
+import { children, displayOrder, reorder } from './order'
 import { fitsSpriteTrim, isSpriteResolution, spriteFrameAnchor, spriteFrameHeight, spriteFrameWidth } from './spriteFrame'
+import { shapeClip, spritePaint } from './spritePaint'
 import { drawSlicedSprite } from './spriteSlice'
 
 export type { CanvasPath2D } from '../canvas'
+export { createInstancedSpriteBatch2D } from './instancedBatch'
+export { createParticleBatch2D } from './particleBatch'
+export type { ParticleBatch2D, ParticleFrameOptions } from './particleBatch'
+export { createGridPhysicsWorld2D, createPhysicsWorld2D } from './physics'
+export type { PhysicsBody2D, PhysicsBodyOptions, PhysicsBounds2D, PhysicsWorld2D, PhysicsWorldOptions } from './physics'
 export type { SpriteAnimation2D, SpriteAnimationFrame2D, SpriteAnimationOptions2D, SpriteAnimationTicker2D } from './spriteAnimation'
 export { createSpriteAnimation, sliceSpriteSheet } from './spriteAnimation'
 export type { SpriteAtlas2D, SpriteAtlasFrame2D, SpriteAtlasLoaders, SpriteAtlasLoadOptions, SpriteAtlasOptions, SpriteAtlasPack2D } from './spriteAtlas'
 export { createSpriteAtlas, loadSpriteAtlas } from './spriteAtlas'
+export { createSpriteBatch2D } from './spriteBatch'
+export type { BatchSprite2D, SpriteBatch2D, SpriteBatchOptions } from './spriteBatch'
 export type { SpriteFrame2D, SpriteFrameTrim2D } from './spriteFrame'
 export type { SpriteSlice2D } from './spriteSlice'
 
 const parents = new WeakMap<Transform2D, Container2D | null>()
-const children = Symbol('children')
 const drawDepth = Symbol('drawDepth')
 const sortEnabled = Symbol('sortEnabled')
-let orderViews: WeakMap<Container2D, readonly Node2D[]> | undefined
 // 坐标变换共用暂存点；继续遍历前，先取出当前变换的两个分量。
 const transformPoint: Point2D = { x: 0, y: 0 }
 
@@ -177,7 +184,7 @@ class Transform2D {
     const parent = getParent(this)
     this[drawDepth] = depth
     if (parent) {
-      orderViews?.delete(parent)
+      reorder(parent, getParent)
     }
   }
 
@@ -220,6 +227,7 @@ export class Rect2D extends Transform2D {
 }
 
 export class Sprite2D extends Transform2D {
+  declare [spritePaint]?: (context: CanvasRenderingContext2D) => void
   frame?: SpriteFrame2D
   /** 用九宫格拉伸边和中心；默认整张缩放。 */
   declare slice?: SpriteSlice2D
@@ -339,30 +347,6 @@ function containsRectCorners(x: number, y: number, width: number, height: number
   return dx >= radius || dy >= radius || Math.hypot((radius - dx) / radius, (radius - dy) / radius) <= 1
 }
 
-function displayOrder(container: Container2D): readonly Node2D[] {
-  const list = container[children]
-  if (!container.sortableChildren || list.length < 2) {
-    return list
-  }
-  const views = orderViews ??= new WeakMap()
-  const cached = views.get(container)
-  if (cached) {
-    return cached
-  }
-  for (let i = 1; i < list.length; i++) {
-    if (list[i - 1]!.zIndex > list[i]!.zIndex) {
-      // 索引提供明确的同层顺序，不依赖宿主排序稳定性，也不重排挂载顺序。
-      const indices = list.map((_, index) => index)
-      indices.sort((a, b) => list[a]!.zIndex - list[b]!.zIndex || a - b)
-      const sorted = indices.map(index => list[index]!)
-      views.set(container, sorted)
-      return sorted
-    }
-  }
-  views.set(container, list)
-  return list
-}
-
 function canPick(node: Transform2D): boolean {
   return node.pickable !== false && node.visible && node.alpha > 0 && node.scaleX !== 0 && node.scaleY !== 0
 }
@@ -374,7 +358,8 @@ function allowsAncestorHit(parent: Container2D, x: number, y: number): boolean {
       return false
     }
     const { clipRect } = ancestor
-    if (clipRect) {
+    const shape = ancestor[shapeClip]
+    if (clipRect || shape) {
       // 只换算到实际裁剪的祖先；未设置裁剪时不做坐标变换。
       while (space !== ancestor) {
         writeLocalToParent(space, x, y)
@@ -382,7 +367,7 @@ function allowsAncestorHit(parent: Container2D, x: number, y: number): boolean {
         y = transformPoint.y
         space = getParent(space)!
       }
-      if (!containsClipPoint(clipRect, x, y)) {
+      if ((clipRect && !containsClipPoint(clipRect, x, y)) || (shape && !shape.contains(x, y))) {
         return false
       }
     }
@@ -399,7 +384,7 @@ function hitNode(node: Node2D, parentX: number, parentY: number, filter?: HitFil
 
   if (children in node) {
     const { clipRect } = node
-    if (clipRect && !containsClipPoint(clipRect, x, y)) {
+    if ((clipRect && !containsClipPoint(clipRect, x, y)) || node[shapeClip]?.contains(x, y) === false) {
       return
     }
     const list = displayOrder(node)
@@ -448,6 +433,7 @@ export class Container2D extends Transform2D {
   readonly [children]: Node2D[] = []
   /** 约束子树的绘制和拾取；可修改同一对象或赋值 undefined 关闭。 */
   declare clipRect?: ClipRect2D
+  declare [shapeClip]?: HitArea2D & { clip: (ctx: CanvasRenderingContext2D) => void }
   declare private [sortEnabled]?: boolean
 
   /** 显式按 zIndex 排序子节点；关闭时恢复挂载顺序。 */
@@ -460,7 +446,7 @@ export class Container2D extends Transform2D {
     if (sorting !== this.sortableChildren) {
       getParent(this)
       this[sortEnabled] = sorting
-      orderViews?.delete(this)
+      reorder(this, getParent)
     }
   }
 
@@ -510,7 +496,7 @@ export class Container2D extends Transform2D {
     }
     previous?.detachChild(node)
     this[children].push(node)
-    orderViews?.delete(this)
+    reorder(this, getParent)
     parents.set(node, this)
   }
 
@@ -536,7 +522,7 @@ export class Container2D extends Transform2D {
   private detachChild(node: Node2D): void {
     const siblings = this[children]
     siblings.splice(siblings.indexOf(node), 1)
-    orderViews?.delete(this)
+    reorder(this, getParent)
     parents.set(node, null)
   }
 
@@ -647,13 +633,78 @@ function applyBlendMode(context: CanvasRenderingContext2D, mode: GlobalComposite
   }
 }
 
-function renderNode(context: CanvasRenderingContext2D, node: Node2D, parentAlpha: number): void {
+function drawSprite(context: CanvasRenderingContext2D, node: Sprite2D, x: number, y: number): void {
+  const { image, frame, slice } = node
+  const sourceWidth = sourceImageWidth(image)
+  const sourceHeight = sourceImageHeight(image)
+  if (!hasSpriteSource(frame, sourceWidth, sourceHeight)) {
+    return
+  }
+  const width = spriteWidth(node, sourceWidth)
+  const height = spriteHeight(node, sourceHeight)
+  if (!(width > 0 && height > 0)) {
+    return
+  }
+  let dx = x + spriteOrigin(node.anchorX, width)
+  let dy = y + spriteOrigin(node.anchorY, height)
+  if (slice) {
+    drawSlicedSprite(context, image, frame, slice, dx, dy, width, height, sourceWidth, sourceHeight)
+    return
+  }
+  if (!frame) {
+    context.drawImage(image as CanvasImageSource, dx, dy, width, height)
+    return
+  }
+  const { trim } = frame
+  let dw = width
+  let dh = height
+  if (trim) {
+    const scaleX = width / trim.originalWidth
+    const scaleY = height / trim.originalHeight
+    dx += trim.offsetX * scaleX
+    dy += trim.offsetY * scaleY
+    dw = spriteFrameWidth(frame) * scaleX
+    dh = spriteFrameHeight(frame) * scaleY
+  }
+  if (frame.rotated === true) {
+    // 在当前节点的 save/restore 范围内反转图集的存放方向。
+    context.transform(0, -1, 1, 0, dx, dy + dh)
+    context.drawImage(image as CanvasImageSource, frame.x, frame.y, frame.width, frame.height, 0, 0, dh, dw)
+  }
+  else {
+    context.drawImage(image as CanvasImageSource, frame.x, frame.y, frame.width, frame.height, dx, dy, dw, dh)
+  }
+}
+
+function isTranslationOnly(node: Rect2D | Sprite2D): boolean {
+  return node.rotation === 0 && node.scaleX === 1 && node.scaleY === 1
+    && !node.pivotX && !node.pivotY && node.alpha === 1 && node.blendMode === undefined
+    && Number.isFinite(node.x) && Number.isFinite(node.y)
+}
+
+/** 在调用者设定的父级坐标系中绘制一个节点或子树；不清空画布。 */
+export function drawCanvasNode2D(context: CanvasRenderingContext2D, node: Node2D, parentAlpha = 1, isolated = false): void {
   if (!node.visible) {
     return
   }
   const alpha = parentAlpha * Math.min(1, node.alpha)
   if (!(alpha > 0)) {
     return
+  }
+
+  if (node instanceof Sprite2D && isTranslationOnly(node) && !node.frame?.rotated && !node.slice && !node[spritePaint]) {
+    drawSprite(context, node, node.x, node.y)
+    return
+  }
+  if (node instanceof Rect2D && isTranslationOnly(node) && !node.cornerRadius) {
+    // 非法颜色会保留原填充；渐变和图案依赖变换，仍走完整路径。
+    const previous = context.fillStyle
+    if (typeof previous === 'string') {
+      context.fillStyle = node.color
+      context.fillRect(node.x, node.y, node.width, node.height)
+      context.fillStyle = previous
+      return
+    }
   }
 
   context.save()
@@ -676,7 +727,8 @@ function renderNode(context: CanvasRenderingContext2D, node: Node2D, parentAlpha
       context.globalAlpha = alpha
     }
     const { blendMode } = node
-    if (blendMode !== undefined) {
+    // 离屏层的根混合在合成到目标时应用，不能先对透明底擦除一次。
+    if (!isolated && blendMode !== undefined) {
       applyBlendMode(context, blendMode)
     }
 
@@ -697,8 +749,9 @@ function renderNode(context: CanvasRenderingContext2D, node: Node2D, parentAlpha
           context.beginPath()
         }
       }
+      node[shapeClip]?.clip(context)
       for (const child of displayOrder(node)) {
-        renderNode(context, child, alpha)
+        drawCanvasNode2D(context, child, alpha)
       }
     }
     else if (node instanceof Rect2D) {
@@ -744,48 +797,11 @@ function renderNode(context: CanvasRenderingContext2D, node: Node2D, parentAlpha
         context.stroke(path)
       }
     }
+    else if (node[spritePaint]) {
+      node[spritePaint](context)
+    }
     else {
-      const { image, frame, slice } = node
-      const sourceWidth = sourceImageWidth(image)
-      const sourceHeight = sourceImageHeight(image)
-      if (!hasSpriteSource(frame, sourceWidth, sourceHeight)) {
-        return
-      }
-      const width = spriteWidth(node, sourceWidth)
-      const height = spriteHeight(node, sourceHeight)
-      if (width > 0 && height > 0) {
-        const left = spriteOrigin(node.anchorX, width)
-        const top = spriteOrigin(node.anchorY, height)
-        if (slice) {
-          drawSlicedSprite(context, image, frame, slice, left, top, width, height, sourceWidth, sourceHeight)
-        }
-        else if (frame) {
-          const { trim } = frame
-          let dx = left
-          let dy = top
-          let dw = width
-          let dh = height
-          if (trim) {
-            const scaleX = width / trim.originalWidth
-            const scaleY = height / trim.originalHeight
-            dx += trim.offsetX * scaleX
-            dy += trim.offsetY * scaleY
-            dw = spriteFrameWidth(frame) * scaleX
-            dh = spriteFrameHeight(frame) * scaleY
-          }
-          if (frame.rotated === true) {
-            // 在当前节点的 save/restore 范围内反转图集的存放方向。
-            context.transform(0, -1, 1, 0, dx, dy + dh)
-            context.drawImage(image as CanvasImageSource, frame.x, frame.y, frame.width, frame.height, 0, 0, dh, dw)
-          }
-          else {
-            context.drawImage(image as CanvasImageSource, frame.x, frame.y, frame.width, frame.height, dx, dy, dw, dh)
-          }
-        }
-        else {
-          context.drawImage(image as CanvasImageSource, left, top, width, height)
-        }
-      }
+      drawSprite(context, node, 0, 0)
     }
   }
   finally {
@@ -830,7 +846,7 @@ export function createRenderer2D(canvas: CanvasTarget, { scaleMode }: Renderer2D
         if (scaleMode !== undefined && typeof context.imageSmoothingEnabled === 'boolean') {
           context.imageSmoothingEnabled = scaleMode === 'linear'
         }
-        renderNode(context, stage, 1)
+        drawCanvasNode2D(context, stage, 1)
       }
       finally {
         context.restore()

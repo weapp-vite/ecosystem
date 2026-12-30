@@ -1,0 +1,8 @@
+export { createRenderTarget3D } from './renderTarget'
+export type { RenderTarget3D, RenderTargetOptions3D } from './renderTarget'
+export { createSpatialEditor, sampleSpatialObject } from './spatial/model'
+export type { SpatialCamera, SpatialEditor, SpatialKey, SpatialLight, SpatialMaterial, SpatialObject, SpatialPose, SpatialScene, SpatialShape } from './spatial/model'
+export { createMeshPicker3D } from './spatial/picker'
+export type { MeshPicker3D, MeshPickFrame3D, MeshPickGeometry3D, MeshPickHit3D, MeshRayOptions3D } from './spatial/picker'
+export { createSpatialView } from './spatial/view'
+export type { SpatialHit, SpatialView } from './spatial/view'

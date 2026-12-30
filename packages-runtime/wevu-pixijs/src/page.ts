@@ -6,6 +6,7 @@ import type { ImageCacheOptions } from './gameImages'
 import type { GraphicsSceneAssets } from './pageAssets'
 import type { GraphicsPageHost } from './pageCanvasHost'
 import type { CanvasPointerPosition, GraphicsTouchBinding, GraphicsTouchOptions } from './pageInput'
+import type { SceneFrameScope } from './timeline'
 import { frameOwnerActive } from './animationClock'
 import { queryCanvas, readCanvasLayout } from './canvasQuery'
 import { checkImageCacheLimits } from './gameImages'
@@ -24,18 +25,25 @@ export interface GraphicsPageHooks {
 
 const pageCanvasQueryOptions = { rect: true, allowZeroSize: true } as const
 
-export interface GraphicsPageOptions extends ImageCacheOptions {
+export interface GraphicsPageLiteOptions {
+  /** auto 使用全局帧时钟或补偿定时器；canvas 优先使用可绘制画布的帧时钟。 */
+  frameClock?: 'auto' | 'canvas'
+  /** scene 仅重绘本帧更新的画布；页面级更新始终重绘所有画布。 */
+  renderMode?: 'page' | 'scene'
+  /** 页面画布的像素倍率上限，须为正有限数，默认 2。 */
+  maxPixelRatio?: number
   /** 组件可以提供限定到当前实例的查询。 */
   query?: () => WeappCanvasQuery
   host?: GraphicsPageHost
   /** 自定义宿主可直接提供画布测量；提供时不读取 host 或 query。 */
   resolveCanvas?: (selector: string) => GraphicsCanvasMeasurement | PromiseLike<GraphicsCanvasMeasurement>
+}
+
+export interface GraphicsPageOptions extends GraphicsPageLiteOptions, ImageCacheOptions {
   /** 自定义宿主可提供能由目标画布直接绘制的已解码图片。 */
   loadImage?: (canvas: CanvasTarget, source: string) => Image2D | PromiseLike<Image2D>
   /** 替换当前页面的 JSON 文本来源，可接入打包资源、原生文件或自定义 WebView 协议。 */
   readAssetText?: MiniGameReadAssetText
-  /** 页面画布的像素倍率上限，须为正有限数，默认 2。 */
-  maxPixelRatio?: number
 }
 
 export interface SceneSize {
@@ -87,17 +95,29 @@ function releaseScene(renderer: PageRenderer | undefined, setup: SceneSetup) {
 interface PageSurface {
   refresh: () => void
   dispose: (deferred: boolean) => void
-  render: () => void
+  render: (all: boolean) => void
   resetTouch: () => void
 }
 
-/** 在同步 setup 中注册一组画布；页面负责渲染、尺寸与资源生命周期。 */
-export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPageOptions = {}) {
-  const { maxPixelRatio = 2, loadImage, readAssetText, maxCachedImages, maxCachedImageBytes } = options
+export type GraphicsSceneClock = Pick<GraphicsSceneAssets, 'active' | 'onFrame' | 'invalidate'>
+
+interface PageScope<A> {
+  assets: A
+  setDrawable: SceneFrameScope['setDrawable']
+  dispose: () => void
+}
+
+function createPageRuntime<A, Input extends object>(
+  hooks: GraphicsPageHooks,
+  options: GraphicsPageLiteOptions,
+  defaultMode: 'page' | 'scene',
+  createScope: (node: CanvasTarget, isCurrent: () => boolean, frames: SceneFrameScope, host?: GraphicsPageHost) => PageScope<A>,
+  input: (bind: (factory: typeof createGraphicsTouchBinding, options: GraphicsTouchOptions) => GraphicsTouchBinding) => Input,
+) {
+  const { maxPixelRatio = 2, renderMode = defaultMode } = options
   if (!Number.isFinite(maxPixelRatio) || maxPixelRatio <= 0) {
     throw new RangeError('maxPixelRatio must be positive and finite')
   }
-  checkImageCacheLimits(maxCachedImages, maxCachedImageBytes)
   const surfaces = new Map<string, PageSurface>()
   let host: GraphicsPageHost | undefined
 
@@ -142,12 +162,12 @@ export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPa
     }
   }
 
-  const timeline = createTimeline((cycle) => {
+  const timeline = createTimeline((cycle, all) => {
     for (const surface of surfaces.values()) {
       if (!visible || disposed || cycle !== timeline.visibilityCycle) {
         break
       }
-      surface.render()
+      surface.render(all || renderMode === 'page')
     }
   }, () => {
     ++callbackDepth
@@ -227,7 +247,7 @@ export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPa
     mount<T extends PageRenderer>(
       selector: string,
       create: (canvas: CanvasTarget) => T,
-      setup: (scene: T, assets: GraphicsSceneAssets) => SceneSetup,
+      setup: (scene: T, assets: A) => SceneSetup,
       onError?: (error: unknown) => void,
     ) {
       if (disposed || surfaces.has(selector)) {
@@ -235,7 +255,8 @@ export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPa
       }
       let renderer: T | undefined
       let sceneSetup: SceneSetup
-      let sceneAssets: ReturnType<typeof createSceneAssetScope> | undefined
+      let sceneAssets: PageScope<A> | undefined
+      let dirty = false
       let size: SceneSize | undefined
       let drawable = false
       let left: number | undefined
@@ -324,8 +345,9 @@ export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPa
         return !disposed && activeGeneration === generation
       }
 
-      function draw() {
-        if (!disposed && visible && drawable && size) {
+      function draw(all = true) {
+        if ((all || dirty) && !disposed && visible && drawable && size) {
+          dirty = false
           const activeGeneration = generation
           ++callbackDepth
           try {
@@ -391,18 +413,10 @@ export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPa
               return
             }
             const isCurrent = () => isCurrentScene(activeGeneration)
-            const scope = createSceneAssetScope(
-              node,
-              isCurrent,
-              timeline.createFrameScope(isCurrent, fail),
-              {
-                loadImage: loadImage && (src => loadImage(node, src)),
-                readAssetText,
-                fileHost: host,
-                maxCachedImages,
-                maxCachedImageBytes,
-              },
-            )
+            const frames = timeline.createFrameScope(isCurrent, fail, () => {
+              dirty = true
+            }, options.frameClock === 'canvas' ? node : undefined)
+            const scope = createScope(node, isCurrent, frames, host)
             sceneAssets = scope
             sceneSetup = setup(renderer, scope.assets)
             if (!isCurrentScene(activeGeneration)) {
@@ -498,12 +512,11 @@ export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPa
             }
           })
         },
-        /** 绑定该画布的原生触摸事件，复用小游戏的逻辑坐标和手势回调。 */
-        bindTouch(options: GraphicsTouchOptions): GraphicsTouchBinding {
+        ...input((factory, options) => {
           if (touchBinding || disposed || surfaces.get(selector) !== entry) {
             throw new Error(`Cannot bind touch twice or to a released canvas: ${selector}`)
           }
-          touchBinding = createGraphicsTouchBinding(
+          touchBinding = factory(
             options,
             () => !disposed && visible && drawable && inputCycle === timeline.visibilityCycle,
             () => inputRequest === request,
@@ -522,7 +535,7 @@ export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPa
             },
           )
           return touchBinding
-        },
+        }),
         /** 将视口触点转换为画布逻辑像素，不乘设备像素比。 */
         point(event: { changedTouches?: ArrayLike<CanvasPointerPosition> }) {
           const pointer = event.changedTouches?.[0]
@@ -554,4 +567,43 @@ export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPa
   }
   Object.defineProperty(page, frameOwnerActive, { value: () => !disposed })
   return page
+}
+
+/** 在同步 setup 中注册一组画布；页面负责渲染、尺寸与资源生命周期。 */
+export function createGraphicsPage(hooks: GraphicsPageHooks, options: GraphicsPageOptions = {}) {
+  const { loadImage, readAssetText, maxCachedImages, maxCachedImageBytes } = options
+  checkImageCacheLimits(maxCachedImages, maxCachedImageBytes)
+  return createPageRuntime<GraphicsSceneAssets, { bindTouch: (options: GraphicsTouchOptions) => GraphicsTouchBinding }>(
+    hooks,
+    options,
+    'page',
+    (node, isCurrent, frames, host) => createSceneAssetScope(node, isCurrent, frames, {
+      loadImage: loadImage && (src => loadImage(node, src)),
+      readAssetText,
+      fileHost: host,
+      maxCachedImages,
+      maxCachedImageBytes,
+    }),
+    bind => ({ bindTouch: options => bind(createGraphicsTouchBinding, options) }),
+  )
+}
+
+/** 只挂载画布和帧时钟，不引入资源加载与触摸流。 */
+export function createGraphicsPageLite(hooks: GraphicsPageHooks, options: GraphicsPageLiteOptions = {}) {
+  return createPageRuntime<GraphicsSceneClock, object>(
+    hooks,
+    options,
+    'scene',
+    (_, isCurrent, frames) => ({
+      assets: {
+        get active() { return isCurrent() },
+        [frameOwnerActive]: isCurrent,
+        onFrame: frames.onFrame,
+        invalidate: frames.invalidate,
+      },
+      setDrawable: frames.setDrawable,
+      dispose: frames.dispose,
+    }),
+    () => ({}),
+  )
 }

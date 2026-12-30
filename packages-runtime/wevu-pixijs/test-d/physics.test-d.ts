@@ -1,0 +1,47 @@
+import type { ContactPhase2D, Joint2D, Joint3D, RayHit2D, RigidBody2D, RotatingBody3D } from '@wevu/pixijs/physics'
+import { createAdaptiveRigidWorld2D, createCachedRigidWorld2D, createGridRigidWorld2D, createJointWorld3D, createProfiledRigidWorld2D, createRigidBatch3D, createRigidWorld2D, createRotatingWorld3D } from '@wevu/pixijs/physics'
+import { expectError, expectType } from 'tsd'
+
+const world = createRigidWorld2D({ sleep: { delay: 1 }, onContact(type, a, b) {
+  expectType<ContactPhase2D>(type)
+  expectType<boolean>(a.sensor)
+  expectType<number>(b.angle)
+} })
+expectType<typeof world>(createGridRigidWorld2D({ cellSize: 9 }))
+expectType<number>(createCachedRigidWorld2D({ cellSize: 9 }).cache.repairs)
+expectError(createCachedRigidWorld2D({ cellSize: 9, padding: '1px' }))
+expectType<'scan' | 'grid'>(createAdaptiveRigidWorld2D({ cellSize: 9 }).strategy())
+const profile = createProfiledRigidWorld2D({ cellSize: 9, now: Date.now })
+expectType<void>(profile.profileStep())
+expectType<number>(profile.passes[0]!.impulses)
+expectError(createProfiledRigidWorld2D({ cellSize: 9 }))
+expectError(createGridRigidWorld2D({ cellSize: '9px' }))
+const a = world.add({ shape: 'circle', radius: 2, x: 0, y: 0, bullet: true })
+const b = world.add({ shape: 'box', width: 2, height: 2, x: 10, y: 10, mass: 0 })
+expectType<RigidBody2D>(a)
+expectType<Joint2D>(world.addJoint(a, b, { type: 'hinge', anchorB: { x: 1, y: 0 } }))
+expectType<RayHit2D | undefined>(world.raycast(0, 0, 4, 4))
+expectError(a.angle = 1)
+expectError(world.addJoint(a, b, { type: 'spring', length: 2 }))
+expectError(world.add({ shape: 'circle', width: 2, x: 0, y: 0 }))
+
+const rotating = createRotatingWorld3D()
+const block = rotating.add({ position: [0, 0, 0], halfSize: [1, 2, 3], angularVelocity: [1, 0, 0] })
+expectType<RotatingBody3D>(block)
+expectType<RotatingBody3D[]>(rotating.query([-1, -1, -1], [1, 1, 1]))
+expectError(block.rotation[0] = 1)
+expectError(rotating.impulse(block, [0, 1]))
+expectError(rotating.add({ position: [0, 0, 0], radius: 1, halfSize: [1, 1, 1] }))
+
+const jointWorld = createJointWorld3D()
+const pin = jointWorld.add({ mass: 0, position: [0, 0, 0], radius: 0.1 })
+const arm = jointWorld.add({ position: [0, -1, 0], halfSize: [0.1, 1, 0.1] })
+expectType<Joint3D>(jointWorld.addJoint(pin, arm, { type: 'hinge', axisB: [0, 0, 1], anchorB: [0, 1, 0] }))
+expectError(jointWorld.addJoint(pin, arm, { type: 'spring', length: 1, stiffness: 5 }))
+expectError(jointWorld.addJoint(pin, arm, { type: 'rope', length: 1, anchorA: [0, 1] }))
+
+const rigidBatch = createRigidBatch3D(document.createElement('canvas'), [block])
+expectType<void>(rigidBatch.pack({ position: [2, 3, 5] }))
+expectType<void>(rigidBatch.draw())
+expectError(createRigidBatch3D(document.createElement('canvas'), [a]))
+expectError(block.axes[0][0] = 1)
