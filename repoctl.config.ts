@@ -9,6 +9,8 @@ export default {
     release: {
       notes: { mode: 'summary' },
       nightly: { provider: 'npm', schedule: '17 22 * * *' },
+      // 生态仓只发布 packages-runtime 下的 @wevu/* 包；核心仓专属 hook（create-weapp-vite catalog 同步、
+      // @weapp-core/constants 版本校验、VS Code Marketplace 发布）由核心仓发布流程负责，不在此重复执行。
       qualityScripts: [
         'test:release',
         'check:changeset:frontmatter',
@@ -19,14 +21,6 @@ export default {
         'test:packages',
         'test:types',
       ],
-      hooks: {
-        beforeVersion: ['catalog:sync:create-weapp-vite'],
-        afterVersion: ['check:weapp-core-constants-release-version'],
-        beforePublish: ['check:weapp-core-constants-release-version'],
-        afterPublish: [
-          { script: 'release:vscode-marketplace' },
-        ],
-      },
     },
     upgrade: {
       noOverwrite: true,

@@ -1,0 +1,105 @@
+diff --git a/dist/workspace-tasks-5512fbee.mjs b/dist/workspace-tasks-5512fbee.mjs
+index 334f68f36f051d7ac1c4ce8af1b2176d6376ce77..fe08ba6f9b44b282945da955c895693d229b81c4 100644
+--- a/dist/workspace-tasks-5512fbee.mjs
++++ b/dist/workspace-tasks-5512fbee.mjs
+@@ -10685,8 +10685,7 @@ function resolveBranch(options) {
+ 	], options);
+ }
+ async function getPublishablePackageNames(cwd) {
+-	const { packages } = await getWorkspaceData(cwd);
+-	const names = packages.map((pkg) => pkg.manifest.name).filter((name) => Boolean(name));
++	const names = (await getPublishCandidates(cwd)).map((pkg) => pkg.name);
+ 	if (!names.length) throw new ReleaseCommandError("no publishable workspace packages were found");
+ 	return names;
+ }
+@@ -10857,6 +10856,7 @@ async function buildReleaseNoteDocument(cwd, previousVersions, metadata = {}, pa
+ 	});
+ 	const releases = [];
+ 	for (const pkg of workspacePackages) {
++		if (await isNestedRepositoryPackage(cwd, pkg.rootDir)) continue;
+ 		let manifest;
+ 		try {
+ 			manifest = JSON.parse(await readFile(pkg.pkgJsonPath, "utf8"));
+@@ -13219,12 +13219,31 @@ const retryDelays = [
+ 	16e4
+ ];
+ const publishAttempts = retryDelays.length + 1;
++/** 嵌套 Git 仓库（如 submodule）中的包归其自身仓库发布，当前仓库的发布流程不得接管。 */
++async function isNestedRepositoryPackage(workspaceDir, packageDir) {
++	const root = await realpath(workspaceDir);
++	const target = await realpath(packageDir);
++	const relative = path.relative(root, target);
++	if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return false;
++	let current = root;
++	for (const segment of relative.split("/")) {
++		current = path.join(current, segment);
++		if (existsSync(path.join(current, ".git"))) return true;
++	}
++	return false;
++}
+ async function getPublishCandidates(cwd) {
+ 	clearWorkspaceCache();
+-	const candidates = (await getWorkspacePackages(cwd)).flatMap(({ manifest }) => typeof manifest.name === "string" && typeof manifest.version === "string" ? [{
+-		name: manifest.name,
+-		version: manifest.version
+-	}] : []);
++	const candidates = [];
++	for (const pkg of await getWorkspacePackages(cwd)) {
++		const { name, version } = pkg.manifest;
++		if (typeof name !== "string" || typeof version !== "string") continue;
++		if (await isNestedRepositoryPackage(cwd, pkg.rootDir)) continue;
++		candidates.push({
++			name,
++			version
++		});
++	}
+ 	if (!candidates.length) throw new ReleaseCommandError("no versioned publishable workspace packages were found");
+ 	return candidates;
+ }
+@@ -15412,9 +15431,10 @@ async function assertPreparedLine(rule, releases, options) {
+ /** Unchanged public packages are uploaded too, so validate the complete predicted candidate set. */
+ async function assertProjectedLine(rule, releases, options) {
+ 	clearWorkspaceCache();
++	const publishableNames = new Set((await getPublishCandidates(options.cwd)).map((pkg) => pkg.name));
+ 	const workspace = await getWorkspacePackages(options.cwd);
+ 	const planned = new Map(releases.map((pkg) => [pkg.name, pkg.newVersion]));
+-	assertReleaseLineVersions(rule, workspace.flatMap(({ manifest }) => typeof manifest.name === "string" && typeof manifest.version === "string" ? [{
++	assertReleaseLineVersions(rule, workspace.flatMap(({ manifest }) => typeof manifest.name === "string" && typeof manifest.version === "string" && publishableNames.has(manifest.name) ? [{
+ 		name: manifest.name,
+ 		version: planned.get(manifest.name) ?? manifest.version
+ 	}] : []));
+@@ -15612,10 +15632,7 @@ async function reconcileRelease(options) {
+ 	if (!github.listReleases || !github.ensureRelease) throw new Error("GitHub release reconcile requires listReleases and ensureRelease operations");
+ 	const releases = await github.listReleases();
+ 	const existing = new Map(releases.map((release) => [release.tag_name, release]));
+-	const packages = (await getWorkspacePackages(options.cwd)).flatMap(({ manifest }) => typeof manifest.name === "string" && typeof manifest.version === "string" ? [{
+-		name: manifest.name,
+-		version: manifest.version
+-	}] : []).filter((pkg) => (!options.packageName || pkg.name === options.packageName) && (!options.packageVersion || pkg.version === options.packageVersion));
++	const packages = (await getPublishCandidates(options.cwd)).filter((pkg) => (!options.packageName || pkg.name === options.packageName) && (!options.packageVersion || pkg.version === options.packageVersion));
+ 	if (options.config?.branches) assertReleaseLineVersions(await resolveReleaseBranch(options), packages);
+ 	const env = getReleaseEnv(options);
+ 	const metadata = { summary: options.config?.notes?.mode !== "full" };
+@@ -15677,10 +15694,11 @@ async function readSourceCandidates(options, source) {
+ 		".changeset/ledger.yaml"
+ 	], options) ? parseLedger(capture("git", ["show", `${source}^:.changeset/ledger.yaml`], options)) : {};
+ 	const root = await realpath(options.cwd);
++	const publishableNames = new Set((await getPublishCandidates(options.cwd)).map((pkg) => pkg.name));
+ 	const candidates = [];
+ 	for (const pkg of await getWorkspacePackages(options.cwd)) {
+ 		const { name, version } = pkg.manifest;
+-		if (!name || !version) continue;
++		if (!name || !version || !publishableNames.has(name)) continue;
+ 		const file = path.relative(root, pkg.pkgJsonPath);
+ 		const before = capture("git", [
+ 			"ls-tree",
+@@ -15871,7 +15889,8 @@ async function publishStable(options) {
+ 		"--report-summary",
+ 		"--provenance",
+ 		"--no-git-checks",
+-		...rule.distTag === "latest" ? [] : ["--tag", rule.distTag]
++		...rule.distTag === "latest" ? [] : ["--tag", rule.distTag],
++		...candidates.flatMap((pkg) => ["--filter", pkg.name])
+ 	], options, candidates);
+ 	return readPublishSummary(options.cwd);
+ }

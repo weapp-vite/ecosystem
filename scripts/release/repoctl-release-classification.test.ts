@@ -76,7 +76,7 @@ describe('repoctl release note classification', () => {
     const pullRequest = await fixture.pullRequestBody()
     const release = await fixture.publishedReleaseBody()
 
-    expect(fixture.publishCalls).toEqual([['publish', '-r', '--report-summary', '--provenance', '--no-git-checks']])
+    expect(fixture.publishCalls).toEqual([['publish', '-r', '--report-summary', '--provenance', '--no-git-checks', '--filter', classificationPackage]])
     expect(fixture.github.ensureTag).toHaveBeenCalledWith({ tag: `${classificationPackage}@1.0.0`, target: 'a'.repeat(40) })
     expect(noteCategories(pullRequest)).toEqual(['fixes'])
     expect(noteCategories(release)).toEqual(['fixes'])

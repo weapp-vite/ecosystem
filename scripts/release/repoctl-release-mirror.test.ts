@@ -44,7 +44,7 @@ it('isolates mirror synchronization from completion, npm serialization and docum
   expect(workflow.jobs.docs?.needs).toBe('release')
   expect(workflow.jobs.nightly?.needs).toBe('native-addon-build')
   const config = await createJiti(import.meta.url).import<typeof import('../../repoctl.config').default>('../../repoctl.config.ts', { default: true })
-  expect(config.commands.release.hooks.afterPublish).toEqual([{ script: 'release:vscode-marketplace' }])
+  expect(config.commands.release.hooks).toBeUndefined()
   const manifest = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')) as { scripts: Record<string, string> }
   expect(manifest.scripts['release:sync-npmmirror']).toBe('repo release sync-npmmirror --published --timeout 900')
   expect(mirror['timeout-minutes']).toBe(20)
