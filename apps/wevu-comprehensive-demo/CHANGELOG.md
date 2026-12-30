@@ -1,5 +1,12 @@
 # wevu-comprehensive-demo
 
+## 0.0.192
+
+### Patch Changes
+
+- Updated dependencies:
+  - @wevu/echarts@0.1.2
+
 ## 0.0.191
 
 ### Patch Changes

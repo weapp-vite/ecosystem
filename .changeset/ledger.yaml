@@ -1,0 +1,30 @@
+"@wevu/a2ui@0.1.1":
+  dir: packages-runtime/a2ui
+  intents:
+    - ecosystem-package-metadata
+"@wevu/bloub@0.1.0":
+  dir: packages-runtime/bloub
+  intents:
+    - dependency-upgrade-20261223-140714
+    - wevu-bloub
+"@wevu/echarts@0.1.2":
+  dir: packages-runtime/echarts
+  intents:
+    - catalog-upgrade-20261223-140715
+    - ecosystem-package-metadata
+"@wevu/hooks@0.1.2":
+  dir: packages-runtime/wevu-hooks
+  intents:
+    - ecosystem-package-metadata
+"@wevu/json-render-components@0.2.13":
+  dir: packages-runtime/json-render-components
+  intents:
+    - ecosystem-package-metadata
+"@wevu/json-render@0.3.3":
+  dir: packages-runtime/json-render
+  intents:
+    - ecosystem-package-metadata
+"@wevu/pixijs@0.1.2":
+  dir: packages-runtime/wevu-pixijs
+  intents:
+    - ecosystem-package-metadata

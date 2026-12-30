@@ -1,5 +1,11 @@
 # @wevu/json-render-components
 
+## 0.2.13
+
+### Patch Changes
+
+- chore(ecosystem): 迁移包仓库与发布元数据，并放宽 wevu peer 依赖范围。
+
 ## 0.2.12
 
 ### Patch Changes

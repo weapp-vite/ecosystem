@@ -1,5 +1,11 @@
 # @wevu/pixijs
 
+## 0.1.2
+
+### Patch Changes
+
+- chore(ecosystem): 迁移包仓库与发布元数据，并放宽 wevu peer 依赖范围。
+
 ## 0.1.1
 
 ### Patch Changes
