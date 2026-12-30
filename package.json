@@ -110,6 +110,7 @@
     "check:weapp-core-constants-dependency-range": "tsx scripts/check-weapp-core-constants-dependency-range.ts",
     "check:weapp-core-constants-release-version": "tsx scripts/check-weapp-core-constants-release-version.ts",
     "check:website-sidebar-icons": "node --import tsx scripts/check-website-sidebar-icons.ts",
+    "check:ecosystem-docs": "node ecosystem-docs/scripts/manifest.mjs verify",
     "check:changeset:frontmatter": "node scripts/check-changeset-frontmatter.mjs",
     "check:rolldown:report": "node scripts/print-rolldown-versions.mjs --mode report",
     "check:rolldown:single-version": "node scripts/print-rolldown-versions.mjs",
