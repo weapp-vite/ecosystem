@@ -80,7 +80,8 @@ jobs:
     with:
       pr_context: ${{ needs.plan.outputs.pr_context }}
       pr_profile: ci
-      runs_on: macos-15
+      # 使用生态仓配置的 Intel 托管池，避开 ARM64 macos-15 的排队回收窗口。
+      runs_on: macos-15-intel
       node_version: lts
       timeout_minutes: 25
       build_command: pnpm build:ci:macos

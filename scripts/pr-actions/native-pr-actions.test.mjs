@@ -371,7 +371,7 @@ describe('native approval workflow graph', () => {
     expect(macos.needs).toBe('plan')
     expect(macos.if).toContain('github.event_name != \'merge_group\'')
     expect(macos.uses).toBe('./.github/workflows/reusable-node-command.yml')
-    expect(macos.with).toMatchObject({ runs_on: 'macos-15', build_command: 'pnpm build:ci:macos', timeout_minutes: 25 })
+    expect(macos.with).toMatchObject({ runs_on: 'macos-15-intel', build_command: 'pnpm build:ci:macos', timeout_minutes: 25 })
     expect(verdict.needs).toContain('macos')
     for (const shared of ['.github/scripts/native-pr-workload.mjs', NATIVE_PR_WORKLOAD_PATH, '.github/actions/setup-frozen-job/action.yml']) {
       expect(alwaysPaths.some(pattern => matchesFilters([shared], [pattern])), shared).toBe(true)

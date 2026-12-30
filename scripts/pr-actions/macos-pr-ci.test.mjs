@@ -450,7 +450,7 @@ describe('macOS routing and runner boundary', () => {
   it('keeps one hosted worker smoke and gates each explicit VM-capable reusable workflow', async () => {
     const worker = await readWorkflow('ci-pr-macos-worker.yml')
     expect(Object.keys(worker.jobs).sort()).toEqual(['macos-build-smoke', 'plan'])
-    expect(worker.jobs['macos-build-smoke'].with.runs_on).toBe('macos-15')
+    expect(worker.jobs['macos-build-smoke'].with.runs_on).toBe('macos-15-intel')
     expect(worker.jobs['macos-build-smoke'].with.build_command).toBe('pnpm build:ci:macos')
     expect(Object.values(worker.permissions).every(value => value === 'read')).toBe(true)
     for (const workflow of macosRunnerPolicy.vmWorkflows) {

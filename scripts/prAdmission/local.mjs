@@ -202,9 +202,9 @@ export function checkLocalAdmission({ policy, profiles, workflows }) {
     if (name === 'macos') {
       add('macOS 任务只执行 hosted workspace smoke', './.github/workflows/reusable-node-command.yml', job.uses)
       add('macOS 按冻结路径选择', expression('github.event_name != \'merge_group\' && !fromJSON(needs.plan.outputs.pr_context).documentationOnly && fromJSON(needs.plan.outputs.pr_context).macosRequired == true && fromJSON(needs.plan.outputs.pr_context).preflightStatus == \'READY\''), expression(job.if))
-      add('macOS 固定到单个 hosted ARM64 smoke', {
+      add('macOS 固定到单个 hosted Intel smoke', {
         profile: 'ci',
-        runner: 'macos-15',
+        runner: 'macos-15-intel',
         timeout: 25,
         build: 'pnpm build:ci:macos',
         main: 'node --version',
