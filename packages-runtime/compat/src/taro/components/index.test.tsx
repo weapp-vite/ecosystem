@@ -38,7 +38,7 @@ import {
   WebView,
 } from './index'
 
-describe('@weapp-vite/taro-compat/components', () => {
+describe('@weapp-vite/compat/taro/components', () => {
   describe('adaptTaroProps', () => {
     it('maps onClick to onTap and preserves event fields and stopPropagation', () => {
       const stopSpy = vi.fn()

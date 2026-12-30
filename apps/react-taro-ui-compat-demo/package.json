@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.1",
   "private": true,
-  "description": "weapp-vite React + @weapp-vite/taro-compat + taro-ui 兼容验证示例",
+  "description": "weapp-vite React + @weapp-vite/compat + taro-ui 兼容验证示例",
   "scripts": {
     "build": "wv build",
     "dev": "wv dev",
@@ -12,8 +12,8 @@
     "typecheck": "vue-tsc --noEmit -p .weapp-vite/tsconfig.app.json"
   },
   "dependencies": {
+    "@weapp-vite/compat": "workspace:*",
     "@weapp-vite/react": "workspace:*",
-    "@weapp-vite/taro-compat": "workspace:*",
     "react": "catalog:",
     "react-reconciler": "catalog:",
     "taro-ui": "3.4.2"

@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.1",
   "private": true,
-  "description": "weapp-vite React + @weapp-vite/taro-compat + @nutui/nutui-react-taro 兼容验证示例",
+  "description": "weapp-vite React + @weapp-vite/compat + @nutui/nutui-react-taro 兼容验证示例",
   "scripts": {
     "build": "wv build",
     "dev": "wv dev",
@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@nutui/nutui-react-taro": "3.0.24-cpp-beta.13",
+    "@weapp-vite/compat": "workspace:*",
     "@weapp-vite/react": "workspace:*",
-    "@weapp-vite/taro-compat": "workspace:*",
     "react": "catalog:",
     "react-reconciler": "catalog:"
   },

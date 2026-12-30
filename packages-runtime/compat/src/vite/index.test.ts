@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_TARO_DESIGN_WIDTH, taroCompat, transformNutuiImports } from './index'
+import { DEFAULT_TARO_DESIGN_WIDTH, taroCompat, transformNutuiImports, weappCompat } from './index'
 
 type ResolveIdHook = (
   this: { warn?: (message: string) => void } | void,
@@ -14,10 +14,10 @@ type ConfigHook = () => {
   define?: Record<string, string>
 }
 
-describe('taroCompat vite plugin', () => {
-  it('configures default resolve.alias and compile-time defines', () => {
+describe('weappCompat & taroCompat vite plugin', () => {
+  it('configures default Taro resolve.alias and compile-time defines via weappCompat and taroCompat', () => {
     const plugin = taroCompat()
-    expect(plugin.name).toBe('@weapp-vite/taro-compat')
+    expect(plugin.name).toBe('@weapp-vite/compat:taro')
     expect(plugin.enforce).toBe('pre')
 
     const configHook = plugin.config as unknown as ConfigHook
@@ -26,22 +26,27 @@ describe('taroCompat vite plugin', () => {
     expect(config.resolve?.alias).toEqual([
       {
         find: '@tarojs/components',
-        replacement: '@weapp-vite/taro-compat/components',
+        replacement: '@weapp-vite/compat/taro/components',
       },
       {
         find: '@tarojs/taro',
-        replacement: '@weapp-vite/taro-compat/taro',
+        replacement: '@weapp-vite/compat/taro',
       },
     ])
 
     expect(config.define).toEqual({
+      __WEAPP_COMPAT_TARGET__: '"taro"',
       __WEAPP_TARO_DESIGN_WIDTH__: JSON.stringify(DEFAULT_TARO_DESIGN_WIDTH),
     })
+
+    const unified = weappCompat({ target: 'taro' })
+    expect(unified.name).toBe('@weapp-vite/compat:taro')
   })
 
-  it('injects custom designWidth, deviceRatio and platform defines', () => {
+  it('injects custom designWidth, deviceRatio and platform defines for taro target', () => {
     const deviceRatio = { 375: 2, 750: 1 }
-    const plugin = taroCompat({
+    const plugin = weappCompat({
+      target: 'taro',
       designWidth: 375,
       deviceRatio,
       platform: 'ALIPAY',
@@ -51,6 +56,7 @@ describe('taroCompat vite plugin', () => {
     const config = configHook()
 
     expect(config.define).toEqual({
+      __WEAPP_COMPAT_TARGET__: '"taro"',
       __WEAPP_TARO_DESIGN_WIDTH__: '375',
       __WEAPP_TARO_DEVICE_RATIO__: JSON.stringify(deviceRatio),
       __WEAPP_TARO_PLATFORM__: '"ALIPAY"',
@@ -91,7 +97,7 @@ describe('taroCompat vite plugin', () => {
       .toThrow(/小程序环境不包含 react-dom/)
   })
 
-  it('returns null for supported or unrelated imports', () => {
+  it('returns null for supported or unrelated taro imports', () => {
     const plugin = taroCompat({ strict: true })
     const resolveId = plugin.resolveId as unknown as ResolveIdHook
 
@@ -133,7 +139,7 @@ import {
     const disabledTransform = disabledPlugin.transform as unknown as TransformHook
     expect(disabledTransform(`import { Button } from '@nutui/nutui-react-taro'`, '/src/pages/index/view.tsx')).toBeNull()
 
-    const enabledPlugin = taroCompat({ nutui: true })
+    const enabledPlugin = weappCompat({ target: 'taro', nutui: true })
     const enabledTransform = enabledPlugin.transform as unknown as TransformHook
     expect(enabledTransform(`import { Button } from '@nutui/nutui-react-taro'`, '/node_modules/foo/index.js')).toBeNull()
     expect(enabledTransform(`import { Button } from '@nutui/nutui-react-taro'`, '/src/styles.css')).toBeNull()
@@ -141,5 +147,35 @@ import {
     const transformed = enabledTransform(`import { Button } from '@nutui/nutui-react-taro'`, '/src/pages/index/view.tsx')
     expect(transformed?.code).toContain(`import Button from '@nutui/nutui-react-taro/dist/es/packages/button'`)
     expect(transformed?.code).toContain(`import '@nutui/nutui-react-taro/dist/es/packages/button/style/css'`)
+  })
+
+  it('configures uni target alias, defines, and diagnoses unsupported @dcloudio/uni-* internals', () => {
+    const warn = vi.fn()
+    const loosePlugin = weappCompat({ target: 'uni', platform: 'WEAPP' })
+    expect(loosePlugin.name).toBe('@weapp-vite/compat:uni')
+    expect(loosePlugin.enforce).toBe('pre')
+
+    const config = (loosePlugin.config as unknown as ConfigHook)()
+    expect(config.resolve?.alias).toEqual([
+      {
+        find: '@dcloudio/uni-app',
+        replacement: '@weapp-vite/compat/uni',
+      },
+    ])
+    expect(config.define).toEqual({
+      __WEAPP_COMPAT_TARGET__: '"uni"',
+      __WEAPP_UNI_PLATFORM__: '"WEAPP"',
+    })
+
+    const looseResolveId = loosePlugin.resolveId as unknown as ResolveIdHook
+    expect(looseResolveId.call({ warn }, '@dcloudio/uni-app')).toBeNull()
+    expect(looseResolveId.call({ warn }, '@dcloudio/uni-mp-weixin', '/src/main.ts')).toBeNull()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]?.[0]).toMatch(/检测到暂不支持的 uni-app 内部运行时依赖 "@dcloudio\/uni-mp-weixin"/)
+
+    const strictPlugin = weappCompat({ target: 'uni', strict: true })
+    const strictResolveId = strictPlugin.resolveId as unknown as ResolveIdHook
+    expect(() => strictResolveId('@dcloudio/uni-h5/dist/index.js', '/src/page.vue'))
+      .toThrow(/检测到暂不支持的 uni-app 内部运行时依赖 "@dcloudio\/uni-h5\/dist\/index\.js"/)
   })
 })

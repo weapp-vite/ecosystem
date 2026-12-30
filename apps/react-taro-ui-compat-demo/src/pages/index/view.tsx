@@ -46,7 +46,7 @@ export function TaroUiCompatDemoPage() {
   return (
     <ScrollView scrollY className="page">
       <AtNoticebar marquee>
-        weapp-vite + @weapp-vite/taro-compat + taro-ui 3.4.2 兼容探针
+        weapp-vite + @weapp-vite/compat + taro-ui 3.4.2 兼容探针
       </AtNoticebar>
 
       <View className="section" catchMove style={{ padding: cardPadding }}>

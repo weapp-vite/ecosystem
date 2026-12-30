@@ -1,4 +1,9 @@
 /**
+ * `@weapp-vite/compat` 支持的生态目标类型。
+ */
+export type WeappCompatTarget = 'taro' | 'uni'
+
+/**
  * `@nutui/nutui-react-taro` 按需组件与样式导入配置。
  */
 export interface TaroCompatNutuiOptions {
@@ -12,7 +17,7 @@ export interface TaroCompatNutuiOptions {
 }
 
 /**
- * `@weapp-vite/taro-compat` Vite 插件配置项。
+ * Taro 生态兼容配置项（不含 `target` 字段，供 `taroCompat()` 便捷封装与 `WeappCompatTaroOptions` 复用）。
  */
 export interface TaroCompatPluginOptions {
   /**
@@ -44,6 +49,46 @@ export interface TaroCompatPluginOptions {
 }
 
 /**
+ * `weappCompat({ target: 'taro', ... })` 的 Taro 生态配置项。
+ */
+export interface WeappCompatTaroOptions extends TaroCompatPluginOptions {
+  /**
+   * 启用 Taro 生态兼容（React 19 + `@weapp-vite/react` 路线）。
+   */
+  target: 'taro'
+}
+
+/**
+ * `weappCompat({ target: 'uni', ... })` 的 uni-app 生态配置项。
+ */
+export interface WeappCompatUniOptions {
+  /**
+   * 启用 uni-app 生态兼容（Vue / Wevu 路线，Phase 0 实验骨架）。
+   */
+  target: 'uni'
+  /**
+   * 可选的目标平台覆盖值（例如 `'WEAPP'`、`'ALIPAY'`、`'TT'`），
+   * 将注入为编译期常量 `__WEAPP_UNI_PLATFORM__`。
+   */
+  platform?: string
+  /**
+   * 是否启用严格诊断模式，默认 `false`。
+   * 当设为 `true` 时，导入未支持的 `@dcloudio/uni-*` 内部运行时包会直接报错；为 `false` 时输出中文迁移警告。
+   */
+  strict?: boolean
+}
+
+/**
+ * 统一兼容插件 `weappCompat()` 的可辨识联合配置项。
+ */
+export type WeappCompatOptions = WeappCompatTaroOptions | WeappCompatUniOptions
+
+/**
  * 不兼容依赖的诊断分类。
  */
-export type UnsupportedImportKind = 'taro-runtime' | 'taro-react' | 'taro-plugin' | 'react-dom'
+export type UnsupportedImportKind
+  = | 'taro-runtime'
+    | 'taro-react'
+    | 'taro-plugin'
+    | 'react-dom'
+    | 'uni-internal'

@@ -1,26 +1,30 @@
 {
-  "name": "@weapp-vite/taro-compat",
+  "name": "@weapp-vite/compat",
   "type": "module",
   "version": "0.1.0",
-  "description": "面向 weapp-vite 的 Taro 生态兼容层（@tarojs/components、@tarojs/taro 与 Vite 插件）",
+  "description": "面向 weapp-vite 的多生态兼容层（支持 Taro 与 uni-app 生态映射、组件/API 适配与 Vite 插件）",
   "license": "MIT",
   "homepage": "https://github.com/weapp-vite/weapp-vite#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/weapp-vite/weapp-vite.git",
-    "directory": "packages-runtime/taro-compat"
+    "directory": "packages-runtime/compat"
   },
   "bugs": {
     "url": "https://github.com/weapp-vite/weapp-vite/issues"
   },
   "keywords": [
     "weapp-vite",
+    "compat",
     "taro",
-    "taro-compat",
+    "uni-app",
+    "uni",
     "react",
+    "wevu",
     "mini-program",
     "miniprogram",
-    "nutui"
+    "nutui",
+    "taro-ui"
   ],
   "sideEffects": false,
   "exports": {
@@ -28,17 +32,21 @@
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
     },
-    "./components": {
-      "types": "./dist/components/index.d.mts",
-      "import": "./dist/components/index.mjs"
+    "./vite": {
+      "types": "./dist/vite/index.d.mts",
+      "import": "./dist/vite/index.mjs"
     },
     "./taro": {
       "types": "./dist/taro/index.d.mts",
       "import": "./dist/taro/index.mjs"
     },
-    "./vite": {
-      "types": "./dist/vite/index.d.mts",
-      "import": "./dist/vite/index.mjs"
+    "./taro/components": {
+      "types": "./dist/taro/components/index.d.mts",
+      "import": "./dist/taro/components/index.mjs"
+    },
+    "./uni": {
+      "types": "./dist/uni/index.d.mts",
+      "import": "./dist/uni/index.mjs"
     }
   },
   "main": "./dist/index.mjs",
@@ -64,10 +72,20 @@
   "peerDependencies": {
     "@weapp-vite/react": "workspace:*",
     "react": "^19.2.0",
-    "vite": "^8.0.0"
+    "vite": "^8.0.0",
+    "wevu": "workspace:*"
   },
   "peerDependenciesMeta": {
+    "@weapp-vite/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
     "vite": {
+      "optional": true
+    },
+    "wevu": {
       "optional": true
     }
   },

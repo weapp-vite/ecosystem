@@ -1,4 +1,4 @@
-import { taroCompat } from '@weapp-vite/taro-compat/vite'
+import { weappCompat } from '@weapp-vite/compat/vite'
 import { defineConfig } from 'weapp-vite/config'
 
 export default defineConfig({
@@ -9,7 +9,8 @@ export default defineConfig({
     'process.env.NODE_ENV': JSON.stringify('production'),
   },
   plugins: [
-    taroCompat({
+    weappCompat({
+      target: 'taro',
       designWidth: 750,
     }),
   ],
