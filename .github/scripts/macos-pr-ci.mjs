@@ -15,7 +15,7 @@ import { verifyNativePrContext } from './native-pr-identity.mjs'
 export const CONTROLLER_WORKFLOW = 'ci-pr-macos-controller.yml'
 export const WORKER_WORKFLOW = 'ci-pr-macos-worker.yml'
 const macosRunnerPolicy = JSON.parse(readFileSync(new URL('../macos-runners.json', import.meta.url), 'utf8'))
-const MACOS_LANE_TIMEOUT_MINUTES = 150
+export const MACOS_LANE_TIMEOUT_MINUTES = 30
 const mainWorkflowPaths = new Set(macosRunnerPolicy.mainWorkflows.map(name => `.github/workflows/${name}`))
 const positive = value => /^[1-9]\d*$/u.test(String(value)) && Number.isSafeInteger(Number(value))
 const sourceKey = (id, attempt) => `source=${id} attempt=${attempt}`
@@ -28,6 +28,14 @@ export function workerOutcome(run) {
     return { done: false, success: false }
   }
   return { done: true, success: run.conclusion === 'success', worker: run }
+}
+
+/** 新版 PR CI 在同一轮运行中完成唯一的 hosted smoke，不再派发独立 worker。 */
+export function shouldDispatchMacosWorker(context) {
+  return context.macosExecution !== 'direct-smoke'
+    && !context.documentationOnly
+    && context.macosRequired !== false
+    && MACOS_PROFILES.some(name => context.selections[name])
 }
 
 /** 依据自托管 VM 池供给策略与白名单选择唯一 PR macOS lane；未启用自托管池时回落到托管 macos-15。 */
@@ -55,8 +63,8 @@ export function controllerWaitOutcome(runs, id, attempt) {
 
 /** 源运行在派发 macOS 前结束时，控制器无需继续竞速，但仍要核对运行尝试。 */
 export function sourceRunEndedBeforeMacosDispatch(source, attempt) {
-  assert(source.run_attempt === attempt, 'Source run attempt changed before macOS dispatch')
-  return source.status === 'completed'
+  assert(Number.isSafeInteger(source.run_attempt) && source.run_attempt >= attempt, 'Invalid source run attempt before macOS dispatch')
+  return source.run_attempt > attempt || source.status === 'completed'
 }
 
 /** API 的默认分支和运行身份决定权限，artifact 与输入都不能替代服务端事实。 */
@@ -289,10 +297,11 @@ async function main() {
   }
   assert(context && Number(context.runAttempt) === attempt, 'Missing approved PR context')
   assert(String(context.runId) === id, 'PR context source mismatch')
-  const verified = await verifySource(context, api, { reviewers })
-  if (context.documentationOnly || context.macosRequired === false || !MACOS_PROFILES.some(name => context.selections[name])) {
+  // 内联 smoke 由源工作流负责；无需派发时不追查可能已被新提交替换的 PR 关联。
+  if (!shouldDispatchMacosWorker(context)) {
     return
   }
+  const verified = await verifySource(context, api, { reviewers })
   const lane = selectPrMacosLane(verified)
   try {
     await api(`/actions/workflows/${WORKER_WORKFLOW}/dispatches`, 'POST', { ref: verified.repo.default_branch, inputs: { 'source-run-id': id, 'source-run-attempt': String(attempt), lane, 'controller-run-id': env.GITHUB_RUN_ID } })

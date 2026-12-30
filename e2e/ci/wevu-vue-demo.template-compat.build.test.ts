@@ -35,9 +35,7 @@ describe('e2e app: wevu-vue-demo (template compat)', { concurrent: false }, () =
     expect(pageWxml).toContain(`{{${objectItemVar}.key}}`)
     expect(pageWxml).toContain(`{{${objectItemVar}.value}}`)
 
-    expect(pageWxml).toContain('wx:for="{{summaryMap}}"')
-    expect(pageWxml).toContain('wx:for-item="value"')
-    expect(pageWxml).toContain('wx:for-index="key"')
+    expect(pageWxml).toMatch(/wx:for="\{\{[\w$]+ \|\| \(summaryMap\)\}\}" wx:for-item="value" wx:for-index="key"/)
     expect(pageWxml).toContain('{{key}} = {{value}}')
     expect(pageWxml).toContain('动态数组变更（新增 / 删除 / 修改）')
     expect(pageWxml).toContain('新增一项')

@@ -5,7 +5,7 @@
       "name": "Build and Test (${{ matrix.os }} / Node ${{ matrix.node-version }})",
       "strategy": {
         "fail-fast": false,
-        "max-parallel": "${{ fromJSON(inputs.pr_context).isPr && fromJSON(inputs.pr_context).ciToolchain.parallel.macos || fromJSON(inputs.pr_context).ciToolchain.parallel.default }}",
+        "max-parallel": "${{ fromJSON(inputs.pr_context).ciToolchain.parallel.macos }}",
         "matrix": {
           "include": "${{ fromJSON(inputs.pr_context).ciToolchain.matrices.quality }}"
         }
@@ -185,6 +185,12 @@
       "secrets": "inherit"
     },
     "miniapp-platform": {
+      "permissions": {
+        "contents": "read",
+        "pull-requests": "read",
+        "actions": "read",
+        "checks": "read"
+      },
       "name": "Miniapp (${{ matrix.os }} / Node ${{ matrix.node-version }})",
       "if": "${{ !cancelled() && (!inputs.hmr-diagnostic || inputs.hmr-diagnostic == 'full') }}",
       "strategy": {
@@ -259,6 +265,10 @@
         {
           "name": "Check out code",
           "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "env": {
+            "GIT_HTTP_LOW_SPEED_LIMIT": "1",
+            "GIT_HTTP_LOW_SPEED_TIME": "120"
+          },
           "with": {
             "ref": "${{ env.BUILD_ARTIFACT_EXPECTED_COMMIT }}",
             "fetch-depth": "${{ inputs.fetch_depth }}",
@@ -800,6 +810,10 @@
       "steps": [
         {
           "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "env": {
+            "GIT_HTTP_LOW_SPEED_LIMIT": "1",
+            "GIT_HTTP_LOW_SPEED_TIME": "60"
+          },
           "with": {
             "ref": "${{ github.workflow_sha }}",
             "persist-credentials": false
@@ -976,6 +990,12 @@
       "secrets": "inherit"
     },
     "aggregate": {
+      "permissions": {
+        "contents": "read",
+        "pull-requests": "read",
+        "actions": "read",
+        "checks": "read"
+      },
       "name": "Require every planned ${{ matrix.label }}",
       "needs": [
         "vm-admission",
@@ -1058,7 +1078,21 @@
         },
         {
           "name": "Verify frozen aggregate bundle and complete original evidence",
+          "id": "aggregate",
           "run": "node .github/scripts/run-verification-aggregate.mjs --bundle=.tmp/verification-plan/${{ matrix.bundle }} --plan=.tmp/verification-plan/${{ matrix.plan }} --reports=${{ matrix.reports_path }} --output=${{ matrix.output }} --sha=\"$BUILD_ARTIFACT_EXPECTED_COMMIT\""
+        },
+        {
+          "name": "Diagnose failed verification shards",
+          "if": "${{ !cancelled() && steps.aggregate.outcome == 'failure' }}",
+          "timeout-minutes": 2,
+          "env": {
+            "GITHUB_TOKEN": "${{ github.token }}",
+            "SHARD_PLATFORM": "${{ inputs.runs_on }}",
+            "SHARD_NODE": "${{ inputs.node_version }}",
+            "SHARD_BUNDLE": "${{ matrix.bundle }}",
+            "SHARD_REPORT": "${{ matrix.output }}"
+          },
+          "run": "node .github/scripts/diagnose-verification-shards.mjs"
         },
         {
           "name": "Upload complete ${{ matrix.verdict }} verdict",
