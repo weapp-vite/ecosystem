@@ -145,9 +145,9 @@ onUnload(save)
 
 <style>
 page { background: #090e24; }
-.screen { height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; color: #eaf7ff; }
-.hud { display: flex; justify-content: space-between; width: 90%; line-height: 48px; font-size: 15px; font-weight: 700; color: #7df5de; }
-.sky { border-radius: 18px; background: #131735; }
+.screen { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; height: 100vh; color: #eaf7ff; }
+.hud { display: flex; justify-content: space-between; width: 90%; font-size: 15px; font-weight: 700; line-height: 48px; color: #7df5de; }
+.sky { background: #131735; border-radius: 18px; }
 .tip { font-size: 14px; line-height: 40px; color: #ccd9f6; }
-#launch { width: 62%; color: #101833; background: #ffcc76; font-size: 17px; font-weight: 700; border-radius: 28px; line-height: 44px; margin: 0; }
+#launch { width: 62%; margin: 0; font-size: 17px; font-weight: 700; line-height: 44px; color: #101833; background: #ffcc76; border-radius: 28px; }
 </style>

@@ -156,11 +156,11 @@ function steer(kind: 'start' | 'move' | 'end', event: WechatMiniprogram.TouchEve
 <style>
 page { background: #101a30; }
 .harbor { color: #f7f8ff; text-align: center; }
-.status, .controls { width: 93vw; display: flex; align-items: center; justify-content: space-between; margin: 0 auto; }
+.status, .controls { display: flex; align-items: center; justify-content: space-between; width: 93vw; margin: 0 auto; }
 .status { height: 56px; font-size: 17px; font-weight: 700; color: #ffce72; }
 .count { font-size: 14px; color: #a9c6d7; }
-.port { background: #131735; margin: 0 auto; border-radius: 16px; }
-.tip { display: block; line-height: 48px; font-size: 14px; color: #c6d9e9; }
-.controls button { background: #29405d; color: white; width: 30%; margin: 0; font-size: 17px; line-height: 46px; border-radius: 14px; }
-#launch { width: 66%; background: #ffbe53; color: #251b14; font-weight: bold; }
+.port { margin: 0 auto; background: #131735; border-radius: 16px; }
+.tip { display: block; font-size: 14px; line-height: 48px; color: #c6d9e9; }
+.controls button { width: 30%; margin: 0; font-size: 17px; line-height: 46px; color: white; background: #29405d; border-radius: 14px; }
+#launch { width: 66%; font-weight: bold; color: #251b14; background: #ffbe53; }
 </style>

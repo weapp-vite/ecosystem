@@ -118,10 +118,10 @@ page.mount('#stack', node => mountScene(node, page.invalidate, scene), (_, asset
 <style>
 page { background: #10172b; }
 .lab { color: #f8faff; text-align: center; }
-.readout { font-size: 20px; line-height: 60px; font-weight: 700; }
+.readout { font-size: 20px; font-weight: 700; line-height: 60px; }
 .field { width: 94vw; height: 60vh; margin: 0 auto; background: #131735; border-radius: 16px; }
-.tip { color: #c4d5ef; font-size: 14px; line-height: 48px; }
+.tip { font-size: 14px; line-height: 48px; color: #c4d5ef; }
 .actions { display: flex; justify-content: space-evenly; }
-.actions button { background: #304362; color: white; width: 40%; font-size: 16px; line-height: 44px; margin: 0; }
+.actions button { width: 40%; margin: 0; font-size: 16px; line-height: 44px; color: white; background: #304362; }
 #kick { color: #10172b; background: #ffab68; }
 </style>

@@ -93,15 +93,15 @@ page.mount('#joints', node => mountScene(node, page.invalidate, createJointLab),
 <style>
 page { background: #10172b; }
 .lab { width: 92vw; max-width: 64vh; margin: 2vh auto 0; text-align: center; }
-.field { width: 92vw; height: 92vw; max-width: 64vh; max-height: 64vh; background: #131735; border-radius: 16px; }
+.field { width: 92vw; max-width: 64vh; height: 92vw; max-height: 64vh; background: #131735; border-radius: 16px; }
 .labels { display: flex; font-size: 15px; font-weight: 600; line-height: 6vh; }
 .labels text { width: 50%; }
 .hinge { color: #ff947a; }
 .spring { color: #52ebcd; }
 .rope { color: #ffc46b; }
 .distance { color: #bfadff; }
-.tip { color: #c4d5ef; font-size: 13px; margin: 1vh 0 3vh; }
+.tip { margin: 1vh 0 3vh; font-size: 13px; color: #c4d5ef; }
 .actions { display: flex; justify-content: space-between; }
-.actions button { margin: 0; color: white; background: #304362; width: 34%; font-size: 16px; line-height: 44px; }
-#launch { color: #10172b; background: #68efd4; width: 62%; font-weight: 600; }
+.actions button { width: 34%; margin: 0; font-size: 16px; line-height: 44px; color: white; background: #304362; }
+#launch { width: 62%; font-weight: 600; color: #10172b; background: #68efd4; }
 </style>

@@ -196,21 +196,21 @@ onUnload(() => {
 </template>
 
 <style>
-page, .night { height: 100%; background: #081f29; color: #fff5c5; }
+page, .night { height: 100%; color: #fff5c5; background: #081f29; }
 .night { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
-.hud { width: 90%; height: 66px; display: flex; align-items: center; justify-content: space-between; }
+.hud { display: flex; align-items: center; justify-content: space-between; width: 90%; height: 66px; }
 .hud > view { width: 31%; }
 .caption { display: block; font-size: 13px; color: #99d8c4; }
 .middle { text-align: center; }
 .right { text-align: right; }
-.timer, .score { font-size: 23px; line-height: 30px; font-weight: bold; }
+.timer, .score { font-size: 23px; font-weight: bold; line-height: 30px; }
 .timer { color: #ffdb76; }
-.hearts { height: 30px; display: flex; align-items: center; }
-.pip { width: 12px; height: 16px; background: #27494e; border-radius: 8px; margin-right: 4px; }
+.hearts { display: flex; align-items: center; height: 30px; }
+.pip { width: 12px; height: 16px; margin-right: 4px; background: #27494e; border-radius: 8px; }
 .lit { background: #ff7990; }
-.field { overflow: hidden; border-radius: 16px; background: #123d41; }
-.forest { width: 100%; height: 100%; display: block; }
+.field { overflow: hidden; background: #123d41; border-radius: 16px; }
+.forest { display: block; width: 100%; height: 100%; }
 .foot { height: 94px; text-align: center; }
-.hint { display: block; line-height: 32px; font-size: 14px; color: #c6e9cd; }
-.foot button { width: 218px; height: 46px; line-height: 46px; border-radius: 23px; background: #ffdb76; color: #122b32; margin: 6px auto 0; font-size: 18px; font-weight: bold; }
+.hint { display: block; font-size: 14px; line-height: 32px; color: #c6e9cd; }
+.foot button { width: 218px; height: 46px; margin: 6px auto 0; font-size: 18px; font-weight: bold; line-height: 46px; color: #122b32; background: #ffdb76; border-radius: 23px; }
 </style>

@@ -286,6 +286,6 @@ const { choose, toggle, animate, configure, back } = setupEffects()
 .tuning { margin-top: 6px; }
 .tuning button { padding: 0 3px; font-size: 13px; }
 #quality { flex: 1.4; }
-.report { white-space: pre-wrap; font-size: 13px; }
-.note { color: #625a72; font-size: 13px; }
+.report { font-size: 13px; white-space: pre-wrap; }
+.note { font-size: 13px; color: #625a72; }
 </style>

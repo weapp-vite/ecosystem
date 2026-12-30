@@ -220,15 +220,15 @@ onHide(() => {
 <style>
 page, .bridge { height: 100%; background: #153e40; }
 .bridge { box-sizing: border-box; display: flex; flex-direction: column; }
-.board { display: block; width: 100%; flex: 1; min-height: 0; }
+.board { display: block; flex: 1; width: 100%; min-height: 0; }
 .panel { flex: none; padding: 6px 12px 10px; color: #fff4d8; }
 .cable { display: flex; align-items: center; height: 48px; font-size: 14px; font-weight: bold; }
 .cable text { width: 82px; }
 .track { flex: 1; margin: 0 12px; }
-.cable button { flex: none; width: 40px; height: 40px; margin: 0; padding: 0; line-height: 40px; font-size: 22px; color: #fff4d8; background: #326361; border-radius: 50%; }
+.cable button { flex: none; width: 40px; height: 40px; padding: 0; margin: 0; font-size: 22px; line-height: 40px; color: #fff4d8; background: #326361; border-radius: 50%; }
 .buttons { display: flex; align-items: center; }
-.switch { width: 35%; line-height: 44px; font-size: 14px; padding: 0; background: #326361; color: #fff4d8; border-radius: 22px; }
-.send { width: 60%; margin: 0 auto; padding: 0; line-height: 44px; background: #e45b38; color: white; border-radius: 22px; }
-.send[disabled] { background: #326361; color: #fff4d8; }
+.switch { width: 35%; padding: 0; font-size: 14px; line-height: 44px; color: #fff4d8; background: #326361; border-radius: 22px; }
+.send { width: 60%; padding: 0; margin: 0 auto; line-height: 44px; color: white; background: #e45b38; border-radius: 22px; }
+.send[disabled] { color: #fff4d8; background: #326361; }
 .error { position: absolute; top: 30%; left: 10%; width: 80%; color: #fff4d8; background: #153e40; }
 </style>

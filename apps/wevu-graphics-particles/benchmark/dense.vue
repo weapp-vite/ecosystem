@@ -905,8 +905,8 @@ onUnload(() => {
       </view>
       <view v-else>
         <view class="stats readout"><text>已跟踪 {{ analysis.bytes }} MiB</text><text>峰值 {{ analysis.peak }} MiB</text></view>
-        <view class="memoryPlot">
-          <view v-for="bar in analysis.bars" :key="bar.slot" class="memorySample" :style="`height:${bar.height}%`" />
+        <view class="memory-plot">
+          <view v-for="bar in analysis.bars" :key="bar.slot" class="memory-sample" :style="`height:${bar.height}%`" />
         </view>
         <view class="note">WASM {{ analysis.wasm }} · 快照 {{ analysis.snapshots }} MiB · 告警 {{ memoryAlerts >= 0 ? memoryAlerts : '不可用' }}</view>
         <view class="note">最近 30 次采样 · Worker 主要缓冲区，非进程总内存。</view>
@@ -1013,7 +1013,7 @@ onUnload(() => {
         </view>
         <view class="tools controls adjust">
           <button id="minus" aria-label="减小参数" @tap="setParam(sliderValue - 1)">−</button>
-          <slider id="value" :min="0" :max="selectedParam === 0 ? 30 : 100" :value="sliderValue" :block-size="18" active-color="#61448f" @changing="slide" @change="slide" />
+          <slider id="value" class="parameter-range" :min="0" :max="selectedParam === 0 ? 30 : 100" :value="sliderValue" :block-size="18" active-color="#61448f" @changing="slide" @change="slide" />
           <button id="plus" aria-label="增大参数" @tap="setParam(sliderValue + 1)">+</button>
           <button id="defaults" @tap="restoreParams">默认</button>
         </view>
@@ -1063,34 +1063,34 @@ onUnload(() => {
 
 <style>
 .timings { display: flex; flex-wrap: wrap; justify-content: space-between; }
-.metric { display: flex; width: 47%; justify-content: space-between; font-size: 12px; line-height: 26px; }
-.metric text:last-child { color: #61448f; font-weight: 600; }
-.memoryPlot { display: flex; align-items: flex-end; height: 70px; background: #fbf9ff; border-bottom: 1px solid #b7abc9; }
-.memorySample { width: 3%; margin-right: 0.33%; background: #7654ac; }
+.metric { display: flex; justify-content: space-between; width: 47%; font-size: 12px; line-height: 26px; }
+.metric text:last-child { font-weight: 600; color: #61448f; }
+.memory-plot { display: flex; align-items: flex-end; height: 70px; background: #fbf9ff; border-bottom: 1px solid #b7abc9; }
+.memory-sample { width: 3%; margin-right: 0.33%; background: #7654ac; }
 .incident { font-size: 12px; line-height: 1.65; color: #473654; }
-.incident > text { color: #9a264a; font-weight: 600; }
+.incident > text { font-weight: 600; color: #9a264a; }
 .incident .controls { margin-top: 6px; }
 .controls { margin-bottom: 8px; }
 .controls button { padding: 0 4px; }
-.code { display: block; width: 100%; height: 50px; padding: 10px; box-sizing: border-box; margin: 10px 0; background: #fbf9ff; font-family: monospace; font-size: 13px; line-height: 1.5; word-break: break-all; }
+.code { box-sizing: border-box; display: block; width: 100%; height: 50px; padding: 10px; margin: 10px 0; font-family: monospace; font-size: 13px; line-height: 1.5; word-break: break-all; background: #fbf9ff; }
 #code { height: 88px; overflow: hidden; }
-.controls .recording { background: #b32e55; color: white; }
+.controls .recording { color: white; background: #b32e55; }
 .scrub { margin: 9px 10px 13px; }
 .readout { margin: 7px 0; }
 .events button { flex: none; width: 44px; font-size: 21px; }
 .events #pair { flex: 1; font-size: 13px; }
 .adjust button { flex: none; min-width: 44px; }
-.adjust slider { flex: 1; margin: 0 6px; }
-.layers button.enabled { background: #262334; color: white; }
-.layers button::before { display: inline-block; content: ""; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #9890a4; }
+.adjust .parameter-range { flex: 1; margin: 0 6px; }
+.layers button.enabled { color: white; background: #262334; }
+.layers button::before { display: inline-block; width: 9px; height: 9px; margin-right: 6px; content: ""; background: #9890a4; border-radius: 50%; }
 .layers #points.enabled::before { background: #fffce8; }
 .layers #normals.enabled::before { background: #c77dff; }
 .layers #speeds.enabled::before { background: #29ffc4; }
-.note { font-size: 13px; margin: 8px 0 14px; color: #564b68; }
-.legend { display: flex; align-items: center; gap: 12px; margin: 12px 0; font-size: 13px; }
-.legend text::before { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+.note { margin: 8px 0 14px; font-size: 13px; color: #564b68; }
+.legend { display: flex; gap: 12px; align-items: center; margin: 12px 0; font-size: 13px; }
+.legend text::before { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; }
 .legend .none::before { content: ""; background: #2b4761; }
 .legend .single::before { content: ""; background: #ff7a1f; }
 .legend .multi::before { content: ""; background: #ff1f7a; }
-.numbers { white-space: pre-wrap; font-size: 13px; line-height: 1.65; margin-bottom: 12px; }
+.numbers { margin-bottom: 12px; font-size: 13px; line-height: 1.65; white-space: pre-wrap; }
 </style>

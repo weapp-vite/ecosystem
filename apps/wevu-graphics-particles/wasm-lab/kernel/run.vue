@@ -259,6 +259,6 @@ onUnload(stop)
 
 <style>
 .heading { display: block; margin: 24rpx 0; font-size: 36rpx; font-weight: bold; }
-.note, .result { display: block; font-size: 24rpx; line-height: 1.6; margin: 16rpx 0; overflow-wrap: anywhere; }
-.result { border-top: 1px solid #d9d0e6; padding-top: 12rpx; font-family: monospace; }
+.note, .result { display: block; margin: 16rpx 0; font-size: 24rpx; line-height: 1.6; overflow-wrap: anywhere; }
+.result { padding-top: 12rpx; font-family: monospace; border-top: 1px solid #d9d0e6; }
 </style>

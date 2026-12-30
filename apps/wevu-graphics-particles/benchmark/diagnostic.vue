@@ -121,6 +121,6 @@ onUnload(stop)
 <style src="../src/engines/study.css"></style>
 
 <style>
-.stage { color: #61448f; font-weight: 600; margin-bottom: 12px; }
-.report, .caption { white-space: pre-wrap; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.stage { margin-bottom: 12px; font-weight: 600; color: #61448f; }
+.report, .caption { font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap; }
 </style>

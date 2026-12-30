@@ -270,9 +270,9 @@ onUnload(() => {
 
 <style>
 .comparison { position: relative; }
-.layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-.inactive { opacity: 0; pointer-events: none; }
+.layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.inactive { pointer-events: none; opacity: 0; }
 .heading { display: block; margin: 24rpx 0; font-size: 36rpx; font-weight: bold; }
-.note, .result { display: block; font-size: 24rpx; line-height: 1.6; margin: 20rpx 0; }
-.result { border-top: 1px solid #d9d0e6; padding-top: 12rpx; font-family: monospace; }
+.note, .result { display: block; margin: 20rpx 0; font-size: 24rpx; line-height: 1.6; }
+.result { padding-top: 12rpx; font-family: monospace; border-top: 1px solid #d9d0e6; }
 </style>
