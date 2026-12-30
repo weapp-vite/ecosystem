@@ -1,0 +1,25 @@
+{
+  "packages": [
+    { "text": "@wevu/json-render（实验）", "link": "/packages/wevu-json-render" },
+    { "text": "@wevu/json-render-components", "link": "/packages/wevu-json-render-components" },
+    { "text": "@wevu/hooks", "link": "/packages/wevu-hooks" },
+    { "text": "@wevu/echarts", "link": "/packages/wevu-echarts" },
+    { "text": "@wevu/pixijs", "link": "/packages/wevu-pixijs" },
+    { "text": "@wevu/a2ui（实验）", "link": "/packages/wevu-a2ui" },
+    { "text": "@wevu/bloub", "link": "/packages/wevu-bloub" }
+  ],
+  "wevu": [
+    {
+      "text": "Wevu 扩展包",
+      "collapsed": false,
+      "items": [
+        { "text": "@wevu/hooks", "link": "/packages/wevu-hooks" },
+        { "text": "@wevu/echarts", "link": "/packages/wevu-echarts" },
+        { "text": "@wevu/pixijs", "link": "/packages/wevu-pixijs" },
+        { "text": "@wevu/a2ui（实验）", "link": "/packages/wevu-a2ui" },
+        { "text": "@wevu/bloub", "link": "/packages/wevu-bloub" }
+      ]
+    }
+  ],
+  "themeComponents": ["WevuExtensions"]
+}
