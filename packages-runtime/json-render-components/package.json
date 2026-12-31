@@ -1,7 +1,7 @@
 {
   "name": "@wevu/json-render-components",
   "type": "module",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "description": "Precompiled mini-program components for @wevu/json-render",
   "license": "MIT",
   "homepage": "https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/json-render-components#readme",

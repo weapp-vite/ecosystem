@@ -1,5 +1,13 @@
 # @wevu/echarts
 
+## 0.1.2
+
+### Patch Changes
+
+- chore(deps): 基于 pnpm-workspace.yaml 中 catalog 版本变更，同步 oxc-parser 依赖。
+
+- chore(ecosystem): 迁移包仓库与发布元数据，并放宽 wevu peer 依赖范围。
+
 ## 0.1.1
 
 ### Patch Changes

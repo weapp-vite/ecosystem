@@ -1,5 +1,13 @@
 # wevu-json-render-demo
 
+## 0.0.16
+
+### Patch Changes
+
+- Updated dependencies:
+  - @wevu/json-render@0.3.3
+  - @wevu/json-render-components@0.2.13
+
 ## 0.0.15
 
 ### Patch Changes

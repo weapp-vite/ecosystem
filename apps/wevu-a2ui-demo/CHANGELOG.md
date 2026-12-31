@@ -1,5 +1,12 @@
 # wevu-a2ui-demo
 
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies:
+  - @wevu/a2ui@0.1.1
+
 ## 0.0.4
 
 ### Patch Changes
