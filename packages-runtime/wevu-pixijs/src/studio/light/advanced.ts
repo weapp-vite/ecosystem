@@ -1,5 +1,6 @@
 import type { PbrGeometry, PbrMap, PbrMesh, PbrRenderer, PbrScene, PbrShadow, PbrSkin } from '../light'
 import type { DepthPass } from './resources'
+import type { AtlasLighting } from './shaders'
 import { linearDepth } from '../cinema/shaders'
 import { checkSpot, invalidPbr } from './geometry'
 import { createMorphStreams, posedCenter } from './morph'
@@ -57,14 +58,28 @@ function checkStreams(data: Float32Array[], size: number, count: number) {
   }
 }
 
-function checkShadow({ light, bias = 0.0015, filter = 'pcf' }: PbrShadow) {
-  if ((light !== 'directional' && light !== 'spot') || !Number.isFinite(bias) || (filter !== 'pcf' && filter !== 'hard')) {
+export function checkShadowSettings({ bias = 0.0015, filter = 'pcf' }: Pick<PbrShadow, 'bias' | 'filter'>) {
+  if (!Number.isFinite(bias) || (filter !== 'pcf' && filter !== 'hard')) {
     invalidPbr('Invalid PBR shadow settings')
   }
 }
 
-/** 解析环境、多灯独立投影、透明涂层与 GPU 形变蒙皮。每盏灯按需占用一张阴影图。 */
-export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize = 512): AdvancedPbrRenderer {
+function checkShadow(shadow: PbrShadow) {
+  checkShadowSettings(shadow)
+  if (shadow.light !== 'directional' && shadow.light !== 'spot') {
+    invalidPbr('Invalid PBR shadow settings')
+  }
+}
+
+export interface ShadowAtlas {
+  uniforms: string[]
+  shader: AtlasLighting
+  project: (scene: PbrScene, viewport: Int32Array, view: Float32Array, depth: () => DepthPass, unit: number) => void
+  lights: (scene: PbrScene, uniforms: Record<string, WebGLUniformLocation>, unit: number) => void
+  dispose: () => void
+}
+
+export function createAdvancedPass(gl: WebGLRenderingContext, shadowSize: number, atlas?: ShadowAtlas): AdvancedPbrRenderer {
   const slots = gl.getParameter(gl.MAX_VERTEX_ATTRIBS) as number
   const units = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number
   const vectors = gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) as number
@@ -84,10 +99,17 @@ export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize 
   const morphLimit = Math.min(4, Math.floor((slots - 5 - skinSlots) / 2))
   const morphs = createMorphStreams(gl, resources, 5 + skinSlots, morphLimit)
   const morphLocations = new Map<WebGLProgram, WebGLUniformLocation>()
-  const clearcoatMaps = units >= 11 && vectors >= 20
-  const firstUnit = clearcoatMaps ? 11 : 8
+  // 图集独占一个采样器、四个级联矩阵和灯光参数，普通路径不为它预留资源。
+  const available = vectors - (atlas ? 26 : 0)
+  const atlasUnits = atlas ? 1 : 0
+  if (atlas && (units < 9 || available < 20)) {
+    invalidPbr('PBR shadow atlas requires 9 texture units and 46 fragment uniform vectors')
+  }
+  const clearcoatMaps = units >= 11 + atlasUnits && available >= 20
+  const atlasUnit = clearcoatMaps ? 11 : 8
+  const firstUnit = atlasUnit + atlasUnits
   // 每盏灯一张阴影图、四列投影矩阵、四行灯光参数，另留一行采样器。
-  const extraLightLimit = Math.max(0, Math.min(4, units - firstUnit, Math.floor((vectors - 20) / 9)))
+  const extraLightLimit = Math.max(0, Math.min(4, units - firstUnit, Math.floor((available - 20) / 9)))
   const streams = new Map<PbrGeometry, Streams>()
   const locations = new Map<WebGLProgram, WebGLUniformLocation>()
   let depth: DepthPass | undefined
@@ -182,7 +204,7 @@ export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize 
   }
 
   const midpoint = { x: 0, y: 0, z: 0 }
-  const { vertex, color, fragment } = advancedShaders(jointLimit, eight, morphLimit, attributes, clearcoatMaps, extraLightLimit)
+  const { vertex, color, fragment } = advancedShaders(jointLimit, eight, morphLimit, attributes, clearcoatMaps, extraLightLimit, atlas?.shader)
   const advanced = {
     vertex,
     color,
@@ -194,7 +216,7 @@ export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize 
     shadow: undefined as PbrShadow | undefined,
     spot: undefined as PbrShadow | undefined,
   }
-  const optional: string[] = []
+  const optional: string[] = atlas?.uniforms ?? []
   if (clearcoatMaps || extraLightLimit) {
     optional.push('uDetails')
   }
@@ -218,6 +240,7 @@ export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize 
   let previousCount = 0
 
   function project(scene: PbrScene, viewport: Int32Array) {
+    atlas?.project(scene, viewport, pass.view, pass.shadowDepth, atlasUnit)
     if (!advanced.shadow) {
       pass.releaseShadow(4)
     }
@@ -247,6 +270,7 @@ export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize 
 
   function lights(scene: PbrScene) {
     bindAnalytic(gl, u, scene)
+    atlas?.lights(scene, u, atlasUnit)
     gl.uniform1i(u.uSpotMap, advanced.spot ? 5 : 0)
     gl.uniformMatrix4fv(u.uSpotProjection, false, advanced.spotView)
     for (let i = 0; i < previousCount; i++) {
@@ -293,6 +317,9 @@ export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize 
       map(u.uCoatNormal!, 10, clearcoatNormalMap)
     }
     const receive = mesh.receiveShadow !== false
+    if (atlas) {
+      gl.uniform1i(u.uReceiveAtlas!, Number(receive))
+    }
     if (clearcoatMaps || extraLightLimit) {
       gl.uniform4f(u.uDetails!, Number(!!clearcoatMap), Number(!!clearcoatRoughnessMap), clearcoatNormalMap ? clearcoatNormalScale : 0, receive ? count : -count)
     }
@@ -385,6 +412,7 @@ export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize 
       morphLocations.clear()
       morphs.dispose()
       lastProgram = undefined
+      atlas?.dispose()
       pass.dispose()
       if (depth) {
         gl.deleteProgram(depth.program)
@@ -392,4 +420,9 @@ export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize 
       }
     },
   }
+}
+
+/** 解析环境、多灯独立投影、透明涂层与 GPU 形变蒙皮。每盏灯按需占用一张阴影图。 */
+export function createAdvancedPbrRenderer(gl: WebGLRenderingContext, shadowSize = 512): AdvancedPbrRenderer {
+  return createAdvancedPass(gl, shadowSize)
 }

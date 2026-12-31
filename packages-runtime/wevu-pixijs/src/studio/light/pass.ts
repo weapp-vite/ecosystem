@@ -113,9 +113,12 @@ export function createLightPass<T extends string>(
     delete targets[unit]
   }
 
+  function shadowDepth() {
+    return depth ??= resources.createDepth(depthFragment(), advanced)
+  }
+
   function drawShadow(scene: Omit<PbrScene, 'environment'>, viewport: Int32Array, shadow: PbrShadow, projection: Float32Array, unit: number, source: Pick<PbrScene, 'directional' | 'spot'> = scene) {
     writeShadowProjection(projection, source, shadow)
-    depth ??= resources.createDepth(depthFragment(), advanced)
     const framebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING)
     const read = savedReadBuffer(gl)
     try {
@@ -128,7 +131,7 @@ export function createLightPass<T extends string>(
       gl.viewport(0, 0, shadowSize, shadowSize)
       gl.clearColor(1, 1, 1, 1)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-      depth.draw(scene.meshes, projection, true)
+      shadowDepth().draw(scene.meshes, projection, true, targets[unit]!.map)
     }
     finally {
       restoreBuffers(gl, framebuffer, read)
@@ -300,5 +303,5 @@ export function createLightPass<T extends string>(
     }
     gl.deleteProgram(program)
   }
-  return { render, resources, dispose, program, uniforms: u, prepare, view, drawShadow, releaseShadow }
+  return { render, resources, dispose, program, uniforms: u, prepare, view, drawShadow, releaseShadow, shadowDepth }
 }

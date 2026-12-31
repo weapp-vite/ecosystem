@@ -163,6 +163,19 @@ for (let i = 1; i <= 25; i += 8) {
 }
 assert.deepEqual(corners, new Set(['1,1', '-1,1', '1,-1', '-1,-1']))
 
+// 初始无自旋，偏心碰撞的面心冲量才会产生角速度。首尾两个角点随后依次
+// 施加无反弹冲量（6/55、36/275）；跳过末点、调换顺序或复用恢复系数都会改变结果。
+for (const module of [kernel, large]) {
+  const world = createWasmDenseWorld3D(new WebAssembly.Instance(module), { iterations: 1 })
+  const box = { halfSize: [1, 1, 1], restitution: 0.25, friction: 0 }
+  world.add({ ...box, position: [0, 0, 0], mass: 0 })
+  const moving = world.add({ ...box, position: [2, -1, 0], velocity: [-3, 0, 0] })
+  world.advance(1 / 60)
+  assert.ok(Math.abs(moving.velocity[0] + 9 / 275) < 1e-12)
+  assert.ok(Math.abs(moving.angularVelocity[1] - 9 / 275) < 1e-12)
+  assert.ok(Math.abs(moving.angularVelocity[2] + 45 / 22) < 1e-12)
+}
+
 // 旋转盒的角顶在另一盒的面上。交换左右后，最浅面分别来自 A、B；
 // 同时反转局部轴，调试法线仍须从右指向左，修正量须沿面法线推出动态盒。
 for (const side of [-1, 1]) {

@@ -4,10 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { createCinemaTarget } from './cinema'
 import { createPbrMesh, createPbrRenderer } from './light'
 import { createAdvancedPbrRenderer } from './light/advanced'
+import { createShadowPbrRenderer } from './light/shadows'
 import { createSkyMap, createSkyRenderer } from './sky'
 
 // 只模拟外部 GL 资源和绑定。像素效果由真实 WebGL 验收，不在这里复写着色器算法。
-function context(attributeLimit = 16) {
+function context(attributeLimit = 16, vectors = 16, textureUnits = 16) {
   const live = new Set<object>()
   const attachments = new Map<object, object>()
   const external = { draw: {}, read: {}, buffer: {}, texture: {}, viewport: [7, 2, 64, 48] }
@@ -43,6 +44,7 @@ function context(attributeLimit = 16) {
     MAX_FRAGMENT_UNIFORM_VECTORS: 9,
     MAX_VERTEX_ATTRIBS: 10,
     MAX_VERTEX_UNIFORM_VECTORS: 11,
+    MAX_TEXTURE_IMAGE_UNITS: 12,
     TEXTURE0: 0,
     getParameter: (key: number) => {
       switch (key) {
@@ -51,9 +53,10 @@ function context(attributeLimit = 16) {
         case 5: return state.buffer
         case 6: return state.texture
         case 7: return new Int32Array(state.viewport)
-        case 9: return 16
+        case 9: return vectors
         case 10: return attributeLimit
         case 11: return 128
+        case 12: return textureUnits
         default: return 2048
       }
     },
@@ -83,6 +86,7 @@ function context(attributeLimit = 16) {
     },
     activeTexture: (index: number) => { unit = index },
     framebufferTexture2D: (_: number, _slot: number, _target: number, value: object) => attachments.set(state.draw, value),
+    getFramebufferAttachmentParameter: () => attachments.get(state.draw),
     checkFramebufferStatus: vi.fn(() => 8),
     getProgramParameter: () => true,
     getShaderParameter: () => true,
@@ -327,6 +331,64 @@ describe('advanced PBR', () => {
     const target = createCinemaTarget(gl, 64, 48)
     expect(() => target.capture(input)).toThrow(/advanced PBR/)
     target.dispose()
+    expect(live.size).toBe(0)
+  })
+})
+
+describe('PBR shadow atlas', () => {
+  const directional = { direction: [1, -1, 0], color: [1, 1, 1] } as const
+  const point = { position: [1, 2, 3], color: [4, 5, 6], shadow: { near: 0.1, far: 10 } } as const
+  const cascades = { splits: [3, 6, 12, 24] }
+
+  it('rejects unsupported hardware, invalid splits and oversized layouts before drawing a partial frame', () => {
+    expect(() => createShadowPbrRenderer(context(16, 45).gl)).toThrow(/uniform/)
+    expect(() => createShadowPbrRenderer(context(16, 64, 8).gl)).toThrow(/texture units/)
+    const { gl, outputs, writes, live } = context(16, 64)
+    const renderer = createShadowPbrRenderer(gl, 600)
+    const input = { ...scene(), directional }
+    for (const splits of [[3], [3, 2], [3, 3 + 1e-9], [3, 1001], [1, 2, 3, 4, 5]]) {
+      expect(() => renderer.render({ ...input, cascades: { splits } })).toThrow(/cascade/)
+    }
+    expect(() => renderer.render({ ...input, cascades, point })).toThrow(/size limit/)
+    expect(() => renderer.render({ ...input, point: { ...point, shadow: { near: 1, far: 1 } } })).toThrow(/near/)
+    expect(outputs).toHaveLength(0)
+    expect(writes).toHaveLength(0)
+    renderer.render({ ...input, point })
+    expect(outputs).toHaveLength(1)
+    renderer.dispose()
+    expect(live.size).toBe(0)
+  })
+
+  it('recovers from sampling its own mask attachment, reuses one atlas and releases it when disabled', () => {
+    const { gl, live, external, state, writes, outputs, inputs } = context(16, 64)
+    const renderer = createShadowPbrRenderer(gl, 128)
+    const input = { ...scene(), directional, cascades, point }
+    const actor = input.meshes[0]!
+    actor.geometry.uvs = new Float32Array(6)
+    actor.material = {
+      alphaMode: 'MASK',
+      baseColorMap: {
+        width: 1,
+        height: 1,
+        sampleTexture: gl => gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME),
+      },
+    }
+    expect(() => renderer.render(input)).toThrow(/feedback/)
+    expect(state.draw).toBe(external.draw)
+    expect(state.read).toBe(external.read)
+    expect(state.viewport).toEqual(external.viewport)
+    expect(outputs).toHaveLength(0)
+    actor.material = {}
+    renderer.render(input)
+    const texture = writes[0]!
+    expect(inputs).toContain(texture)
+    renderer.render(input)
+    expect(new Set(writes).size).toBe(1)
+    expect(live.has(texture)).toBe(true)
+    renderer.render(scene())
+    expect(live.has(texture)).toBe(false)
+    renderer.render(input)
+    renderer.dispose()
     expect(live.size).toBe(0)
   })
 })

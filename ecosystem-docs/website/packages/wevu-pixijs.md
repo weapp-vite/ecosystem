@@ -145,5 +145,5 @@ pnpm --filter wevu-graphics-games dev:web --mode fleet
 - 独立使用 `@wevu/pixijs/2d`、`@wevu/pixijs/3d` 或 `@wevu/pixijs/game` 不要求安装 `wevu`。根入口用于 Wevu 普通页面，默认支持微信、抖音的节点式 Canvas、支付宝 Canvas 2D 和 H5／App WebView 的 DOM Canvas。
 - 六个小游戏入口不代表六个普通小程序页面都有同步画布。小红书、百度和京东普通页面若能取得兼容节点，可通过 `useGraphicsPage({ resolveCanvas })` 提供画布和布局；旧式异步绘图上下文不能直接传入。
 - 3D 基于 WebGL 1。`@wevu/pixijs/3d` 提供 `createShader3D`、`createMaterial3D` 和 `createLitMaterial3D`，可选环境光、方向光和最多四个点光源。默认不启用光照。小程序建议复用材质，按真机性能控制点光数量和画布分辨率。用法见[材质与灯光](https://github.com/weapp-vite/ecosystem/tree/main/packages-runtime/wevu-pixijs#3d-着色器材质和灯光)。
-- [图形工作台](https://github.com/weapp-vite/ecosystem/tree/main/apps/wevu-graphics-particles) 用 `pnpm --filter wevu-graphics-particles build:studio` 构建。`studio?unit=swarm` 展示合批，`studio?unit=hangar` 展示角色与阴影，`lab/index` 对照矢量图版、图层合成、形变材质和粒子与刚体双向作用。浏览器专属的 WebGPU 后端不代表小程序可以使用 WebGPU。
+- [图形工作台](https://github.com/weapp-vite/ecosystem/tree/main/apps/wevu-graphics-particles) 用 `pnpm --filter wevu-graphics-particles build:studio` 构建。`studio?unit=swarm` 展示合批，`studio?unit=hangar` 展示角色与阴影，`lab/index` 对照矢量图版、图层合成、形变材质和粒子与刚体双向作用。「进阶实验」可对比显存预算、连续碰撞、角色降级、阴影、屏幕空间后处理和服装联动，编解码器从独立分包按需载入。浏览器专属的 WebGPU 后端不代表小程序可以使用 WebGPU。
 - 各宿主当前验收范围不同：非微信小游戏入口目前主要经由构建产物与 Chromium 宿主模拟回归，`startXiaohongshuGame` 为试验入口；真机与目标平台 IDE 仍需按各平台官方规范单独验收。

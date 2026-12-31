@@ -8,6 +8,10 @@ import { characterRig } from './character/rig'
 import { appendCycles, compose, mixRotation, rigid } from './character/rigid'
 
 export type { CharacterNode3D, RootMotion3D }
+export { createFullBodyIK3D, createRetarget3D } from './character/body'
+export type { BodyGoal3D, BodyIKOptions3D } from './character/body'
+export { createGarment3D } from './character/garment'
+export type { GarmentOptions3D } from './character/garment'
 export { withGltfMorphs } from './character/morph'
 export { withSparseGltf } from './sparseGltf'
 

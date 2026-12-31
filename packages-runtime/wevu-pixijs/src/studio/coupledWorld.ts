@@ -7,12 +7,18 @@ import { jointWorld } from '../3d/joints'
 import { set } from '../3d/rigidMath'
 import { vector } from '../3d/rigidWorld'
 import { fluid } from './particles/fluid'
+import { particleGrid } from './particles/grid'
 import { cloth, softBody } from './particles/solids'
 
+export type CoupledWorldOptions3D = RotatingWorldOptions3D & {
+  /** 启用不同粒子组之间的球形接触，默认关闭。组内仍只求解原有约束或流体力。 */
+  particleCollisions?: boolean
+}
+
 export interface ParticleContactOptions3D {
-  /** 粒子与刚体接触的球半径，独立于流体的邻域半径。 */
+  /** 粒子与刚体或其他组粒子接触的球半径，独立于流体的邻域半径。 */
   radius: number
-  /** 非负摩擦系数，默认 0。与刚体取几何平均；恢复系数取两者较小值。 */
+  /** 非负摩擦系数，默认 0。与接触对象取几何平均；恢复系数取两者较小值。 */
   friction?: number
 }
 
@@ -28,12 +34,19 @@ interface Group {
 
 type Initial = Pick<Rotating, 'position' | 'rotation' | 'velocity' | 'angularVelocity'>
 
+function bindParticle({ sphere, system }: Group, index: number) {
+  sphere.position = system.positions[index]!
+  sphere.velocity = system.velocities[index]!
+  sphere.inverse = system.weights[index]!
+  return sphere
+}
+
 /**
  * 旋转刚体、关节和粒子共用固定步。粒子默认继承世界重力（默认零），也可单独指定。
- * 每步先求解各组内部约束，再交替求解粒子与刚体、关节及刚体间接触。
- * 使用离散检测，不在不同粒子组之间求解接触；高速运动请减小 step。
+ * 每步先求解各组内部约束，再交替求解可选的跨组接触、粒子与刚体、关节及刚体间接触。
+ * 粒子只在顶点球上做离散检测，不覆盖网格面；高速运动请减小 step。
  */
-export function createCoupledWorld3D(options: RotatingWorldOptions3D = {}) {
+export function createCoupledWorld3D(options: CoupledWorldOptions3D = {}) {
   const dt = options.step ?? 1 / 60
   const gravity = vector(options.gravity ?? [0, 0, 0])
   const initial = new Map<RotatingBody3D, Initial>()
@@ -42,6 +55,9 @@ export function createCoupledWorld3D(options: RotatingWorldOptions3D = {}) {
   const low: XYZ = [0, 0, 0]
   const high: XYZ = [0, 0, 0]
   const stats = { candidatePairs: 0, contacts: 0 }
+  const pairStats = { candidatePairs: 0, contacts: 0 }
+  const { particleCollisions } = options
+  let solvePairs: ((pass: number) => boolean) | undefined
 
   const { world, state } = jointWorld(options, {
     begin() {
@@ -51,11 +67,11 @@ export function createCoupledWorld3D(options: RotatingWorldOptions3D = {}) {
       return groups.length > 0
     },
     solve(pass) {
+      let changed = solvePairs?.(pass) ?? false
       if (!world.size) {
-        return false
+        return changed
       }
       const { member, detect, solver, hit } = state
-      let changed = false
       for (let g = 0; g < groups.length; g++) {
         const { system, sphere } = groups[g]!
         const r = sphere.radius * (1 + 1e-12)
@@ -68,9 +84,7 @@ export function createCoupledWorld3D(options: RotatingWorldOptions3D = {}) {
           if (!candidates.length) {
             continue
           }
-          sphere.position = p
-          sphere.velocity = system.velocities[i]!
-          sphere.inverse = system.weights[i]!
+          bindParticle(groups[g]!, i)
           for (let j = 0; j < candidates.length; j++) {
             const body = member(candidates[j]!)
             if (!sphere.inverse && !body.inverse) {
@@ -108,16 +122,99 @@ export function createCoupledWorld3D(options: RotatingWorldOptions3D = {}) {
     },
   })
 
+  function createPairSolver() {
+    // 仅在成员变动后重建连续区间和位置引用；格宽覆盖任意两粒的半径和及窄相相切容差。
+    const positions: XYZ[] = []
+    const owners: { group: Group, start: number }[] = []
+    let radius = 0
+    for (const group of groups) {
+      const owner = { group, start: positions.length }
+      radius = Math.max(radius, group.sphere.radius)
+      for (const p of group.system.positions) {
+        positions.push(p)
+        owners.push(owner)
+      }
+    }
+    const grid = particleGrid(positions, 2 * radius * (1 + 1e-12))
+    const { detect, solver, hit } = state
+    let first = false
+    let changed = false
+
+    function visit(i: number, j: number) {
+      const left = owners[i]!
+      const right = owners[j]!
+      const ia = i - left.start
+      const ib = j - right.start
+      const a = bindParticle(left.group, ia)
+      const b = bindParticle(right.group, ib)
+      if (!a.inverse && !b.inverse) {
+        return
+      }
+      const depth = detect(a, b, hit)
+      if (first) {
+        pairStats.candidatePairs++
+        pairStats.contacts += Number(depth >= 0)
+      }
+      if (depth < 0) {
+        return
+      }
+      // 两球心恰好重合时，沿来向分开；相对静止时保留窄相的确定性法线。
+      if (a.position[0] === b.position[0] && a.position[1] === b.position[1] && a.position[2] === b.position[2]) {
+        const x = b.velocity[0] - a.velocity[0]
+        const y = b.velocity[1] - a.velocity[1]
+        const z = b.velocity[2] - a.velocity[2]
+        const speed = Math.hypot(x, y, z)
+        if (speed) {
+          set(hit.normal, x / speed, y / speed, z / speed)
+        }
+      }
+      // 两个代理的转动惯量倒数均为零；复用世界的反弹阈值、摩擦与质量加权修正。
+      if (solver.solve(a, b, hit, depth)) {
+        changed = true
+        a.angularMomentum.fill(0)
+        b.angularMomentum.fill(0)
+        if (a.inverse) {
+          left.group.system.limit?.(ia)
+        }
+        if (b.inverse) {
+          right.group.system.limit?.(ib)
+        }
+      }
+    }
+
+    return (pass: number) => {
+      changed = false
+      first = !pass
+      grid.rebuild()
+      let start = 0
+      for (let g = 0; g < groups.length - 1; g++) {
+        const end = start + groups[g]!.system.positions.length
+        grid.pairs(visit, start, end)
+        start = end
+      }
+      return changed
+    }
+  }
+
   function attach<O extends ParticleOptions3D, T extends object>(input: O & ParticleContactOptions3D, build: (options: O, dt: number) => ParticleState<T>) {
     // 每组复用一个无自转的球形接触代理，不加入刚体索引。质量倒数按粒子是否固定切换。
     const sphere = state.create({ position: [0, 0, 0], mass: 0, radius: input.radius, friction: input.friction ?? 0, restitution: input.restitution ?? 0 })
     const system = build({ ...input, gravity: input.gravity ?? gravity }, dt)
     groups.push({ system, sphere })
+    solvePairs = undefined
     return system.view
   }
 
-  function advance(seconds: number) {
+  function resetParticleStats() {
     stats.candidatePairs = stats.contacts = 0
+    pairStats.candidatePairs = pairStats.contacts = 0
+  }
+
+  function advance(seconds: number) {
+    if (particleCollisions && groups.length > 1) {
+      solvePairs ??= createPairSolver()
+    }
+    resetParticleStats()
     return world.advance(seconds)
   }
 
@@ -127,6 +224,8 @@ export function createCoupledWorld3D(options: RotatingWorldOptions3D = {}) {
     get jointCount() { return world.jointCount },
     /** 本次 advance 各子步首轮的粒子与刚体候选对和接触数，不重复统计迭代。 */
     particleStats: stats as Readonly<typeof stats>,
+    /** 本次 advance 各子步首轮的跨组粒子候选对和接触数，不含双固定点。 */
+    particlePairStats: pairStats as Readonly<typeof pairStats>,
     advance,
     add(input: RotatingBodyOptions3D) {
       const body = world.add(input)
@@ -158,13 +257,14 @@ export function createCoupledWorld3D(options: RotatingWorldOptions3D = {}) {
         return false
       }
       groups.splice(index, 1)
+      solvePairs = undefined
       return true
     },
     /** 原位恢复现有成员的初始状态和时钟，保留关节，不恢复已移除的成员。 */
     reset() {
       world.resetClock()
       state.resetStats()
-      stats.candidatePairs = stats.contacts = 0
+      resetParticleStats()
       for (const [body, rest] of initial) {
         const b = state.member(body, true)
         vector(rest.position, b.position)
@@ -182,8 +282,9 @@ export function createCoupledWorld3D(options: RotatingWorldOptions3D = {}) {
     },
     clear() {
       groups.length = 0
+      solvePairs = undefined
       initial.clear()
-      stats.candidatePairs = stats.contacts = 0
+      resetParticleStats()
       world.clear()
     },
   }

@@ -8,7 +8,7 @@ import { frameDrivers, realtimeFrames } from './scheduling'
 
 definePageJson({ navigationBarTitleText: '万体联合压测', navigationBarTextStyle: 'black' })
 const info = wx.getDeviceInfo()
-const device = `${info.platform} · ${info.model} · ${info.system} · SDK ${wx.getAppBaseInfo?.().SDKVersion ?? '未知'}`
+const device = `P19 · ${info.platform} · ${info.model} · ${info.system} · SDK ${wx.getAppBaseInfo?.().SDKVersion ?? '未知'}`
 const title = ref('准备画布')
 const detail = ref('')
 const result = ref('')
@@ -146,7 +146,7 @@ function run(canvas: WechatMiniprogram.Canvas) {
   }
 }
 const legend = `Date.now 墙钟，单位 ms。Hz = 预热后新快照提交数 / 实际秒数，非屏幕刷新率。帧间隔、往返：P50/P95/P99/最大值。慢帧 > 33.3 ms。
-Worker 为施力至快照打包完成的整步耗时，通信排队估算为往返减 Worker（最低为零），两步在途时包含等待上一步求解，不含收包后等待绘制。等绘制为本快照收包至开始绘制的时间。最长帧各项取自同一快照；预取与绘制可重叠，不可相加。
+连续超预算只统计采样期内相邻物理步，不含预热。Worker 为施力至快照打包完成的整步耗时，通信排队估算为往返减 Worker（最低为零），两步在途时包含等待上一步求解，不含收包后等待绘制。等绘制为本快照收包至开始绘制的时间。最长帧各项取自同一快照；预取与绘制可重叠，不可相加。
 实时节拍以 60 Hz 为目标，不补画丢失的时段。耐久要求每段 ≥59 Hz，帧间隔 P99 <20 ms、慢帧率 <0.1%。短测不判耐久。
 与 ?baseline=1 同场景、同施力和求解轮数；纯位姿关闭接触调试、分段计时和差分。请在同一设备上用相同时长比较整步与提交率，差值不代表单独求解的提速。`
 function backToStudio() {

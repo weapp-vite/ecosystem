@@ -3,7 +3,7 @@ import { onHide, onLoad, onReady, onShow, onUnload, ref } from 'wevu'
 import { useCanvasBounds } from '../canvasBounds'
 import { frameDrivers } from '../scheduling'
 
-export function useStudio(modules: Showcase[], slugs: string[], route = 'studio') {
+export function useStudio(modules: (Showcase | string)[], slugs: string[], route = 'studio') {
   const heading = ref('')
   const unit = ref(0)
   const action = ref(0)
@@ -13,6 +13,7 @@ export function useStudio(modules: Showcase[], slugs: string[], route = 'studio'
   const playing = ref(false)
   const clock = ref('0.00 s')
   const dragAction = ref(-1)
+  let scene: Showcase | undefined
   let frame: StudioFrame | undefined
   let node: WechatMiniprogram.Canvas | undefined
   let cancel: (() => void) | undefined
@@ -112,7 +113,8 @@ export function useStudio(modules: Showcase[], slugs: string[], route = 'studio'
     if (i === unit.value) {
       return
     }
-    const url = typeof i === 'string' ? `/${i}` : `/${route}?unit=${slugs[i]}`
+    const target = typeof i === 'number' ? modules[i] : undefined
+    const url = typeof i === 'string' ? `/${i}` : `/${typeof target === 'string' ? target : route}?unit=${slugs[i]}`
     pause()
     wx.redirectTo({ url, fail: error => message.value = error.errMsg })
   }
@@ -120,7 +122,7 @@ export function useStudio(modules: Showcase[], slugs: string[], route = 'studio'
     try {
       canvas.width = 384
       canvas.height = 288
-      const result = modules[unit.value]!.create(canvas)
+      const result = scene!.create(canvas)
       const next = 'then' in result ? await result : result
       if (id !== token) {
         next.dispose()
@@ -141,7 +143,7 @@ export function useStudio(modules: Showcase[], slugs: string[], route = 'studio'
     }
   }
   function load() {
-    if (!visible || !ready || frame) {
+    if (!visible || !ready || !scene || frame) {
       return
     }
     const id = ++token
@@ -158,7 +160,14 @@ export function useStudio(modules: Showcase[], slugs: string[], route = 'studio'
   }
   onLoad((query) => {
     unit.value = Math.max(0, slugs.indexOf(String(query?.unit)))
-    const scene = modules[unit.value]!
+    const selectedModule = modules[unit.value]!
+    if (typeof selectedModule === 'string') {
+      // 旧收藏链接仍可带模式、采样时间和自动播放进入独立解码分包。
+      const args = ['unit', 'action', 'time', 'play'].filter(k => query?.[k] !== undefined).map(k => `${k}=${encodeURIComponent(String(query![k]))}`)
+      wx.redirectTo({ url: `/${selectedModule}?${args.join('&')}`, fail: error => message.value = error.errMsg })
+      return
+    }
+    scene = selectedModule
     heading.value = scene.title
     options.value = scene.actions
     kind.value = scene.kind

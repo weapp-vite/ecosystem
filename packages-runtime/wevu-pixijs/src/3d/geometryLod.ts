@@ -1,6 +1,8 @@
 import type { PbrGeometry, PbrMesh, PbrVector } from '../studio/light'
 import type { Camera3D } from './types'
 import { checkGeometry, createBoundsCache } from '../studio/light/geometry'
+import { posedCenter } from '../studio/light/morph'
+import { animatedTranslations } from './adaptiveBounds'
 import { NEAR, writeModel, writeViewProjection } from './matrices'
 
 export interface GeometryLodLevel {
@@ -9,13 +11,15 @@ export interface GeometryLodLevel {
   geometry: PbrGeometry
   /** 蒙皮网格仅在沿用原位置数组时可省略；换顶点后必须提供对应的关节和权重。 */
   skin?: PbrMesh['skin']
+  /** 形变网格换顶点时须提供对应目标和权重；仅换索引时沿用第 0 级。 */
+  morph?: PbrMesh['morph']
 }
 
 export interface GeometryLodEntry {
   /** 原始网格就是第 0 级；不提供降级几何时仅参与空间裁剪。 */
   mesh: PbrMesh
   levels?: readonly GeometryLodLevel[]
-  /** 覆盖所有级别的局部包围盒。蒙皮网格必须指定，且需覆盖蒙皮后的动作范围。 */
+  /** 覆盖所有级别的局部包围盒。省略时自动跟随蒙皮、形变和动态几何；提供后跳过逐顶点计算。 */
   bounds?: { min: PbrVector, max: PbrVector }
 }
 
@@ -302,6 +306,15 @@ export function simplifyPbrGeometry(geometry: PbrGeometry, cells: number): PbrGe
   return { ...geometry, indices: reduced }
 }
 
+function setTier(draw: PbrMesh, mesh: PbrMesh, tier: GeometryLodLevel) {
+  draw.geometry = tier.geometry
+  draw.skin = tier.skin ?? mesh.skin
+  draw.morph = tier.morph ?? mesh.morph
+  if (tier.geometry.positions === mesh.geometry.positions && mesh.geometry.dynamicVersion !== undefined) {
+    tier.geometry.dynamicVersion = mesh.geometry.dynamicVersion
+  }
+}
+
 function select(leaf: Leaf, pixels: number, h: number) {
   const { entry: { levels, mesh }, draw, level } = leaf
   let next = 0
@@ -317,9 +330,7 @@ function select(leaf: Leaf, pixels: number, h: number) {
   if (!next) {
     return mesh
   }
-  const tier = levels![next - 1]!
-  draw.geometry = tier.geometry
-  draw.skin = tier.skin ?? mesh.skin
+  setTier(draw, mesh, levels![next - 1]!)
   draw.position = mesh.position
   draw.rotation = mesh.rotation
   draw.scale = mesh.scale
@@ -357,6 +368,39 @@ export function createGeometryLod(entries: readonly GeometryLodEntry[], options:
   let leaves: Leaf[]
   let order: Uint32Array
   let root: Tree | undefined
+  let animated: number[]
+  const cache = createBoundsCache()
+  const pose = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 }
+
+  function updateBounds({ entry: { mesh, levels, bounds }, draw, local }: Leaf) {
+    if (bounds) {
+      return
+    }
+    local.fill(Infinity, 0, 3)
+    local.fill(-Infinity, 3)
+    for (let i = 0; i <= (levels?.length ?? 0); i++) {
+      if (i) {
+        const tier = levels![i - 1]!
+        // 简化器仅替换索引，不必为每级重复执行相同的形变。
+        if (tier.geometry.positions === mesh.geometry.positions && !tier.skin && !tier.morph) {
+          continue
+        }
+        setTier(draw, mesh, tier)
+      }
+      const part = i ? draw : mesh
+      const deformed = part.skin || part.morph
+      if (deformed) {
+        posedCenter(part, pose)
+      }
+      const b = deformed ? pose : cache.get(part.geometry)
+      local[0] = Math.min(local[0]!, b.x - b.dx)
+      local[1] = Math.min(local[1]!, b.y - b.dy)
+      local[2] = Math.min(local[2]!, b.z - b.dz)
+      local[3] = Math.max(local[3]!, b.x + b.dx)
+      local[4] = Math.max(local[4]!, b.y + b.dy)
+      local[5] = Math.max(local[5]!, b.z + b.dz)
+    }
+  }
 
   function reset() {
     stats.visitedNodes = stats.testedMeshes = stats.visible = stats.triangles = stats.sourceTriangles = 0
@@ -365,16 +409,14 @@ export function createGeometryLod(entries: readonly GeometryLodEntry[], options:
 
   /** 更换网格、几何、蒙皮或层级后重建；重建也会清除滞回历史。 */
   function rebuild(next: readonly GeometryLodEntry[] = entries) {
-    const cache = createBoundsCache()
+    const moving: number[] = []
     const checked = new Set<PbrGeometry>()
     const indices = new Uint32Array(next.length)
     let count = 1
     const items = next.map((entry, index) => {
-      const { mesh, levels, bounds } = entry
-      if (mesh.skin && !bounds) {
-        throw new RangeError('Skinned geometry LOD requires local animation bounds')
-      }
-      const local = new Float64Array([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity])
+      const { mesh, levels } = entry
+      const local = new Float64Array(6)
+      let dynamic = !!(mesh.skin || mesh.morph || animatedTranslations.has(mesh))
       let threshold = Infinity
       const length = levels?.length ?? 0
       count = Math.max(count, length + 1)
@@ -389,6 +431,7 @@ export function createGeometryLod(entries: readonly GeometryLodEntry[], options:
         }
         if (!checked.has(geometry)) {
           checkGeometry(geometry)
+          cache.release(geometry)
           checked.add(geometry)
         }
         const skin = tier?.skin ?? (geometry.positions === mesh.geometry.positions ? mesh.skin : undefined)
@@ -398,17 +441,21 @@ export function createGeometryLod(entries: readonly GeometryLodEntry[], options:
           || (extra && (skin?.joints1?.length !== size || skin?.weights1?.length !== size))) {
           throw new RangeError('Incompatible geometry LOD skin')
         }
-        if (!bounds) {
-          const b = cache.get(geometry)
-          local[0] = Math.min(local[0]!, b.x - b.dx)
-          local[1] = Math.min(local[1]!, b.y - b.dy)
-          local[2] = Math.min(local[2]!, b.z - b.dz)
-          local[3] = Math.max(local[3]!, b.x + b.dx)
-          local[4] = Math.max(local[4]!, b.y + b.dy)
-          local[5] = Math.max(local[5]!, b.z + b.dz)
+        const morph = tier?.morph ?? (geometry.positions === mesh.geometry.positions ? mesh.morph : undefined)
+        if (!!morph !== !!mesh.morph || (morph && (morph.targets.length !== morph.weights.length
+          || morph.targets.some(t => (t.positions && t.positions.length !== geometry.positions.length)
+            || (t.normals && t.normals.length !== geometry.positions.length))))) {
+          throw new RangeError('Incompatible geometry LOD morph')
+        }
+        if (geometry.dynamicVersion !== undefined) {
+          dynamic = true
         }
       }
+      if (dynamic) {
+        moving.push(index)
+      }
       const leaf = { entry, index, local, level: -1, draw: length ? { ...mesh } : mesh, box: new Float64Array(6) }
+      updateBounds(leaf)
       transform(leaf, model)
       indices[index] = index
       return leaf
@@ -416,6 +463,7 @@ export function createGeometryLod(entries: readonly GeometryLodEntry[], options:
     root = items.length ? buildTree(items, indices) : undefined
     entries = next
     leaves = items
+    animated = moving
     order = indices
     meshes.length = 0
     stats.total = items.length
@@ -429,6 +477,7 @@ export function createGeometryLod(entries: readonly GeometryLodEntry[], options:
     if (!leaf) {
       throw new RangeError('Invalid geometry LOD entry index')
     }
+    updateBounds(leaf)
     transform(leaf, model)
     for (let node = leaf.parent; node; node = node.parent) {
       refit(node)
@@ -477,6 +526,9 @@ export function createGeometryLod(entries: readonly GeometryLodEntry[], options:
       }
     }
     reset()
+    for (const index of animated) {
+      markDirty(index)
+    }
     if (root) {
       visit(root)
     }

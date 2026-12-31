@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { loadAdaptiveGltfPbrCharacter } from './adaptiveCharacter'
+import { createGeometryLod } from './geometryLod'
 import { loadGltfPbrScene } from './gltfPbr'
 import { loadGltfPbrCharacter } from './gltfPbrCharacter'
 
@@ -209,6 +211,112 @@ it('splits eight influences in expanded face order and retires shared geometry a
   character.release({ release: value => retired.push(value) })
   expect(new Set(retired)).toEqual(resources)
   expect(retired).toHaveLength(resources.size)
+})
+
+it('falls back per primitive, preserving eight-way expanded influences, shared resources and the original draw order', async () => {
+  const { doc, options } = fixture()
+  const actor = await loadAdaptiveGltfPbrCharacter(doc, { jointLimit: 2, influenceLimit: 4, morphLimit: 0 }, options)
+  const indexed = actor.meshes[0]!
+  const flat = actor.meshes[1]!
+  const translated = actor.meshes[3]!
+  const { geometry } = flat
+  expect(actor.cpuMeshes).toBe(2)
+  expect(indexed.skin!.matrices.length).toBe(32)
+  expect(flat.skin).toBeUndefined()
+  expect(actor.meshes[6]!.geometry).toBe(geometry)
+  expect(geometry.positions[1]).toBeCloseTo(1)
+  const camera = { position: [0, 0, 10], target: [0, 0, 0] } as const
+  const lod = createGeometryLod([{ mesh: flat }, { mesh: translated }])
+  expect(lod.query(camera, 300, 300)).toEqual([flat, translated])
+  expect(actor.sample([{ clip: 0, time: 1, loop: false }])).toBe(actor.meshes)
+  expect(geometry.positions[0]).toBeCloseTo((64 * 4 + 191 * 11) / 255)
+  expect(geometry.positions[1]).toBeCloseTo((64 - 191 * 4) / 255)
+  expect(lod.query(camera, 300, 300)).toEqual([])
+  actor.sample([])
+  expect(lod.query(camera, 300, 300)).toEqual([flat, translated])
+  expect(geometry.positions[1]).toBeCloseTo(1)
+  const resources = new Set<unknown>(actor.meshes.map(part => part.geometry))
+  resources.add(flat.material.baseColorMap)
+  flat.geometry = indexed.geometry
+  const retired: unknown[] = []
+  actor.release({ release: value => retired.push(value) })
+  expect(new Set(retired)).toEqual(resources)
+  expect(retired).toHaveLength(resources.size)
+})
+
+it('morphs in bind space before skinning and transforms normals and tangents through a mirrored parent basis', async () => {
+  const { doc, options, POSITION } = fixture()
+  const prop = doc.meshes[1]!.primitives[0]!
+  const source = {
+    ...doc,
+    materials: [{ ...doc.materials[0], normalTexture: { index: 0 } }],
+    meshes: [
+      doc.meshes[0],
+      { weights: [1], primitives: [{ ...prop, targets: [{ POSITION, NORMAL: POSITION }] }] },
+    ],
+  }
+  const limits = { jointLimit: 2, influenceLimit: 8, morphLimit: 0 } as const
+  const actor = await loadAdaptiveGltfPbrCharacter(source, limits, options)
+  const propMesh = actor.meshes[2]!
+  const mirror = actor.meshes[4]!
+  expect(actor.cpuMeshes).toBe(3)
+  expect(propMesh.skin).toBeUndefined()
+  expect(propMesh.morph).toBeUndefined()
+  expect(propMesh.geometry.positions[3]).toBeCloseTo(3)
+  expect(propMesh.geometry.positions[4]).toBeCloseTo(2)
+  expect(mirror.geometry.positions[3]).toBe(4)
+  expect(mirror.geometry.normals[3]).toBeCloseTo(-1 / Math.sqrt(5))
+  expect(mirror.geometry.normals[5]).toBeCloseTo(2 / Math.sqrt(5))
+  expect(mirror.geometry.tangents!.slice(4, 8)).toEqual(new Float32Array([-2, 0, 0, -1]))
+  const { positions, normals, tangents } = propMesh.geometry
+  const version = mirror.geometry.dynamicVersion
+  propMesh.position[0] = 9
+  actor.sample([{ clip: 'turn', time: 1, loop: false }])
+  expect(mirror.geometry.dynamicVersion).toBe(version)
+  expect(propMesh.geometry.positions).toBe(positions)
+  expect(propMesh.geometry.normals).toBe(normals)
+  expect(propMesh.geometry.tangents).toBe(tangents)
+  expect(positions[3]).toBeCloseTo(10)
+  expect(positions[4]).toBeCloseTo(-1)
+  expect(normals[3]).toBeCloseTo(-Math.SQRT1_2)
+  expect(normals[5]).toBeCloseTo(Math.SQRT1_2)
+  expect(propMesh.position[0]).toBe(9)
+  const gpu = await loadAdaptiveGltfPbrCharacter(source, { ...limits, morphLimit: 1 }, options)
+  expect(gpu.cpuMeshes).toBe(0)
+  expect(gpu.meshes[2]!.morph!.weights).toEqual([1])
+  expect(gpu.meshes[2]!.geometry.positions[3]).toBe(1)
+})
+
+it('uses the complete palette on CPU when joint capacity is short and keeps independent morph weights for instances', async () => {
+  const { doc, options, POSITION } = fixture()
+  const time = doc.animations[0]!.samplers[0]!.input
+  const actor = await loadAdaptiveGltfPbrCharacter({
+    ...doc,
+    animations: [...doc.animations, {
+      channels: [{ sampler: 0, target: { node: 0, path: 'weights' } }],
+      samplers: [{ input: time, output: time }],
+    }],
+    nodes: doc.nodes.map((node, i) => i === 0 ? { ...node, weights: [1] } : node),
+    meshes: [
+      { primitives: doc.meshes[0]!.primitives.map(p => ({ ...p, targets: [{ POSITION }] })) },
+      doc.meshes[1],
+    ],
+  }, { jointLimit: 1, influenceLimit: 8, morphLimit: 1 }, options)
+  expect(actor.cpuMeshes).toBe(4)
+  const indexed = actor.meshes[0]!
+  const copy = actor.meshes[5]!
+  expect(indexed.geometry.indices).toBe(copy.geometry.indices)
+  expect(indexed.geometry.uvs).toBe(copy.geometry.uvs)
+  expect(indexed.geometry.positions[3]).toBeCloseTo(2)
+  expect(copy.geometry.positions[3]).toBeCloseTo(1)
+  actor.sample([{ clip: 1, time: 0.5 }])
+  expect(indexed.geometry.positions[3]).toBeCloseTo(1.5)
+  expect(copy.geometry.positions[3]).toBeCloseTo(1)
+  actor.sample([{ clip: 0, time: 1, loop: false }])
+  expect(indexed.geometry.positions[3]).toBeCloseTo(6)
+  expect(copy.geometry.positions[3]).toBeCloseTo(5)
+  expect(actor.meshes[1]!.geometry.positions[0]).toBeCloseTo((64 * 4 + 191 * 10) / 255)
+  expect(actor.meshes[6]!.geometry.positions[0]).toBeCloseTo((64 * 4 + 191 * 11) / 255)
 })
 
 it('validates every skin using shared geometry and isolates failed loads from later attempts', async () => {

@@ -109,6 +109,139 @@ it('steps cloth, tetrahedra and fluid on one custom clock, including the fluid t
   }
 })
 
+it('transfers normal and friction impulses between free vertices while a pinned corner reflects a soft body', () => {
+  const w = createCoupledWorld3D({ particleCollisions: true })
+  const cloth = w.addCloth({
+    radius: 0.13,
+    friction: 0.16,
+    restitution: 0.8,
+    columns: 2,
+    positions: [zero, [4, 0, 0], [0, 4, 0], [4, 4, 0]],
+    pinned: [2],
+  })
+  const f = w.addFluid({ ...drop, radius: 0.07, friction: 0.25, restitution: 0.5, positions: [[-0.24, -2 * dt, 0]] })
+  const soft = w.addSoftBody({
+    radius: 0.07,
+    damping: 0,
+    restitution: 1,
+    positions: [[0.24, 4, 0], [1.24, 4, 0], [0.24, 5, 0], [0.24, 4, 1]],
+    tetrahedra: [[0, 1, 2, 3]],
+  })
+  f.impulse([3, 2, 0])
+  soft.impulse([-3, 0, 0])
+  w.advance(dt)
+  // 法向冲量 3 × (1 + 0.5) / 2；切向冲量受几何平均摩擦系数 0.2 限制。
+  expect(f.velocities[0]![0]).toBeCloseTo(0.75, 10)
+  expect(f.velocities[0]![1]).toBeCloseTo(1.55, 10)
+  expect(cloth.velocities[0]![0]).toBeCloseTo(2.25, 10)
+  expect(cloth.velocities[0]![1]).toBeCloseTo(0.45, 10)
+  expect(f.positions[0]![0]).toBeCloseTo(-0.195, 10)
+  expect(cloth.positions[0]![0]).toBeCloseTo(0.005, 10)
+  expect(cloth.positions[2]).toEqual([0, 4, 0])
+  expect(cloth.velocities[2]).toEqual(zero)
+  expect(soft.positions[0]![0]).toBeCloseTo(0.2, 10)
+  expect(soft.velocities[0]![0]).toBeCloseTo(2.4, 10)
+  expect(soft.volume).toBeCloseTo(0.99 / 6, 10)
+  expect(w.particlePairStats.contacts).toBe(2)
+  expect(w.particleStats.contacts).toBe(0)
+})
+
+it('resolves coincident centres along the incoming direction and replays only attached groups', () => {
+  const w = createCoupledWorld3D({ particleCollisions: true })
+  const material = { ...drop, restitution: 1 }
+  const a = w.addFluid({ ...material, positions: [[0, -3 * dt, 0]] })
+  const b = w.addFluid({ ...material, positions: [zero] })
+  const point = a.positions[0]!
+  for (let replay = 0; replay < 2; replay++) {
+    a.impulse([0, 3, 0])
+    w.advance(dt)
+    expect(point[1]).toBeCloseTo(-0.1, 10)
+    expect(b.positions[0]![1]).toBeCloseTo(0.1, 10)
+    expect(a.velocities[0]).toEqual(zero)
+    expect(b.velocities[0]).toEqual([0, 3, 0])
+    expect(w.particlePairStats.contacts).toBe(1)
+    w.reset()
+    expect(point).toEqual([0, -3 * dt, 0])
+    expect(w.particlePairStats.contacts).toBe(0)
+  }
+  expect(w.removeParticles(b)).toBe(true)
+  a.impulse([0, 3, 0])
+  w.advance(dt)
+  expect(point).toEqual(zero)
+  expect(a.velocities[0]).toEqual([0, 3, 0])
+  expect(w.particlePairStats.contacts).toBe(0)
+  const c = w.addFluid({ ...material, radius: 0.6, positions: [[0, 0.7, 0]] })
+  w.advance(dt)
+  expect(c.velocities[0]).toEqual([0, 3, 0])
+  expect(b.velocities[0]).toEqual(zero)
+  w.clear()
+  w.advance(dt)
+  expect(c.positions[0]![1]).toBeCloseTo(0.725, 10)
+  expect(w.particlePairStats.candidatePairs).toBe(0)
+})
+
+it('limits contact corrections before refreshing fluid density, without colliding members of the same group', () => {
+  const w = createCoupledWorld3D({ particleCollisions: true })
+  const f = w.addFluid({
+    ...drop,
+    positions: [zero, [0.05, 0.16, 0]],
+    bounds: { min: [-1, -1, 0], max: [0.05, 1, 0] },
+    stiffness: 0,
+  })
+  w.addCloth({ radius: 0.1, columns: 2, positions: [[-0.1, 0, 0], [2, 0, 0], [-0.1, 2, 0], [2, 2, 0]], pinned: [0] })
+  w.advance(dt)
+  expect(f.positions[0]).toEqual([0.05, 0, 0])
+  expect(f.positions[1]).toEqual([0.05, 0.16, 0])
+  expect(f.densities[0]).toBeCloseTo(1 + 0.84 ** 2, 10)
+})
+
+it('skips overlapping fixed vertices and separates a resting free vertex without injecting velocity', () => {
+  const w = createCoupledWorld3D({ particleCollisions: true })
+  const cloth = w.addCloth({ radius: 0.1, columns: 2, positions: [zero, [1, 0, 0], [0, 1, 0], [1, 1, 0]], pinned: [0, 1] })
+  const soft = w.addSoftBody({ radius: 0.1, positions: [zero, [1, 0, 0], [0, -1, 0], [0, 0, 1]], tetrahedra: [[0, 1, 2, 3]], pinned: [0] })
+  w.advance(dt)
+  expect(soft.positions[0]).toEqual(zero)
+  expect(cloth.positions[0]).toEqual(zero)
+  expect(cloth.positions[1]).toEqual([1, 0, 0])
+  const [x, y, z] = soft.positions[1]!
+  expect(Math.hypot(x - 1, y, z)).toBeCloseTo(0.2, 10)
+  expect(soft.velocities[1]).toEqual(zero)
+  expect(w.particlePairStats.contacts).toBe(1)
+})
+
+it('iterates across group and rigid contacts in one substep even when all bodies initially sleep', () => {
+  const w = createCoupledWorld3D({ particleCollisions: true, iterations: 24, sleep: { delay: dt } })
+  const body = w.add({ radius: 0.1, position: zero })
+  w.advance(dt)
+  expect(body.sleeping).toBe(true)
+  const a = w.addFluid({ ...drop, positions: [[-0.44, 0, 0]] })
+  const b = w.addFluid({ ...drop, positions: [[-0.2, 0, 0]] })
+  a.impulse([3, 0, 0])
+  w.advance(dt)
+  for (const v of [a.velocities[0]!, b.velocities[0]!, body.velocity]) {
+    expect(v[0]).toBeCloseTo(1, 9)
+  }
+  expect(w.particlePairStats.contacts).toBe(1)
+  expect(w.particleStats.contacts).toBe(1)
+})
+
+it('prunes distant pairs across negative cell boundaries and keeps inter-group collisions opt-in', () => {
+  const material = { ...drop, restitution: 1 }
+  const positions = Array.from({ length: 64 }, (_, i) => [(i - 32) * 2, 0, 0] as const)
+  for (const options of [{}, { particleCollisions: true }]) {
+    const w = createCoupledWorld3D(options)
+    const a = w.addFluid({ ...material, positions: positions.map(([x]) => [x - 0.24, 0, 0]) })
+    const b = w.addFluid({ ...material, positions })
+    a.impulse([3, 0, 0])
+    w.advance(dt)
+    const hits = options.particleCollisions ? positions.length : 0
+    expect(w.particlePairStats).toEqual({ contacts: hits, candidatePairs: hits })
+    for (const velocity of b.velocities) {
+      expect(velocity[0]).toBeCloseTo(options.particleCollisions ? 3 : 0, 10)
+    }
+  }
+})
+
 it('keeps soft vertices inside bounds when a static sphere displaces them, and detaches groups and bodies safely across resets', () => {
   const w = createCoupledWorld3D()
   const obstacle = w.add({ position: [-0.3, 0, 0], radius: 0.4, mass: 0 })

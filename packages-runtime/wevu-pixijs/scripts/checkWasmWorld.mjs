@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createGridRigidWorld2D } from '@wevu/pixijs/physics'
+import { createGridRigidWorld2D, rotatingCcd2D } from '@wevu/pixijs/physics'
 import { createPhysicsFrameBudget, createPhysicsWasmLoader, createWasmRigidWorld2D } from '@wevu/pixijs/physics-wasm'
 
 const binary = await readFile(new URL('../native/assets/physics.wasm', import.meta.url))
@@ -416,4 +416,20 @@ await lifecycle(createGridRigidWorld2D)
 await lifecycle(native)
 for (const count of [500, 1000, 1500, 2000, 3000, 5000]) {
   await wall360(count)
+}
+
+{
+  let loads = 0
+  const settings = { rotatingCcd: rotatingCcd2D, load: () => {
+    loads++
+    return load()
+  } }
+  await assert.rejects(createWasmRigidWorld2D({ ...settings, fallback: false }), /Rotating CCD/)
+  const world = await createWasmRigidWorld2D(settings)
+  assert.equal(world.backend, 'ts')
+  assert.equal(loads, 0)
+  const bar = world.add({ shape: 'box', width: 10, height: 0.2, x: 0, y: 0, angularVelocity: 60 * Math.PI, bullet: true, restitution: 1 })
+  world.add({ shape: 'circle', x: 0, y: 4, radius: 0.25, mass: 0 })
+  world.advance(dt)
+  assert.ok(bar.angularVelocity < 59 * Math.PI)
 }

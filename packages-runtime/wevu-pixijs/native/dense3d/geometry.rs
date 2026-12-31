@@ -311,7 +311,9 @@ pub(super) fn collide(a: &Body, b: &Body, hit: &mut Contact) -> f64 {
     )
 }
 
-#[inline(never)]
+// 大内核在扫掠循环内直接短路分离对；小内核和关节内核优先控制体积。
+#[cfg_attr(feature = "large", inline(always))]
+#[cfg_attr(not(feature = "large"), inline(never))]
 pub(super) fn boxes(
     a: &Body,
     b: &Body,

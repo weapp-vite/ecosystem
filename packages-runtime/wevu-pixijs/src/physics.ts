@@ -1,3 +1,4 @@
+export { rotatingCcd2D } from './2d/rigidRotation'
 export * from './2d/rigidWorld'
 export { createDenseWorld3D } from './3d/denseWorld'
 export { createInterpolatedRigidBatch3D } from './3d/interpolatedRigidBatch'

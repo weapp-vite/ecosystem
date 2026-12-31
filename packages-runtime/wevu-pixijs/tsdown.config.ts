@@ -7,7 +7,7 @@ import ts from 'typescript'
 // JS 压缩器不处理 GLSL。只缩短内置 PBR 管线私有的 a*/v*/u* 绑定，
 // 宿主绑定、跨阶段变量和 shader 共享稳定的名字；不经过用户材质。
 const binding = /\b[avu][A-Z]\w*\b/g
-const shaders = ['light', 'sky', 'cinema'].map(dir => readFileSync(new URL(`./src/studio/${dir}/shaders.ts`, import.meta.url), 'utf8')).join('\n')
+const shaders = ['light/shaders', 'sky/shaders', 'cinema/shaders', 'screenSpaceShaders'].map(path => readFileSync(new URL(`./src/studio/${path}.ts`, import.meta.url), 'utf8')).join('\n')
 const fields = new Map<string, string>()
 for (const name of new Set(shaders.match(binding))) {
   fields.set(name, `Z${fields.size.toString(36)}`)
@@ -52,6 +52,10 @@ export default defineConfig({
   inputOptions: {
     transform: {
       inject: {
+        'Math.fround': [intrinsic, 'fround'],
+        'Math.hypot': [intrinsic, 'hypot'],
+        'Math.min': [intrinsic, 'min'],
+        'Math.round': [intrinsic, 'round'],
         'Number.isFinite': [intrinsic, 'isFinite'],
         'Number.isSafeInteger': [intrinsic, 'isSafeInteger'],
         'Number.isInteger': [intrinsic, 'isInteger'],
@@ -61,10 +65,10 @@ export default defineConfig({
   plugins: [{
     name: 'compact-studio-glsl',
     transform(source, id) {
-      if (!/[/\\]studio[/\\](?:light|sky|cinema)(?:[/\\](?:advanced|pass|resources|composer|shaders))?\.ts$/.test(id)) {
+      if (!/[/\\]studio[/\\](?:light|sky|cinema|screenSpace|screenSpaceShaders)(?:[/\\](?:advanced|pass|resources|composer|shaders|shadows))?\.ts$/.test(id)) {
         return
       }
-      const shader = id.endsWith('shaders.ts')
+      const shader = /[sS]haders\.ts$/.test(id)
       const file = ts.createSourceFile(id, source, ts.ScriptTarget.Latest, true)
       const output = new MagicString(source)
       function visit(node: ts.Node) {

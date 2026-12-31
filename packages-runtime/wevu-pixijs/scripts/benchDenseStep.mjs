@@ -9,14 +9,21 @@ const [, , baseline, candidate = new URL('../native/assets/dense3d-large.wasm', 
 assert.ok(baseline, 'Usage: node scripts/benchDenseStep.mjs before.wasm [after.wasm]')
 const count = 10000
 const warmup = 8
-const samples = 19
+const samples = 40
 const rounds = 4
+
+// 仅计执行 WASM 的当前线程，避免把后台编译线程或其他任务的抢占算作求解开销。
+function cpuUs() {
+  const { user, system } = process.threadCpuUsage()
+  return user + system
+}
 
 function scene(path) {
   const instance = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(path)))
   const kernel = instance.exports
   const { world } = denseScene(count, options => createWasmDenseWorld3D(instance, options))
   const pose = world.instanceStream(6, 'pose')
+  assert.equal(world.size, count + 6)
   const { buffer } = kernel.memory
   assert.equal(buffer.byteLength, 4 * 1024 * 1024)
   assert.throws(() => kernel.memory.grow(1), RangeError)
@@ -25,10 +32,10 @@ function scene(path) {
   const hits = world.contactCounts(true)
   const points = world.contactPoints(true)
   const diagnostic = typeof kernel.probeRound === 'function'
-  const times = { step: [], solve: [] }
+  const times = { stepWall: [], solveWall: [], stepCpu: [], solveCpu: [] }
   if (diagnostic) {
     for (let i = 1; i <= rounds; i++) {
-      times[`round${i}`] = []
+      times[`round${i}Wall`] = []
     }
   }
   function advance(step, x, y, z) {
@@ -38,8 +45,10 @@ function scene(path) {
       world.contactPoints(false)
     }
     let status = 0
+    const startCpu = cpuUs()
     const start = performance.now()
     const integrated = kernel.profileIntegrate(1 / 60, x, y, z, 1)
+    const beginCpu = cpuUs()
     const begin = performance.now()
     if (diagnostic) {
       for (let i = 1; i <= rounds; i++) {
@@ -48,7 +57,7 @@ function scene(path) {
         const end = performance.now()
         assert.equal(changed, 1)
         if (step >= warmup) {
-          times[`round${i}`].push(end - previous)
+          times[`round${i}Wall`].push((end - previous) * 1000)
         }
       }
     }
@@ -56,17 +65,22 @@ function scene(path) {
       status = kernel.profileSolve(rounds)
     }
     const solved = performance.now()
+    const solvedCpu = cpuUs()
     kernel.profilePack()
     const finish = performance.now()
+    const finishCpu = cpuUs()
     assert.equal(integrated, 0)
     assert.equal(status, 0)
     assert.ok(stats[0] > 0 && stats[1] >= stats[0])
     if (step >= warmup) {
-      times.step.push(finish - start)
-      times.solve.push(solved - begin)
+      times.stepWall.push((finish - start) * 1000)
+      times.solveWall.push((solved - begin) * 1000)
+      times.stepCpu.push(finishCpu - startCpu)
+      times.solveCpu.push(solvedCpu - beginCpu)
     }
   }
-  return { advance, bodies, stats, pose, hits, points, diagnostic, times }
+  const bytes = view => new Uint8Array(buffer, view.byteOffset, view.byteLength)
+  return { advance, bodies, stats, pose: bytes(pose), hits, points, pointBytes: bytes(points), diagnostic, times }
 }
 
 const before = scene(baseline)
@@ -90,7 +104,7 @@ for (let step = 0; step < samples + warmup; step++) {
   if (step < warmup) {
     assert.ok(before.points[0] > 0)
     assert.deepEqual(after.hits, before.hits, `Step ${step + 1}: contact counts`)
-    assert.deepEqual(after.points, before.points, `Step ${step + 1}: contact order and manifolds`)
+    assert.deepEqual(after.pointBytes, before.pointBytes, `Step ${step + 1}: contact order and manifolds`)
   }
   else {
     contacts += before.stats[0]
@@ -100,12 +114,13 @@ for (let step = 0; step < samples + warmup; step++) {
 
 function range(values) {
   values.sort((a, b) => a - b)
-  return [values[0], values[samples >> 1], values.at(-1)].map(n => Number(n.toFixed(2)))
+  const at = p => values[Math.ceil(p * values.length) - 1]
+  return [at(0.5), at(0.95)].map(n => Number(n.toFixed(2)))
 }
 console.log({ node: process.version, diagnostic: before.diagnostic, count, warmup, samples, rounds, contacts, candidates })
-console.log('min / median / max')
+console.log('p50 / p95')
 for (const [stage, times] of Object.entries(before.times)) {
   const updated = after.times[stage]
   const savings = times.map((n, i) => (1 - updated[i] / n) * 100)
-  console.log(stage, { beforeUs: range(times.map(n => n * 1000)), afterUs: range(updated.map(n => n * 1000)), savedPercent: range(savings) })
+  console.log(stage, { beforeUs: range(times), afterUs: range(updated), pairedP50SavedPercent: range(savings)[0] })
 }

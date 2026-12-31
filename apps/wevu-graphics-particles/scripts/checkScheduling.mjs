@@ -1368,6 +1368,7 @@ test('lean endurance bounds lookahead, isolates warmup and counts the pending ta
   assert.match(report, /通信排队 10\.00 .* Worker 165\.00 \(整步，不拆分\) · 页面提交 3\.00/)
   assert.match(report, /原始位姿 · 280000 B\/步/)
   assert.match(report, /Worker 超 16\.67 ms 4\/4/)
+  assert.match(report, /Worker 超预算 16\/16 · 最长连续 16 步/)
   assert.doesNotMatch(report, /求解 0|缓冲峰值 0/)
   assert.throws(() => present(200, 0), /步号/)
 })
