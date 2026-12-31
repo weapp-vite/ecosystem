@@ -4,11 +4,11 @@ const DEFAULT_POSITION = [0, 0, 5] as const
 const DEFAULT_TARGET = [0, 0, 0] as const
 export const NEAR = 0.1
 export const FAR = 1000
-export const FOCAL_LENGTH = 1 / Math.tan(Math.PI / 6)
-const DEPTH_SCALE = (FAR + NEAR) / (NEAR - FAR)
-const DEPTH_OFFSET = (2 * FAR * NEAR) / (NEAR - FAR)
+// 60° 垂直视角：1 / Math.tan(Math.PI / 6)，保留原双精度投影系数。
+export const FOCAL_LENGTH = 1.7320508075688774
 
-export function writeViewProjection(out: Float32Array | Float64Array, aspect: number, camera?: Camera3D, depthAxis?: Float64Array): number {
+/** 缓存与输出矩阵一一对应。保存双精度眼点、视线、宽高比和长度，允许调用方原地编辑相机。 */
+export function writeViewProjection(out: Float32Array | Float64Array, aspect: number, camera?: Camera3D, depthAxis?: Float64Array, cache?: Float64Array): number {
   const eye = camera?.position ?? DEFAULT_POSITION
   const target = camera?.target ?? DEFAULT_TARGET
   const eyeX = eye[0]
@@ -17,15 +17,30 @@ export function writeViewProjection(out: Float32Array | Float64Array, aspect: nu
   let zx = eyeX - target[0]
   let zy = eyeY - target[1]
   let zz = eyeZ - target[2]
-  const length = Math.hypot(zx, zy, zz)
-  if (!(length > 0 && Number.isFinite(length))) {
-    throw new RangeError('Camera position and target must be finite and distinct')
-  }
   if (depthAxis) {
     // 排序只比较相对深度；保留未归一化的双精度方向，避免矩阵舍入打破等深。
     depthAxis[0] = -zx
     depthAxis[1] = -zy
     depthAxis[2] = -zz
+  }
+  if (cache && cache[7] && cache[6] === aspect
+    && cache[0] === eyeX && cache[1] === eyeY && cache[2] === eyeZ
+    && cache[3] === zx && cache[4] === zy && cache[5] === zz) {
+    return cache[7]
+  }
+  const length = Math.hypot(zx, zy, zz)
+  if (!(length > 0 && Number.isFinite(length))) {
+    throw new RangeError('Camera position and target must be finite and distinct')
+  }
+  if (cache) {
+    cache[0] = eyeX
+    cache[1] = eyeY
+    cache[2] = eyeZ
+    cache[3] = zx
+    cache[4] = zy
+    cache[5] = zz
+    cache[6] = aspect
+    cache[7] = length
   }
   const horizontal = Math.hypot(zx, zz)
   // Use world up × camera Z for camera X; use world X at the poles.
@@ -40,9 +55,10 @@ export function writeViewProjection(out: Float32Array | Float64Array, aspect: nu
   const tx = -(xx * eyeX + xz * eyeZ)
   const ty = -(yx * eyeX + yy * eyeY + yz * eyeZ)
   const tz = -(zx * eyeX + zy * eyeY + zz * eyeZ)
+  const DEPTH_SCALE = (FAR + NEAR) / (NEAR - FAR)
+  const DEPTH_OFFSET = (2 * FAR * NEAR) / (NEAR - FAR)
   const fx = FOCAL_LENGTH / aspect
   const fy = FOCAL_LENGTH
-
   // P × V, column-major (WebGL's uniform layout).
   out[0] = fx * xx
   out[1] = fy * yx
@@ -126,8 +142,9 @@ export function projectPoint(
   point: NonNullable<Camera3D['position']>,
   camera?: Camera3D,
   out?: ScreenPoint3D,
+  cache?: Float64Array,
 ): ScreenPoint3D | null {
-  const length = writeViewProjection(viewProjection, width / height, camera)
+  const length = writeViewProjection(viewProjection, width / height, camera, undefined, cache)
   const eye = camera?.position ?? DEFAULT_POSITION
   const target = camera?.target ?? DEFAULT_TARGET
   const x = point[0] - eye[0]

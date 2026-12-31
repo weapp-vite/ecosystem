@@ -8,7 +8,7 @@ import { createSpriteAnimation, loadSpriteAtlas, sliceSpriteSheet, Sprite2D } fr
 import { createAnimationSlot } from './animationSlot'
 import { createPinchGesture } from './gamePinch'
 import { createSwipeGesture } from './gameSwipe'
-import { createGraphicsPage } from './page'
+import { createGraphicsPage, createGraphicsPageLite } from './page'
 import { resolveGraphicsPageHost } from './pageCanvasHost'
 import { animateProgress } from './progressAnimation'
 
@@ -48,6 +48,208 @@ afterEach(() => {
 })
 
 type NativeRead = Parameters<ReturnType<NonNullable<MiniGameFileSystemHost['getFileSystemManager']>>['readFile']>[0]
+
+describe('page frame scheduling', () => {
+  it('redraws only dirty lite surfaces, including the terminal frame, and coalesces page requests', async () => {
+    vi.useFakeTimers()
+    let ready!: () => void
+    let unload!: () => void
+    const page = createGraphicsPageLite({
+      onReady: callback => ready = callback,
+      onUnload: callback => unload = callback,
+      onShow() {},
+      onHide() {},
+    }, {
+      resolveCanvas: () => ({
+        node: { width: 10, height: 10, getContext: () => null },
+        width: 10,
+        height: 10,
+        pixelRatio: 1,
+      }),
+    })
+    const moving = vi.fn()
+    const background = vi.fn()
+    let invalidate!: () => void
+    page.mount('#background', () => ({ resize() {}, render: background }), (_, clock) => {
+      invalidate = clock.invalidate
+    })
+    page.mount('#moving', () => ({ resize() {}, render: moving }), (_, clock) => {
+      clock.onFrame(() => false)
+    })
+    ready()
+    await Promise.resolve()
+    vi.advanceTimersByTime(16)
+    expect(moving).toHaveBeenCalledTimes(2)
+    expect(background).toHaveBeenCalledOnce()
+    invalidate()
+    invalidate()
+    vi.advanceTimersByTime(16)
+    expect(moving).toHaveBeenCalledTimes(2)
+    expect(background).toHaveBeenCalledTimes(2)
+    page.invalidate()
+    page.invalidate()
+    vi.advanceTimersByTime(16)
+    expect(moving).toHaveBeenCalledTimes(3)
+    expect(background).toHaveBeenCalledTimes(3)
+    expect(vi.getTimerCount()).toBe(0)
+    unload()
+    invalidate()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('shares one native frame, cancels handle zero on hide and stops on unload', () => {
+    const callbacks: FrameRequestCallback[] = []
+    const cancel = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => callbacks.push(cb) - 1)
+    vi.stubGlobal('cancelAnimationFrame', cancel)
+    const { page, fire } = fixture()
+    const update = vi.fn()
+    fire('ready')
+    page.onFrame(update)
+    page.invalidate()
+    fire('hide')
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(0)
+    fire('show')
+    callbacks[1]!(5000)
+    expect(update).toHaveBeenCalledExactlyOnceWith(0)
+    fire('unload')
+    expect(cancel).toHaveBeenLastCalledWith(2)
+    expect(callbacks).toHaveLength(3)
+  })
+
+  it('moves one pending page frame between drawable canvases and rejects retired callbacks', async () => {
+    function canvas() {
+      return {
+        width: 10,
+        height: 10,
+        getContext: () => null,
+        frames: [] as FrameRequestCallback[],
+        cancelled: [] as number[],
+        requestAnimationFrame(cb: FrameRequestCallback) { return this.frames.push(cb) - 1 },
+        cancelAnimationFrame(id: number) { this.cancelled.push(id) },
+      }
+    }
+    const global = canvas()
+    vi.stubGlobal('requestAnimationFrame', global.requestAnimationFrame.bind(global))
+    vi.stubGlobal('cancelAnimationFrame', global.cancelAnimationFrame.bind(global))
+    const first = canvas()
+    let second = canvas()
+    let width = 10
+    const { page, fire } = fixture(undefined, {
+      frameClock: 'canvas',
+      resolveCanvas: selector => ({
+        node: selector === '#a' ? first : second,
+        width: selector === '#a' ? width : 10,
+        height: 10,
+        pixelRatio: 1,
+      }),
+    })
+    const create = () => ({ resize() {}, render() {} })
+    page.mount('#a', create, () => {})
+    const layer = page.mount('#b', create, () => {})
+    const update = vi.fn()
+    page.onFrame(update)
+    fire('ready')
+    await Promise.resolve()
+    expect(global.cancelled).toEqual([0])
+    expect(second.frames).toHaveLength(0)
+    width = 0
+    fire('resize')
+    await Promise.resolve()
+    expect(first.cancelled).toEqual([0])
+    global.frames[0]!(1)
+    first.frames[0]!(2)
+    second.frames[0]!(3)
+    expect(update).toHaveBeenCalledExactlyOnceWith(0)
+    fire('hide')
+    expect(second.cancelled).toEqual([1])
+    fire('show')
+    await Promise.resolve()
+    second.frames[1]!(4)
+    const retired = second
+    second = canvas()
+    layer.remount()
+    await Promise.resolve()
+    expect(retired.cancelled).toEqual([1, 2])
+    expect(global.cancelled).toEqual([0, 1])
+    retired.frames[2]!(5)
+    second.frames[0]!(6)
+    expect(update.mock.calls).toEqual([[0], [0]])
+    fire('unload')
+    expect(second.cancelled).toEqual([1])
+    second.frames[1]!(7)
+    expect(update).toHaveBeenCalledTimes(2)
+  })
+
+  it('falls back when a canvas rejects a frame and ignores any late callback', async () => {
+    vi.useFakeTimers()
+    let late!: () => void
+    const { page, fire } = fixture(undefined, {
+      frameClock: 'canvas',
+      resolveCanvas: () => ({
+        node: {
+          width: 10,
+          height: 10,
+          getContext: () => null,
+          requestAnimationFrame(callback: () => void) {
+            late = callback
+            throw new Error('node clock unsupported')
+          },
+          cancelAnimationFrame() {},
+        },
+        width: 10,
+        height: 10,
+        pixelRatio: 1,
+      }),
+    })
+    page.mount('#canvas', () => ({ resize() {}, render() {} }), () => {})
+    fire('ready')
+    await Promise.resolve()
+    const update = vi.fn(() => false as const)
+    page.onFrame(update)
+    late()
+    expect(update).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(16)
+    expect(update).toHaveBeenCalledExactlyOnceWith(0)
+    fire('unload')
+  })
+
+  it('subtracts work from the fallback delay when native cancellation is unavailable', async () => {
+    vi.useFakeTimers()
+    const request = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', request)
+    vi.stubGlobal('cancelAnimationFrame', undefined)
+    let now = 0
+    vi.stubGlobal('performance', { now: () => now })
+    const { page, fire } = fixture(undefined, {
+      frameClock: 'canvas',
+      resolveCanvas: () => ({
+        node: { width: 10, height: 10, getContext: () => null, requestAnimationFrame: request },
+        width: 10,
+        height: 10,
+        pixelRatio: 1,
+      }),
+    })
+    page.mount('#canvas', () => ({ resize() {}, render() {} }), () => {})
+    fire('ready')
+    await Promise.resolve()
+    const deltas: number[] = []
+    page.onFrame((dt) => {
+      deltas.push(dt)
+      now += 6
+      if (deltas.length === 2) {
+        return false
+      }
+    })
+    vi.advanceTimersByTime(16)
+    now = 16
+    vi.advanceTimersByTime(10)
+    expect(deltas).toEqual([0, 0.016])
+    expect(request).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+    fire('unload')
+  })
+})
 
 describe('graphics page Canvas hosts', () => {
   it.each([

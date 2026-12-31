@@ -1,12 +1,27 @@
 import type { CanvasTarget, GraphicsSceneAssets, GraphicsTouchBinding, LoadAssetBundle, SceneSize, WeappCanvasNode, WeappCanvasSurface } from '@wevu/pixijs'
 import type { CanvasPath2D, ClipRect2D, Container2D, HitArea2D, HitFilter2D, HitTarget2D, Image2D, Node2D, Path2DNode, Point2D, RasterLayer2D, SpriteAnimation2D, SpriteAtlas2D, SpriteAtlasFrame2D, SpriteAtlasPack2D, SpriteFrame2D, SpriteFrameTrim2D, Text2D } from '@wevu/pixijs/2d'
 import type { BoxHit3D, Camera3D, CanvasRenderer3D, Mesh3D, PickProjectedOptions, Plane3D, Plane3DOptions, Renderer3D, Scene3D, ScreenPoint3D, WorldPlane3D } from '@wevu/pixijs/3d'
+import type { RenderTexture2D } from '@wevu/pixijs/effects'
 import type { CanvasCaptureTarget, CreateMiniGame, MiniGame, MiniGameAbortController, MiniGameAcceleration, MiniGameAccelerometerHost, MiniGameAssetByteRange, MiniGameAudioInterruptionHost, MiniGameDownloadProgress, MiniGameEntry, MiniGameFileSystemHost, MiniGameGamepads, MiniGameHost, MiniGameImageLoader, MiniGameMouseButtonEvent, MiniGameMouseMoveEvent, MiniGameTouchDetails, MiniGameViewport, MiniGameWheelEvent, OffscreenCanvasOptions, ResolveMiniGameLayout, SwipeDirection, ViewportContentRect } from '@wevu/pixijs/game'
 import * as graphicsRoot from '@wevu/pixijs'
-import { createRasterLayer2D, createRenderer2D, createSpriteAnimation, createSpriteAtlas, loadSpriteAtlas, Rect2D, sliceSpriteSheet, Sprite2D } from '@wevu/pixijs/2d'
-import { createBoxGeometry, createProjection3D, createRenderer3D, createScene3D } from '@wevu/pixijs/3d'
-import { animateProgress, captureCanvas, createAnimationSlot, createCubicBezierEasing, createDragGesture, createFixedStep, createFlickGesture, createGameAbortController, createKeyframeTrack, createPinchGesture, createStepsEasing, createSwipeGesture, createTapGesture, createVectorKeyframeTrack, getViewportContent, loopProgress, startAlipayGame, startBaiduGame, startContainerGame, startDouyinGame, startJdGame, startMiniGame, startWebGame, startXiaohongshuGame } from '@wevu/pixijs/game'
+import { createInstancedSpriteBatch2D, createParticleBatch2D, createRasterLayer2D, createRenderer2D, createSpriteAnimation, createSpriteAtlas, createSpriteBatch2D, loadSpriteAtlas, Rect2D, sliceSpriteSheet, Sprite2D } from '@wevu/pixijs/2d'
+import { createBoxGeometry, createLitMaterial3D, createMaterial3D, createMeshRenderer3D, createProjection3D, createRenderer3D, createScene3D, createShader3D } from '@wevu/pixijs/3d'
+import { withDracoGltf, withKtx2Gltf, withMeshoptGltf } from '@wevu/pixijs/codecs'
+import { loadDracoDecoder, loadMeshoptDecoder } from '@wevu/pixijs/decoders'
+import { createAdaptiveFilterQuality2D, createEffectRegion2D, createSdfText2D, createShaderFilter2D, createSpritePipeline2D, createWebGLRenderer2D } from '@wevu/pixijs/effects'
+import { animateProgress, captureCanvas, createAnimationSlot, createCubicBezierEasing, createDragGesture, createFixedStep, createFlickGesture, createGameAbortController, createKeyframeTrack, createPinchGesture, createStepsEasing, createSwipeGesture, createTapGesture, createVectorKeyframeTrack, getViewportContent, loopProgress, startAlipayGame, startBaiduGame, startContainerGame, startDouyinGame, startJdGame, startMiniGame, startMiniGameLite, startWebGame, startXiaohongshuGame } from '@wevu/pixijs/game'
+import { boneTexture, createAdvancedPbrRenderer, createCrowdLod, createGeometryLod, loadGltfAnimation, loadGltfCrowd, loadGltfPbrCharacter, loadGltfPbrScene, loadGltfScene, simplifyPbrGeometry, wasmAnimation } from '@wevu/pixijs/gltf'
+import { createPbrMesh, createRuntimeSnapshotQueue } from '@wevu/pixijs/studio'
+import { withGltfMorphs, withSparseGltf } from '@wevu/pixijs/studio/character'
+import { createCinemaTarget, createSkyRenderer } from '@wevu/pixijs/studio/graphics'
+import { createContactHeat3D, createPoseStreamDecoder3D, createPoseStreamEncoder3D, poseDeltaBytes3D } from '@wevu/pixijs/studio/simulation'
 import { expectAssignable, expectError, expectType } from 'tsd'
+
+const binaryFrame = createPoseStreamEncoder3D(new Float32Array(14)).encode()
+expectType<Float32Array<ArrayBuffer>>(createPoseStreamDecoder3D(2).decode(binaryFrame.data, binaryFrame.delta))
+expectType<number>(createRuntimeSnapshotQueue({ bytes: [56, poseDeltaBytes3D(2)], send: message => expectType<number>(message.seq) }).stats().bufferedBytes)
+expectError(createContactHeat3D({ count: 2, axis: 't', min: 0, max: 1 }))
+expectError(createPoseStreamEncoder3D(new Float64Array(14)))
 
 // @ts-expect-error 共享运行器不是公开 API，不能通过类型通配导出。
 export type { startHostedGame } from '@wevu/pixijs/game'
@@ -125,8 +140,39 @@ expectType<WeappCanvasNode | undefined>(weappOffscreen)
 expectError(createWeappOffscreenCanvas({ type: 'webgl2' }))
 if (weappOffscreen) {
   expectType<RasterLayer2D>(createRasterLayer2D(weappOffscreen))
+  const batch = createSpriteBatch2D(canvas, weappOffscreen, { capacity: 256 })
+  const accelerated = createInstancedSpriteBatch2D(canvas, weappOffscreen)
+  const particles = createParticleBatch2D(canvas, weappOffscreen, { capacity: 10 })
+  expectType<Float32Array>(particles.x)
+  expectType<void>(particles.commit(2, 1))
+  expectType<void>(particles.commitPositions())
+  expectType<void>(particles.setOrbit(0, 3, -2))
+  expectError(particles.setFrame(0, undefined, { width: '10' }))
+  expectError(particles.x = new Float32Array(10))
+  expectType<typeof batch>(accelerated)
+  expectType<'indexed' | 'instanced'>(accelerated.backend)
+  const item = batch.add({ x: 0, y: 0, width: 2, height: 2 })
+  expectType<boolean>(batch.release(item))
+  expectError(batch.add({ x: 0, y: 0 }))
+  expectError(createSpriteBatch2D(canvas, weappOffscreen, { capacity: '256' }))
   expectType<string>(weappOffscreen.createImage().src)
 }
+const pipeline = createSpritePipeline2D(canvas, { maxTextures: 4 })
+const layer = pipeline.createRenderTexture(80, 60)
+expectType<RenderTexture2D>(layer)
+const icon = pipeline.createTexture({ width: 1, height: 1, pixels: new Uint8Array(4) })
+expectType<number>(pipeline.render([pipeline.sprite(icon)], layer))
+expectType<number>(pipeline.apply(layer, [{ type: 'mask', texture: icon }]))
+const quality = createAdaptiveFilterQuality2D()
+const roi = createEffectRegion2D({ x: 1, y: 2, width: 9, height: 5 })
+expectType<1 | 0.5 | 0.25>(quality.sample(18))
+expectType<void>(pipeline.updateTexture(icon, roi))
+expectType<number>(pipeline.render([], layer, roi))
+expectType<number>(pipeline.apply(icon, [{ type: 'blur', radius: 8 }], layer, { scale: quality.scale, area: roi, dirty: roi }))
+expectType<number>(pipeline.filterPixels)
+expectError(pipeline.apply(icon, [], layer, { scale: 0.7 }))
+expectError(pipeline.render([], icon))
+expectError(pipeline.apply(layer, [{ type: 'outline', radius: 2 }]))
 const raster = createRasterLayer2D(canvas)
 expectType<RasterLayer2D>(createRasterLayer2D(canvas, { scaleMode: 'nearest' }))
 expectType<RasterLayer2D>(raster)
@@ -219,6 +265,82 @@ getWeappCanvas(wx.createSelectorQuery(), '#scene').then(({ node }) => {
   image.src = '/assets/icon.png'
 })
 
+const meshOnly = createMeshRenderer3D(canvas)
+expectError(wasmAnimation(() => 1))
+void loadGltfCrowd(meshOnly, {}, 7, { boneTexture, animation: wasmAnimation(async () => ({ exports: {} })) }).then((crowd) => {
+  expectType<'ts' | 'wasm'>(crowd.animationBackend)
+  expectType<'texture' | 'uniform' | 'mixed'>(crowd.paletteBackend)
+  expectType<number>(crowd.pack())
+  const lod = createCrowdLod(crowd, { radius: 2, medium: 5, far: 10 })
+  expectType<number>(lod.classify(undefined, 1).visible)
+  expectType<number>(lod.advance(0.01).evaluated)
+  expectError(createCrowdLod(crowd, { medium: 5, far: 10 }))
+  expectType<void>(crowd.actors[0]!.play(0, { fade: 0.2 }))
+  expectType<void>(meshOnly.render(crowd.meshes))
+  expectType<[number, number, number]>(crowd.actors[0]!.position)
+  expectError(crowd.actors[0]!.play({}, { fade: 0.2 }))
+})
+declare const webgl: WebGLRenderingContext
+const textAtlas = createSdfText2D(webgl, { A: { strokes: [[0, 2, 1, 0, 2, 2]], advance: 3 } }, { radius: 0.16 })
+expectType<number>(textAtlas.measure('A', 6))
+expectType<number>(textAtlas.draw('A', 4, 8, { scale: 6, alpha: 0.9, outline: 0.1, outlineColor: 0x112233 }))
+expectError(textAtlas.draw('A', 0, 0, { scale: 2, color: 'red' }))
+expectType<void>(textAtlas.dispose())
+const glowTexture = { width: 1, height: 1, pixels: new Uint8Array(4) }
+const glowingPbr = createPbrMesh({ positions: new Float32Array(9), uvs: new Float32Array(6), normals: new Float32Array(9) }, {
+  emissive: [0.8, 0.2, 0],
+  emissiveMap: glowTexture,
+  occlusionMap: glowTexture,
+  occlusionStrength: 0.6,
+})
+expectType<number | undefined>(glowingPbr.material.occlusionStrength)
+expectError(createPbrMesh(glowingPbr.geometry, { emissive: [0, 1] }))
+const mixedLighting = {
+  camera: { position: [0, 0, 5], target: [0, 0, 0] },
+  meshes: [],
+  environment: { sky: [0.7, 1, 1], horizon: [1, 1, 1], ground: [0.1, 0.2, 0.3] },
+  lights: [{ position: [2, 3, 4], color: [1, 0, 0] }],
+} as const
+expectType<void>(createCinemaTarget(webgl, 64, 64).capture(mixedLighting))
+expectType<void>(createSkyRenderer(webgl).render(mixedLighting))
+void loadGltfAnimation(meshOnly, withGltfMorphs(withSparseGltf({})), { skinning: 'auto' }).then((actor) => {
+  expectType<'cpu' | 'gpu'>(actor.skinning)
+  expectType<void>(actor.play(0, { fade: 0.25 }))
+})
+void loadGltfAnimation(meshOnly, {}).then((actor) => {
+  expectType<void>(actor.play('wave', { loop: false, speed: 1, fade: 0.3 }))
+  expectType<'gpu' | 'cpu'>(actor.skinning)
+  expectType<boolean>(actor.mixing)
+  expectError(actor.play(0, { fade: true }))
+  expectType<number>(actor.clips[0]!.duration)
+  expectError(actor.advance('1'))
+  expectError(actor.play(0, { speed: false }))
+})
+void loadGltfScene(meshOnly, {}, { resolveImage: async () => ({ width: 8, height: 8 }) }).then((imported) => {
+  expectType<Mesh3D[]>(imported.meshes)
+  expectType<Float32Array>(imported.nodes[0]!.worldMatrix)
+})
+expectError(loadGltfScene(meshOnly, {}, { resolveImage: () => 'not decoded' }))
+void loadGltfPbrScene({}, { resolveImage: async () => ({ width: 1, height: 1, pixels: new Uint8Array(4) }) }).then((scene) => {
+  expectType<Float32Array>(scene.meshes[0]!.geometry.positions)
+  expectType<number | undefined>(scene.meshes[0]!.material.normalScale)
+  expectType<'BLEND' | 'MASK' | 'OPAQUE' | undefined>(scene.meshes[0]!.material.alphaMode)
+  expectError(scene.meshes[0]!.material.alphaMode = 'ADD')
+  expectError(scene.meshes[0]!.material.metallicRoughnessMap = new Uint8Array(4))
+})
+expectError(loadGltfPbrScene({}, { resolveImage: () => ({ width: 5, height: 4 }) }))
+declare const moduleBytes: ArrayBuffer
+const initCodec = (imports: WebAssembly.Imports) => WebAssembly.instantiate(moduleBytes, imports)
+void loadMeshoptDecoder(initCodec).then(async (decoder) => {
+  const model = await withMeshoptGltf(moduleBytes, decoder)
+  const actor = await loadGltfAnimation(meshOnly, withKtx2Gltf(model, { resolveImage: () => new Uint8Array(16) }))
+  expectType<Mesh3D[]>(actor.meshes)
+  expectError(withKtx2Gltf(model, { resolveImage: () => ({ width: 32, height: 32 }) }))
+})
+void loadDracoDecoder(initCodec).then(decoder => loadGltfScene(meshOnly, withDracoGltf(moduleBytes, decoder)))
+expectType<Mesh3D>(meshOnly.createMesh(new Float32Array(18)))
+expectError(meshOnly.createPlane())
+expectError(createMeshRenderer3D(canvas, { transparentSort: 'back-to-front' }))
 const space = createRenderer3D(canvas)
 const mesh = space.createMesh(createBoxGeometry())
 expectType<Mesh3D>(mesh)
@@ -261,6 +383,13 @@ textured.texture = undefined
 textured.texture = nativeTexture
 expectError(space.createMesh(createBoxGeometry(), { texture: nativeTexture }))
 expectError(space.createBox({ texture: 'assets/roof.png' }))
+const lit = createLitMaterial3D({ ambient: [1, 1, 1] })
+expectType<Mesh3D>(space.createBox({ material: lit }))
+expectError(lit.setLights({ points: [{ position: [0, 0, 1], color: [1, 1, 1] }] }))
+const shader = createShader3D({ fragment: 'uniform float gain; vec3 shadeColor(vec3 c) { return gain * c; }' })
+expectType<Plane3D>(space.createPlane({ material: createMaterial3D(shader, { gain: 1 }) }))
+expectError(createMaterial3D(shader, { gain: '1' }))
+expectType<Mesh3D>(space.createMesh(createBoxGeometry(), { normals: new Float32Array(108), material: lit }))
 expectType<Mesh3D>(space.createMesh(createBoxGeometry(), { uvs: new Float32Array(72), texture: nativeTexture, alphaCutoff: 0.5 }))
 expectType<Mesh3D>(createScene3D(canvas).box({ texture: nativeTexture, alphaCutoff: 0.5 }))
 expectError(space.createMesh(createBoxGeometry(), { alphaCutoff: 0.5 }))
@@ -548,6 +677,21 @@ expectAssignable<typeof wevuPage>({
   refresh: page.refresh,
 })
 expectType<typeof page>(useGraphicsPage())
+expectType<typeof page>(useGraphicsPage({ frameClock: 'canvas' }))
+expectError(useGraphicsPage({ frameClock: 'timer' }))
+const liteSurface = graphicsRoot.useGraphicsPageLite().mount('#lite', createRenderer2D, (_, clock) => {
+  expectType<() => void>(clock.onFrame(() => false))
+  expectError(clock.loadImage('sprite.png'))
+})
+expectType<void>(liteSurface.remount())
+expectError(liteSurface.bindTouch({}))
+expectError(graphicsRoot.useGraphicsPageLite({ maxCachedImages: 2 }))
+expectType<() => void>(startMiniGameLite((_, context) => {
+  expectType<void>(context.invalidate())
+  expectError(context.playSound('start.mp3'))
+  return { resize() {}, frame() {} }
+}))
+expectError(startMiniGameLite(portableGame))
 expectType<() => void>(wevuPage.loop(500, progress => expectType<number>(progress)))
 expectType<SpriteAnimation2D>(createSpriteAnimation(atlasSprite, namedAtlas.animation('step'), { ticker: wevuPage }))
 expectType<SpriteAnimation2D>(createSpriteAnimation(framedPlane, namedAtlas.animation('step'), { ticker: wevuPage }))
@@ -863,3 +1007,21 @@ expectError(startMiniGame(() => ({
   resize: () => {},
   frame: () => {},
 })))
+
+const gpuTree = createWebGLRenderer2D(canvas, { maxTextures: 4 })
+expectType<Container2D>(gpuTree.stage)
+gpuTree.cache(gpuTree.stage.group())
+gpuTree.render([createShaderFilter2D({ fragment: 'vec4 shadeColor(vec4 src){return src;}', padding: 0 })])
+expectType<number>(gpuTree.stats.uploadedBytes)
+expectError(createShaderFilter2D({ fragment: 'x', uniforms: { amount: '1' } }))
+const advanced = createAdvancedPbrRenderer(canvas.getContext('webgl') as unknown as WebGLRenderingContext)
+expectType<4 | 8>(advanced.influenceLimit)
+void loadGltfPbrCharacter({}).then((actor) => {
+  actor.sample([{ clip: 0, time: 2 }])
+  actor.release(advanced)
+  const mesh = actor.meshes[0]!
+  const geometry = simplifyPbrGeometry(mesh.geometry, 4)
+  const lod = createGeometryLod([{ mesh, levels: [{ below: 32, geometry }] }])
+  expectType<number>(lod.stats.triangles)
+  expectError(lod.markDirty('0'))
+})

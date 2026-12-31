@@ -20,8 +20,20 @@ function writeTexture(gl: WebGLRenderingContext, handle: WebGLTexture, image: Im
   gl.bindTexture(gl.TEXTURE_2D, handle)
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
-  // 与初次上传共用宿主已经支持的 WebGL1 图像重载，也可直接上传离屏 2D Canvas。
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image as TexImageSource)
+  if ('rgba' in image && image.rgba instanceof Uint8Array) {
+    // 解码后的 RGBA8 紧密排列。奇数宽度时不能沿用调用者的 8 字节行对齐。
+    const alignment = gl.getParameter(gl.UNPACK_ALIGNMENT)
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+    try {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, image.width, image.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, image.rgba)
+    }
+    finally {
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, alignment)
+    }
+  }
+  else {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image as TexImageSource)
+  }
 }
 
 function checkTextureUpload(gl: WebGLRenderingContext) {

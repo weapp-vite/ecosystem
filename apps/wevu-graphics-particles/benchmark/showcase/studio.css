@@ -1,0 +1,18 @@
+page { color: #f5f8ff; background: #10192f; }
+.desk { padding: 26rpx 30rpx 46rpx; }
+.bar, .row, .readout { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.kicker, .clock { font: 600 12px monospace; color: #77e2d0; }
+.clock { flex-shrink: 0; color: #a7b9d7; white-space: nowrap; }
+.subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title { font-size: 22px; font-weight: 600; line-height: 36px; }
+.board { display: block; width: 100%; height: 517.5rpx; margin: 6px 0 10px; background: #10192f; }
+.row { margin-top: 7px; }
+.row button { flex: 1; padding: 0 3px; margin: 0; font-size: 13px; line-height: 40px; color: #dce9ff; white-space: nowrap; background: #21324f; border-radius: 7px; }
+.library button { line-height: 34px; }
+.row .chosen { font-weight: 600; color: #102738; background: #7ee6cf; }
+.row .accent { font-weight: 600; color: #382912; background: #ffcc80; }
+.row .muted { color: #8796af; }
+.row .warn { color: #ffaaa0; }
+.readout { margin-top: 8px; font-size: 13px; line-height: 20px; color: #b4c7e2; }
+.summary { min-height: 40px; margin: 4px 0 10px; font-size: 13px; line-height: 20px; color: #c2d2ee; }
+.caption { margin-top: 10px; font-size: 12px; line-height: 19px; color: #b4c7e2; }

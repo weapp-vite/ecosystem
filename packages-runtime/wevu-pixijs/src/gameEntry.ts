@@ -8,6 +8,7 @@ export type {
   CanvasDataUrlCaptureOptions,
   CanvasFileOptions,
   CreateMiniGame,
+  CreateMiniGameLite,
   CreateMiniGameSave,
   DownloadMiniGameAsset,
   DragGestureOptions,
@@ -55,6 +56,8 @@ export type {
   MiniGameKeyEvent,
   MiniGameKeyPhase,
   MiniGameLayout,
+  MiniGameLiteContext,
+  MiniGameLiteOptions,
   MiniGameMemoryWarning,
   MiniGameMenuButtonRect,
   MiniGameMouseButtonEvent,
@@ -90,7 +93,7 @@ export type {
   TapGestureOptions,
   VibrateMiniGame,
 } from './game'
-export { captureCanvas, createDragGesture, createFixedStep, createPinchGesture, createTapGesture, MiniGameDownloadHttpError, startMiniGame } from './game'
+export { captureCanvas, createDragGesture, createFixedStep, createPinchGesture, createTapGesture, MiniGameDownloadHttpError, startMiniGame, startMiniGameLite } from './game'
 export type { MiniGameAbortController } from './gameAbort'
 export { createGameAbortController } from './gameAbort'
 export { startAlipayGame } from './gameAlipay'

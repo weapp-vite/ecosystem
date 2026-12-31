@@ -243,3 +243,67 @@ export async function verifySteppedMotion(page) {
   }
   console.log('2D and WebGL stepped opacity matches the CSS animation oracle')
 }
+
+export async function verifyGltfAlpha(page) {
+  const pixels = await page.evaluate(async () => {
+    const { createRenderer3D } = await import('/3d.mjs')
+    const { loadGltfScene } = await import('/gltf.mjs')
+    const canvas = document.createElement('canvas')
+    const renderer = createRenderer3D(canvas, { transparentSort: 'back-to-front' })
+    renderer.resize(32, 32)
+    const gl = canvas.getContext('webgl')
+    const image = document.createElement('canvas')
+    image.width = image.height = 3
+    const ctx = image.getContext('2d')
+    ctx.fillStyle = 'rgba(255, 0, 0, 0.5)'
+    ctx.fillRect(0, 0, 3, 3)
+    const data = new Float32Array([-2, -2, 1, 2, -2, 1, 0, 2, 1, 0, 0, 1, 0, 0, 1])
+    const back = renderer.createMesh(new Float32Array([-2, -2, 0, 0, 0, 1, 2, -2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 1]))
+    const { encodeKtx2, withKtx2Gltf } = await import('/codecs.mjs')
+    const red = new Uint8Array(3 * 3 * 4)
+    for (let offset = 0; offset < red.length; offset += 4) {
+      red.set([255, 0, 0, 128], offset)
+    }
+    const texture = encodeKtx2({ width: 3, height: 3, rgba: red })
+    const samples = []
+    for (const alphaMode of ['OPAQUE', 'MASK', 'BLEND']) {
+      const source = {
+        asset: { version: '2.0' },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0 }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, material: 0 }] }],
+        buffers: [{ byteLength: data.byteLength, uri: 'geometry.bin' }],
+        bufferViews: [{ buffer: 0, byteLength: data.byteLength }],
+        accessors: [{ type: 'VEC3', count: 3, bufferView: 0, componentType: 5126 }, { type: 'VEC2', byteOffset: 36, count: 3, bufferView: 0, componentType: 5126 }],
+        materials: [{ alphaMode, alphaCutoff: 0.75, pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+        textures: [{ source: 0 }],
+        images: [{ uri: 'red.png' }],
+      }
+      const compressed = withKtx2Gltf({
+        ...source,
+        textures: [{ source: 0, extensions: { KHR_texture_basisu: { source: 1 } } }],
+        images: [...source.images, { uri: 'red.ktx2', mimeType: 'image/ktx2' }],
+      }, { resolveImage: () => texture })
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 8)
+      for (const asset of [source, compressed]) {
+        const scene = await loadGltfScene(renderer, asset, { resolveBuffer: () => data.buffer, resolveImage: asset === source ? () => image : undefined })
+        renderer.render([...scene.meshes, back])
+        const pixel = new Uint8Array(4)
+        gl.readPixels(16, 16, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+        if (gl.getParameter(gl.UNPACK_ALIGNMENT) !== 8) {
+          throw new Error('Texture upload changed row alignment')
+        }
+        samples.push([...pixel])
+        scene.dispose()
+      }
+    }
+    renderer.dispose()
+    return samples
+  })
+  for (const offset of [0, 1]) {
+    assert.deepEqual(pixels[offset], [255, 0, 0, 255])
+    assert.deepEqual(pixels[offset + 2], [0, 0, 255, 255])
+    const blend = pixels[offset + 4]
+    assert.ok(Math.abs(blend[0] - 128) <= 1 && Math.abs(blend[2] - 128) <= 1 && blend[3] === 255)
+  }
+}

@@ -1,10 +1,12 @@
 import type { SpriteAnimationTicker2D } from './2d/spriteAnimation'
+import type { CanvasTarget } from './canvas'
 import { createElapsedTimeReader, finiteAnimationTime } from './animationClock'
 
 interface Motion {
   id: number
   readonly advance: (milliseconds: number) => false | void
   readonly zeroFirstFrame: boolean
+  readonly local?: boolean
   previous: number | undefined
 }
 
@@ -13,13 +15,23 @@ export interface SceneFrameScope extends SpriteAnimationTicker2D {
   dispose: () => void
 }
 
+type FrameClock = Pick<typeof globalThis, 'requestAnimationFrame' | 'cancelAnimationFrame'>
+
 function ignore() {}
 
 /** 页面上的进度动画和逐帧订阅共用一个渲染时钟。 */
-export function createTimeline(render: (cycle: number) => void, enterCallback: () => void, exitCallback: () => void) {
+export function createTimeline(render: (cycle: number, all: boolean) => void, enterCallback: () => void, exitCallback: () => void) {
   const readNow = createElapsedTimeReader()
   const motions = new Set<Motion>()
+  const fallback: FrameClock | undefined = typeof requestAnimationFrame === 'function' && typeof cancelAnimationFrame === 'function'
+    ? { requestAnimationFrame: cb => requestAnimationFrame(cb), cancelAnimationFrame: id => cancelAnimationFrame(id) }
+    : undefined
+  let clocks: Map<(motion: Motion) => void, FrameClock> | undefined
+  let clock: FrameClock | undefined = fallback
+  let pending: (() => void) | undefined
+  let frameId: number | undefined
   let timeout: ReturnType<typeof setTimeout> | undefined
+  let redrawAll = false
   let nextId = 0
   let visibilityCycle = 0
   let active = false
@@ -29,7 +41,13 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
   let frameErrors: unknown[] | undefined
 
   function cancelFrame() {
+    if (frameId !== undefined) {
+      pending = undefined
+      clock!.cancelAnimationFrame(frameId)
+      frameId = undefined
+    }
     if (timeout !== undefined) {
+      pending = undefined
       clearTimeout(timeout)
       timeout = undefined
     }
@@ -55,10 +73,36 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
     }
   }
 
-  function schedule() {
-    if (active && frameCycle === undefined && timeout === undefined && (motions.size || invalidated)) {
-      // eslint-disable-next-line ts/no-use-before-define -- 只在时间线初始化后异步调用。
-      timeout = setTimeout(tick, 16)
+  function schedule(started?: number) {
+    if (!active || frameCycle !== undefined || frameId !== undefined || timeout !== undefined || (!motions.size && !invalidated)) {
+      return
+    }
+    // 连续帧复用回调；取消后换代，忽略旧宿主迟到的帧。
+    pending ??= function frame() {
+      if (pending === frame) {
+        // eslint-disable-next-line ts/no-use-before-define -- 由宿主在下一帧调用。
+        tick()
+      }
+    }
+    if (clock) {
+      try {
+        frameId = clock.requestAnimationFrame(pending)
+      }
+      catch (error) {
+        if (clock === fallback) {
+          throw error
+        }
+        // 某些宿主会暴露节点接口但拒绝排帧，不让一个坏节点中止整个页面。
+        pending = undefined
+        clock = fallback
+        schedule(started)
+      }
+    }
+    else {
+      // 只扣除当前帧的工作时间，不追赶后台或长帧期间错过的帧。
+      const elapsed = started === undefined ? 0 : readNow() - started
+      const delay = Number.isFinite(elapsed) ? Math.max(1, 16 - Math.max(0, Math.floor(elapsed))) : 16
+      timeout = setTimeout(pending, delay)
     }
   }
 
@@ -71,6 +115,7 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
   }
 
   function tick() {
+    frameId = undefined
     timeout = undefined
     const cycle = visibilityCycle
     const now = finiteAnimationTime(readNow())
@@ -84,6 +129,9 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
         }
         const delta = now === undefined || motion.previous === undefined ? 0 : Math.max(0, now - motion.previous)
         motion.previous = now
+        if (!motion.local) {
+          redrawAll = true
+        }
         try {
           if (invoke(motion.advance, delta) === false) {
             remove(motion)
@@ -96,7 +144,9 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
       }
       if (active && cycle === visibilityCycle) {
         invalidated = false
-        render(cycle)
+        const all = redrawAll
+        redrawAll = false
+        render(cycle, all)
       }
     }
     catch (error) {
@@ -107,7 +157,7 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
     }
     finally {
       frameCycle = undefined
-      schedule()
+      schedule(now)
     }
     if (frameErrors) {
       const errors = frameErrors
@@ -140,12 +190,13 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
 
   function invalidate() {
     if (!disposed) {
+      redrawAll = true
       invalidated = true
       schedule()
     }
   }
 
-  function createFrameScope(isCurrent: () => boolean, onError: (error: unknown) => void): SceneFrameScope {
+  function createFrameScope(isCurrent: () => boolean, onError: (error: unknown) => void, markDirty: () => void, canvas?: CanvasTarget & Partial<FrameClock>): SceneFrameScope {
     let owned: Set<Motion> | undefined
     let drawable = false
 
@@ -164,12 +215,16 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
         const group = owned ??= new Set()
         const motion: Motion = {
           id: 0,
+          local: true,
           previous: undefined,
           zeroFirstFrame: true,
           advance(milliseconds) {
             try {
-              if (isCurrent() && update(milliseconds / 1000) !== false) {
-                return
+              if (isCurrent()) {
+                markDirty()
+                if (update(milliseconds / 1000) !== false) {
+                  return
+                }
               }
             }
             catch (error) {
@@ -194,7 +249,9 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
       },
       invalidate() {
         if (drawable && isCurrent()) {
-          invalidate()
+          markDirty()
+          invalidated = true
+          schedule()
         }
       },
       setDrawable(enabled) {
@@ -204,11 +261,24 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
         drawable = enabled
         if (enabled) {
           owned?.forEach(attach)
-          schedule()
         }
         else {
           owned?.forEach(remove)
         }
+        if (canvas) {
+          if (!enabled) {
+            clocks?.delete(attach)
+          }
+          else if (typeof canvas.requestAnimationFrame === 'function' && typeof canvas.cancelAnimationFrame === 'function') {
+            (clocks ??= new Map()).set(attach, canvas as FrameClock)
+          }
+          const next = clocks?.values().next().value ?? fallback
+          if (next !== clock) {
+            cancelFrame()
+            clock = next
+          }
+        }
+        schedule()
       },
       dispose() {
         owned?.forEach(remove)
@@ -220,7 +290,7 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
   function renderNow() {
     // animate/loop 保留同步首绘，但不允许被生命周期废弃的帧绘制。
     if (active && (frameCycle === undefined || frameCycle === visibilityCycle)) {
-      render(visibilityCycle)
+      render(visibilityCycle, true)
     }
   }
 
@@ -298,6 +368,8 @@ export function createTimeline(render: (cycle: number) => void, enterCallback: (
       invalidated = false
       cancelFrame()
       motions.clear()
+      clocks?.clear()
+      clock = fallback
     },
   }
 }

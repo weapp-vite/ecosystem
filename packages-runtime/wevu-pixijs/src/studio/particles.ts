@@ -1,0 +1,5 @@
+export { createFluid3D } from './particles/fluid'
+export type { Fluid3D, FluidOptions3D } from './particles/fluid'
+export { createCloth3D, createSoftBody3D } from './particles/solids'
+export type { ClothOptions3D, SoftBody3D, SoftBodyOptions3D } from './particles/solids'
+export type { ParticleOptions3D, ParticleSimulation3D } from './particles/step'

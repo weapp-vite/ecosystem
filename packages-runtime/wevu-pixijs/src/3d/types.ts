@@ -1,6 +1,7 @@
 import type { Image2D } from '../2d'
 import type { SpriteFrame2D } from '../2d/spriteFrame'
 import type { ImageScaleMode } from '../canvas'
+import type { Material3D } from './material'
 
 type XYZ = [number, number, number]
 
@@ -17,6 +18,8 @@ export interface Mesh3D {
   scale: XYZ
   /** 是否在渲染时绘制此网格，默认为 true。 */
   visible: boolean
+  /** 即便整体不透明度为 1，也按透明纹理混合。 */
+  transparent?: boolean
   /** 网格整体不透明度，未设置为 1，非正值或 NaN 不绘制或拾取。 */
   alpha?: number | undefined
   /** 已加载的原生图片；赋值 undefined 恢复顶点色。自定义网格需要在创建时提供 UV。 */
@@ -32,6 +35,7 @@ export interface Plane3D extends Mesh3D {
 
 /** 以原点为中心的盒子及其初始变换。 */
 export interface Box3DOptions {
+  material?: Material3D
   /** 0xRRGGBB 颜色；不指定时保留默认的六面配色。 */
   color?: number
   /** 沿 X、Y、Z 轴的尺寸，默认各为 1。 */
@@ -50,6 +54,7 @@ export interface Box3DOptions {
 
 /** 位于局部 XY 平面、以原点为中心的双面矩形。 */
 export type Plane3DOptions = {
+  material?: Material3D
   /** 世界单位尺寸，分别默认为 1；换图不会改变尺寸。 */
   width?: number
   height?: number
@@ -77,6 +82,11 @@ export type Plane3DOptions = {
 
 /** 自定义网格的材质选项；纯顶点色网格不需要纹理坐标。 */
 export type Mesh3DOptions = {
+  /** 动态网格保留传入的顶点和法线；原地写入后置 dirty，下一次绘制上传。 */
+  dynamic?: { dirty: boolean }
+  material?: Material3D
+  /** 每个顶点一个 XYZ 法线；需要法线但未传入时按三角形绕序计算面法线。 */
+  normals?: Float32Array
   /** 初始不透明度，默认 1。 */
   alpha?: number | undefined
 } & (
@@ -162,6 +172,8 @@ export interface Renderer3D {
 
 /** `createRenderer3D` 返回的 Canvas 渲染器，包含独立于网格的坐标拾取。 */
 export interface CanvasRenderer3D extends Renderer3D {
+  /** 切换场景前暂存当前材质程序，下一次渲染或销毁时自动解除。 */
+  retainMaterialPrograms: () => void
   /** 创建已具备 UV 的矩形，可用 render() 和其他网格一起绘制。 */
   createPlane: (options?: Plane3DOptions) => Plane3D
   /** 为所有引用此源图的网格上传新像素，不重建网格或请求重绘。源图像素尺寸必须不变；无活跃纹理或上下文丢失时返回 false。 */

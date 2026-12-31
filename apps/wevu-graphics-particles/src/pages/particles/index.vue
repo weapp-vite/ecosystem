@@ -43,7 +43,7 @@ onReady(() => {
 })
 const error3D = ref(false)
 const error2D = ref(false)
-const graphics = useGraphicsPage()
+const graphics = useGraphicsPage({ renderMode: 'scene' })
 let backdrop: ReturnType<typeof createStudioBackdrop> | undefined
 let space: ReturnType<typeof createSpaceEffects> | undefined
 let flat: ReturnType<typeof createFlatEffects> | undefined
@@ -484,6 +484,25 @@ function toggleGuides() {
         <button v-if="isSlash || active === 'helix'" class="control" @tap="orbit()">旋转视角</button>
         <button v-if="active === 'fountain'" class="control" :aria-pressed="guides" @tap="toggleGuides">{{ guides ? '隐藏标注' : '显示标注' }}</button>
         <button v-if="isSlash || active === 'burst'" class="control" @tap="toggleAnimation">{{ paused ? '启用动画' : '暂停动画' }}</button>
+      </view>
+      <view v-if="native" class="actions">
+        <navigator class="scene-link control primary" url="/engines/orchard/index">果园邮局</navigator>
+        <navigator class="scene-link control primary" url="/engines/relay/index">星轨弹珠</navigator>
+        <navigator class="scene-link control primary" url="/engines/bridge/index">云谷吊桥</navigator>
+        <navigator class="scene-link control primary" url="/engines/firefly/index">萤火守夜</navigator>
+      </view>
+      <view v-if="native" class="actions">
+        <navigator class="scene-link control primary" url="/engines/flight/index">星翼穿梭 · 3D</navigator>
+        <navigator class="scene-link control" url="/engines/flight/stack">双塔实验 · 3D</navigator>
+        <navigator class="scene-link control" url="/engines/flight/joints">关节实验室</navigator>
+      </view>
+      <view v-if="native" class="actions">
+        <navigator class="scene-link control primary" url="/engines/flight/harbor">星港摆锤 · 3D</navigator>
+      </view>
+      <view v-if="native" class="actions">
+        <navigator class="scene-link control" url="/engines/physics/index">重力反弹</navigator>
+        <navigator class="scene-link control" url="/engines/physics/lab">物理实验台</navigator>
+        <navigator class="scene-link control" url="/engines/spatial/index">灯光与动画</navigator>
       </view>
     </view>
   </view>

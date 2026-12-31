@@ -1,0 +1,10 @@
+page { color: #262334; background: #f1eef7; }
+.study { padding: 32rpx; }
+.stats, .tools { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.stats { font-family: monospace; font-size: 12px; font-weight: 600; color: #61448f; }
+.stats .library { padding: 0 12px; margin: 0; font-size: 13px; line-height: 40px; color: #61448f; background: #fbf9ff; }
+.surface { display: block; width: 100%; height: 686rpx; margin: 14px 0; background: #17152e; }
+.tools { flex-wrap: wrap; }
+.tools button { flex: 1; padding: 0 8px; margin: 0; font-size: 14px; line-height: 44px; color: #61448f; white-space: nowrap; background: #fbf9ff; }
+.tools .active { color: white; background: #61448f; }
+.caption { display: block; margin: 14px 0; font-size: 15px; line-height: 1.6; }

@@ -6,8 +6,10 @@ import { sourceImageHeight, sourceImageWidth } from '../imageSize'
 export const FLOATS_PER_VERTEX = 6
 
 const QUAD_CORNERS = [0, 1, 2, 0, 2, 3] as const
-export const PLANE_VERTEX_FLOATS = QUAD_CORNERS.length * FLOATS_PER_VERTEX
-export const PLANE_GEOMETRY_FLOATS = PLANE_VERTEX_FLOATS + QUAD_CORNERS.length * 2
+// 两个三角形、每个三角形三个顶点，避免只引入物理时保留几何数组读取。
+const PLANE_VERTICES = 2 * 3
+export const PLANE_VERTEX_FLOATS = PLANE_VERTICES * FLOATS_PER_VERTEX
+export const PLANE_GEOMETRY_FLOATS = PLANE_VERTICES * (FLOATS_PER_VERTEX + 2)
 export type PlaneImageSize = readonly [number, number]
 
 // Each face lists four counterclockwise corner indices, then its RGB color.

@@ -1,0 +1,142 @@
+import { expect, it } from 'vitest'
+import { createGpuObserver } from './monitor'
+
+const array = 0x8892
+const element = 0x8893
+const texture = 0x0DE1
+const rgba = 0x1908
+const byte = 0x1401
+const renderbuffer = 0x8D41
+const fast = { maxTextureSize: 8192, maxTextureUnits: 16 }
+
+it('replaces storage rather than accumulating uploads across buffer targets and VAOs', () => {
+  const { record, stats } = createGpuObserver({ budgetBytes: 128 })
+  record('bindBuffer', [array, 1])
+  record('bufferData', [array, 128, 0x88E4])
+  record('bufferSubData', [array, 8, new Uint8Array(32)])
+  record('bindBuffer', [element, 2])
+  record('bufferData', [element, new Uint16Array(20).subarray(4), 0x88E4])
+  expect(stats()).toMatchObject({ bytes: 160, overBudgetBytes: 32, buffers: 2 })
+  record('bindVertexArray', [10])
+  record('bindBuffer', [element, 3])
+  record('bufferData', [element, new Uint32Array(20), 0x88E4, 3, 4])
+  record('bindVertexArray', [null])
+  record('bufferData', [element, new Uint16Array(10), 0x88E4, 2])
+  record('bufferData', [array, new ArrayBuffer(40), 0x88E4])
+  expect(stats()).toMatchObject({ bytes: 72, peakBytes: 176, buffers: 3, overBudgetBytes: 0 })
+  record('deleteBuffer', [2])
+  record('deleteBuffer', [2])
+  expect(stats()).toMatchObject({ bufferBytes: 56, buffers: 2 })
+})
+
+it('counts decoded dimensions, packed pixels and explicit mip replacement on independent texture units', () => {
+  const { record, stats } = createGpuObserver({ budgetBytes: 4096 })
+  record('bindTexture', [texture, 1])
+  record('texImage2D', [texture, 0, rgba, rgba, byte, { width: 72, height: 48, naturalWidth: 8, naturalHeight: 4 }])
+  record('generateMipmap', [texture])
+  record('generateMipmap', [texture])
+  expect(stats().textureBytes).toBe((32 + 8 + 2 + 1) * 4)
+  record('activeTexture', [0x84C1])
+  record('bindTexture', [texture, 2])
+  record('texImage2D', [texture, 0, 0x1907, 4, 4, 0, 0x1907, 0x8363, new Uint16Array(16)])
+  record('activeTexture', [0x84C0])
+  record('texImage2D', [texture, 1, rgba, 2, 2, 0, rgba, byte, null])
+  record('texSubImage2D', [texture, 0, 0, 0, 2, 2, rgba, byte, new Uint8Array(16)])
+  expect(stats()).toMatchObject({ bytes: 188, textureBytes: 188, peakBytes: 204, textures: 2 })
+  record('deleteTexture', [1])
+  expect(stats().textureBytes).toBe(32)
+  record('activeTexture', [0x84C1])
+  record('texImage2D', [texture, 0, rgba, rgba, byte, { width: 4, height: 4, videoWidth: 6, videoHeight: 3 }])
+  expect(stats().textureBytes).toBe(72)
+  record('compressedTexImage2D', [texture, 0, 0x83F1, 4, 4, 0, new Uint8Array(24), 8, 8])
+  expect(stats().textureBytes).toBe(8)
+})
+
+it('distinguishes cube faces, array layers and volume depth in mip chains', () => {
+  const { record, stats } = createGpuObserver({ budgetBytes: 2048 })
+  const cube = 0x8513
+  record('bindTexture', [cube, 1])
+  for (let i = 0; i < 6; i++) {
+    record('texImage2D', [0x8515 + i, 0, rgba, 4, 4, 0, rgba, byte, null])
+  }
+  record('generateMipmap', [cube])
+  expect(stats().bytes).toBe(6 * 21 * 4)
+  record('deleteTexture', [1])
+  record('bindTexture', [0x8C1A, 2])
+  record('texStorage3D', [0x8C1A, 2, 0x881A, 4, 4, 3])
+  record('generateMipmap', [0x8C1A])
+  expect(stats().bytes).toBe((16 + 4) * 3 * 8)
+  record('deleteTexture', [2])
+  record('bindTexture', [0x806F, 3])
+  record('texImage3D', [0x806F, 0, 0x8229, 4, 4, 4, 0, 0x1903, byte, null])
+  record('generateMipmap', [0x806F])
+  expect(stats().bytes).toBe(64 + 8 + 1)
+})
+
+it('applies mip limits before the first upload and charges smaller compressed levels a whole block', () => {
+  const { record, stats } = createGpuObserver({ budgetBytes: 2048 })
+  record('bindTexture', [texture, 1])
+  record('texParameteri', [texture, 0x813D, 1])
+  expect(stats().textures).toBe(0)
+  record('texImage2D', [texture, 0, rgba, 8, 4, 0, rgba, byte, null])
+  record('generateMipmap', [texture])
+  expect(stats().textureBytes).toBe((32 + 8) * 4)
+  record('texParameteri', [texture, 0x813D, 3])
+  record('generateMipmap', [texture])
+  expect(stats().textureBytes).toBe((32 + 8 + 2 + 1) * 4)
+  record('deleteTexture', [1])
+  record('bindTexture', [texture, 2])
+  record('texStorage2D', [texture, 4, 0x9278, 8, 8])
+  expect(stats()).toMatchObject({ textures: 1, textureBytes: (4 + 1 + 1 + 1) * 16 })
+})
+
+it('reclaims all stores and resets bindings, peaks and quality windows across context loss', () => {
+  const meter = createGpuObserver({ budgetBytes: 64, downFrames: 2 }, fast)
+  const { record, stats } = meter
+  record('bindRenderbuffer', [renderbuffer, 1])
+  record('renderbufferStorageMultisample', [renderbuffer, 4, 0x81A5, 4, 4])
+  expect(stats()).toMatchObject({ renderbufferBytes: 128, pressure: 2 })
+  record('renderbufferStorage', [renderbuffer, 0x8056, 8, 4])
+  expect(stats()).toMatchObject({ renderbufferBytes: 64, pressure: 1 })
+  record('bindBuffer', [array, 1])
+  record('bufferData', [array, 64, 0x88E4])
+  meter.sample(1)
+  meter.contextLost()
+  record('renderbufferStorage', [renderbuffer, 0x8056, 4, 4])
+  expect(stats()).toMatchObject({ lost: true, bytes: 0, peakBytes: 0, buffers: 0, renderbuffers: 0, pressure: 0 })
+  meter.contextRestored()
+  record('bufferData', [array, 32, 0x88E4])
+  expect(stats()).toMatchObject({ lost: false, bytes: 0, generation: 1 })
+  record('bindRenderbuffer', [renderbuffer, 1])
+  record('renderbufferStorage', [renderbuffer, 0x88F0, 8, 4])
+  expect(meter.sample(1)).toBe(1)
+  expect(meter.sample(1)).toBe(0.5)
+  record('deleteRenderbuffer', [1])
+  expect(stats()).toMatchObject({ bytes: 0, peakBytes: 128, renderbuffers: 0 })
+})
+
+it('seeds quality from measured cost and capability, then uses live bytes against the current budget', () => {
+  const options = { budgetBytes: 200, budgetMs: 10, downFrames: 1, upFrames: 2 }
+  expect(createGpuObserver(options, { maxTextureSize: 2048, maxTextureUnits: 8 }).level).toBe('low')
+  expect(createGpuObserver({ ...options, initialFrameMs: 15 }, fast).level).toBe('low')
+  const meter = createGpuObserver({ ...options, initialFrameMs: 9 }, fast)
+  expect(meter.level).toBe('medium')
+  meter.record('bindBuffer', [array, 1])
+  meter.record('bufferData', [array, 96, 0x88E4])
+  meter.setBudget(100)
+  expect(meter.stats()).toMatchObject({ pressure: 0.96, bytes: 96, overBudgetBytes: 0 })
+  expect(meter.sample(2)).toBe(0.25)
+  meter.setBudget(0)
+  expect(meter.stats().overBudgetBytes).toBe(96)
+  expect(meter.sample(2)).toBe(0.25)
+  meter.setBudget(200)
+  expect(() => meter.setBudget(-1)).toThrow(RangeError)
+  expect(meter.stats().pressure).toBe(0.48)
+  expect(meter.sample(2)).toBe(0.25)
+  expect(meter.sample(2)).toBe(0.5)
+  expect(meter.sample(18)).toBe(0.25)
+  meter.dispose()
+  meter.record('bindBuffer', [array, 2])
+  meter.record('bufferData', [array, 128, 0x88E4])
+  expect(meter.stats().bytes).toBe(0)
+})

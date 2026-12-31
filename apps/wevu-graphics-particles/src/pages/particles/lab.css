@@ -285,7 +285,7 @@
   position: relative;
   inset: auto;
   flex: none;
-  height: clamp(280px, calc(100vh - var(--chrome-inset, 0px) - 268px), 620px);
+  height: clamp(280px, calc(100vh - var(--chrome-inset, 0px) - 320px - env(safe-area-inset-bottom)), 620px);
 }
 
 .native .panel {
@@ -298,3 +298,8 @@
 .native .settings { width: 96px; }
 
 .native .actions .control { width: 104px; }
+.native .actions .scene-link.control { flex: 1; width: auto; padding: 0 3px; }
+
+@media (max-width: 350px) {
+  .native .actions .scene-link.primary { padding: 0; font-size: 12px; }
+}

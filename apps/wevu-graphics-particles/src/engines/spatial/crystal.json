@@ -1,0 +1,71 @@
+{
+  "asset": {
+    "version": "2.0"
+  },
+  "buffers": [
+    {
+      "byteLength": 168,
+      "uri": "data:application/octet-stream;base64,AAAAADMzsz8AAAAAAABAv2Zm5j4AAAAAAAAAAGZm5j7NzEw/AABAP2Zm5j4AAAAAAAAAAGZm5j7NzEy/zcwMv2ZmJr8AAAAAAAAAAGZmJr+amRk/zcwMP2ZmJr8AAAAAAAAAAGZmJr+amRm/AAAAADMzs78AAAAAAAECAAIDAAMEAAQBAQUCAgUGAgYDAwYHAwcEBAcIBAgBAQgFBQkGBgkHBwkICAkF"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 120
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 120,
+      "byteLength": 48
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 10,
+      "type": "VEC3",
+      "min": [
+        -0.75,
+        -1.4,
+        -0.8
+      ],
+      "max": [
+        0.75,
+        1.4,
+        0.8
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5121,
+      "count": 48,
+      "type": "SCALAR"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0
+          },
+          "indices": 1
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0
+    }
+  ],
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0
+}

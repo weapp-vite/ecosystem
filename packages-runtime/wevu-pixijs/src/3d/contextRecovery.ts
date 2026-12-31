@@ -1,5 +1,8 @@
 import type { CanvasTarget } from '../canvas'
 
+/** 2D 批绘和 3D 渲染器不能同时接管同一 WebGL 状态机。 */
+export const activeContexts = new WeakSet<WebGLRenderingContext>()
+
 export function watchCanvasContext(canvas: CanvasTarget, lost: () => void, restored: () => void): (() => void) | undefined {
   const target = canvas as CanvasTarget & Partial<Pick<EventTarget, 'addEventListener' | 'removeEventListener'>>
   const { addEventListener, removeEventListener } = target

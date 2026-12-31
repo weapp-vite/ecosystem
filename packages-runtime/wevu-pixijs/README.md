@@ -8,8 +8,503 @@
 | --- | --- |
 | `@wevu/pixijs` | `useGraphicsPage()`：在同步 `setup` 中挂载画布，不用手动传入生命周期钩子 |
 | `@wevu/pixijs/2d` | `createRenderer2D`：用 `stage.rect()`、`stage.sprite()`、`stage.group()` 组成场景，用 `hitTest()` 拾取 |
+| `@wevu/pixijs/effects` | `createSpritePipeline2D`：多图页合批、离屏纹理、Alpha 遮罩和滤镜链 |
 | `@wevu/pixijs/3d` | `createScene3D`：用 `scene.box()` 添加立体对象，通过 `pick()` 拾取或用 `project()` 放置屏幕标记 |
 | `@wevu/pixijs/game` | 按宿主命名导入：微信 `startMiniGame`、抖音 `startDouyinGame`、支付宝 `startAlipayGame`、百度 `startBaiduGame`、京东 `startJdGame`、小红书试验入口 `startXiaohongshuGame`、H5 或 App WebView `startWebGame` |
+
+## 可选的 WASM 刚体世界
+
+在微信独立分包内引入初始化器和物理入口。普通 JS 入口不会加载二进制，使用预编译包无需安装 Rust。
+```ts
+import { createPhysicsWasmLoader, createWasmRigidWorld2D } from '@wevu/pixijs/physics-wasm'
+import init from '@wevu/pixijs/physics.wasm?init'
+
+// 将 .wasm.br 复制到独立分包的实际路径；没有压缩包时仅传 () => init({})。
+const load = createPhysicsWasmLoader(
+  () => WXWebAssembly.instantiate('/kernel/generated/physics.wasm.br', {}),
+  () => init({}),
+)
+const world = await createWasmRigidWorld2D({ load, solver: 'sequential', gravityY: 90, cellSize: 9 })
+const ball = world.add({ shape: 'circle', radius: 3, x: 60, y: 30 })
+world.advance(1 / 60)
+console.log(world.backend, ball.y)
+```
+
+每个世界需要新实例，线性内存 1920 KiB。加载器在首选源抛错或超时后尝试备用源，第三个参数是每次尝试的超时毫秒数（默认 5000）。超时不会取消宿主正在执行的加载。`load` 加载失败或接口不兼容时使用 TS Grid，原因见 `fallbackReason`；严格测试传 `fallback: false`。使用 Brotli 时把 `@wevu/pixijs/physics.wasm.br` 复制到分包，通过 `WXWebAssembly.instantiate` 加载实际路径。每个世界最多 5004 个物体和 5004 个关节。订阅事件后每步最多记录 65536 次接触（含重复求解），回调在求解后派发。步进失败不会切换后端或迁移现场，需 `clear()` 后重建场景。
+
+可选用同入口的 `const budget = createPhysicsFrameBudget(1 / 60, 0.25)`，在每帧调用 `world.advance(budget.take(elapsedSeconds))`。此设置每帧最多交给世界 1/60 秒，最多积压 250 ms。`budget.debtSeconds` 是待补时间，`budget.droppedSeconds` 是累计丢弃时间，重新开始时调用 `budget.reset()`。持续过载会减慢模拟，不能只用显示帧率判断物理是否实时。不使用预算时仍沿用原固定步策略。
+
+`solver` 默认使用 `'classic'`。实验选项 `'sequential'` 首轮建立接触约束，迭代求解速度和位置，最后重新检测新增接触。两种算法的轨迹可能不同。有关节、连续碰撞弹体、休眠、接触监听或单步超过 5004 条实体接触约束时，当前步改用 WASM 常规求解。若初始化时回退到 TS Grid，则整个世界都不执行 SI。`world.sequentialSteps` 表示最近一次 `advance()` 真正使用顺序冲量的步数，TS 后端始终为 0。
+
+顺序冲量模式对恒定重力使用首末平均速度计算位移，读取速度时仍是整步末值。仅当回弹阈值为零、接触完全弹性且无摩擦时，静态面的位置修正会按局部重力做功调整法向速度，偏心盒接触还可能消耗部分转动能。不缩放全场速度，不保证任意场景严格守恒。
+
+### 微信物理耐久测试
+使用预编译资源，在仓库根目录运行（无需 Rust）：
+
+```sh
+pnpm --filter @wevu/pixijs build
+pnpm --filter wevu-graphics-particles build:wasm
+```
+
+把微信开发者工具的 `miniprogramRoot` 指向示例的 `dist/wasm-lab/`。扫码后保持前台约 5 分 18 秒，结束点「复制结果」。先核验堆叠、摩擦、弹性、挤压和四类回退，再跑 2000 体前测、3000 体连续五分钟、2000 体回落。每段预热两秒，中途切后台则重测当前段。两档物体尺寸分别为 6px 和 4px，不能直接按数量推算同密度性能。
+
+每分钟记录实际 Hz、慢帧、丢时、接触数、相对建场的机械能变化和内存告警。首末分钟耗时变化不能单独证明热降频；线性内存不是进程总内存。CI 交错比较 Node 上的单步中位耗时，不能替代真机测试。
+
+## 旋转刚体、触发区与约束
+需要碰撞事件或旋转时从 `@wevu/pixijs/physics` 按需导入。这个入口不要求画布；只需平移和高密度批绘时仍可使用 `/2d` 的轻量世界。
+
+同尺寸旋转刚体较多时，可换用同入口的 `createGridRigidWorld2D({ cellSize: 9 })`。格宽按常见物体的对角线选择，例如 6 × 6 方块用 9。旋转后的包围盒跨越超过两行或两列时单独检测；长墙很多或尺寸差异很大时优先保留 `createRigidWorld2D`。网格也用于 `raycast`，同距离命中按添加顺序选择。两种索引的多体求解顺序和候选对统计可能不同。
+
+数量经常变化时可用 `createAdaptiveRigidWorld2D({ cellSize: 9, gridThreshold: 256 })`。包含静态体在内的数量达到阈值才切换到网格，`strategy()` 返回当前碰撞策略 `scan` 或 `grid`，射线始终走网格。全部物体休眠且接触稳定后，复用已有接触关系；移动、删除、过滤变化和唤醒会重新计算。
+
+`createCachedRigidWorld2D({ cellSize: 9, padding: 1.35 })` 适合在同一物理步中多次求解的场景。每侧扩张距离默认是格宽的 15%。物体移出扩张范围时会补检邻居；过小的边距会增加补检，过大的边距会增加候选。存在关节或候选存储达到上限时回退到逐轮网格。不同求解顺序可能产生不同多体轨迹，建议按实际负载对照，不默认替换原网格。
+
+`world.cache` 从创建或 `clear()` 开始累计 `builds`（建表次数）、`reuses`（复用轮数）、`skipped`（已收敛的物体对）、`manifolds`（复用接触面次数）、`repairs`（补检物体次数）、`fallbacks`（回退轮数）。后续位置或速度变化会让受影响的物体对重新参与求解。
+
+诊断时单独使用 `createProfiledRigidWorld2D({ cellSize: 9, now: Date.now })`。普通 `advance()` 不采样；每次 `profileStep()` **会推进一个固定步**，随后用副本回放各轮离散接触。`passes` 按轮次累计执行次数、候选、接触、位置修正、冲量和大物体数。`gridMs` 含候选遍历与修正重放，`narrowMs` 是加入窄阶段后的耗时差，`responseMs` 是接触响应回放耗时。用各轮 `runs` 求平均；毫秒时钟下差分可能为负，三项不能直接相加当作实际帧耗时。`clear()` 清空统计和场景。
+
+```ts
+import { createRigidWorld2D } from '@wevu/pixijs/physics'
+
+const world = createRigidWorld2D({
+  gravityY: 460,
+  sleep: true,
+  onContact(phase, a, b) {
+    if (phase === 'begin' && (a.sensor || b.sensor)) {
+      console.log('进入触发区')
+    }
+  },
+})
+world.add({ shape: 'box', x: 160, y: 160, width: 320, height: 4, mass: 0, sensor: true })
+world.add({ shape: 'box', x: 160, y: 310, width: 320, height: 20, mass: 0 })
+const ball = world.add({ shape: 'circle', x: 80, y: 20, radius: 6, bullet: true })
+world.impulse(ball, 20, 0, { x: 80, y: 23 })
+world.advance(1 / 60)
+```
+
+- 坐标以质心为原点，`angle` 用弧度，`angularVelocity` 用弧度/秒。`fixedRotation` 锁定旋转；`impulse` 的可选施力点用世界坐标。`mass: 0` 为静态物体。
+- `category` 默认 `1`，`mask` 默认所有位。双方掩码都接受对方类别才检测，`setFilter` 可动态修改。静态对静态不产生事件。`sensor` 只报告接触，不推开物体。每对每固定步最多报告一次 `begin`、`stay` 或 `end`，按添加顺序传入两个物体。回调在求解后执行，可移除物体；`remove` 和 `clear` 静默解除关系，不补发 `end`。
+- `sleep` 默认关闭；开启后可配置 `speed`、`angularSpeed`、`delay`（秒）。撞击、移动、外力、支撑移除会唤醒，亦可调用 `wake`。传感器不参与休眠。
+- `query` 使用左上角与宽高，`intersects` 只判断几何。`raycast(x1, y1, x2, y2, { mask, includeSensors })` 返回线段最近命中物体、坐标、外法线和比例 `fraction`；未命中返回 `undefined`。
+- `bullet` 对高速物体做相对平移扫掠，反弹后继续推进余下时间。每步使用更新后的固定朝向，不覆盖旋转扫掠。每个固定步的全局撞击轮数上限为 `32 × bullet 物体数`，同时命中算一轮，达到上限停在最后安全位置。只为需要的物体启用。
+- `addJoint(a, b, options)` 支持 `{ type: 'hinge' }`、`{ type: 'rope', length }`、`{ type: 'spring', length, stiffness, damping }`。可选 `anchorA`、`anchorB` 是随各自刚体旋转的局部坐标。`removeJoint` 或删除任一端点即可解除。
+
+## 场景、动画与资源工作台
+
+同一包的 `@wevu/pixijs/studio` 是可选 ESM 入口。按名称导入所需模块。运行 `pnpm --filter wevu-graphics-particles build:studio`，在开发者工具中预览该应用的 `dist/benchmark`。`studio` 为示例库，可播放、单步、回到起点；`director` 和 `spatial` 分别为二维和三维编辑器。直接进入 `studio?unit=light&action=0&time=1` 可在固定秒数比较不同材质，`play=1` 自动播放。以下各项均通过这一入口导入。
+
+| 场景参数 | 接口与使用边界 |
+| --- | --- |
+| `light` | `createPbrRenderer(gl, shadowSize)` 绘制 WebGL 1 不透明、镂空及半透明三角网格。`createPbrMesh` 接受位置、法线、可选 UV、切线与 Uint16 索引。基色贴图为 sRGB，法线、金属度和粗糙度贴图为线性数据；环境采用天空、地面与地平线解析反射。平行光和聚光灯可同时存在，每帧选一盏投射实时阴影。阴影需 RGBA8 和深度附件，采用 3×3 PCF。几何与贴图按对象复用，内容改变后 `release(source)`，卸载时 `dispose()`。 |
+| `assets` | 用 `readStudioGltfMesh` 从 glTF/GLB 提取一个局部三角图元，`packStudioAsset` 编码为 WVA1，加载时 `unpackStudioAsset` 解码。位置、UV 分轴 16 位量化，法线八面体编码。`encodeStudioTexture` 支持不透明 BC1、带透明度 BC3；存储的是原始块而非 DDS 或 KTX 文件。无压缩纹理扩展时用 `decodeStudioTexture` 解到 RGBA8。`createStudioAssetLoader(read)` 合并同键加载，`unload(key)` 或 `dispose()` 使迟到结果失效，不终止宿主 I/O。 |
+| `motion` | `createTwoBoneIK3D` 根据目标与极向量求解双骨链，返回实际末端与误差。`createMotionMachine` 对数值通道做条件切换、事件与交叉过渡。`createMorphTargets3D` 叠加多个位置和法线差量。采样结果会复用，保存快照前需复制。 |
+| `dynamics` | `createConvexHull3D`、`createCapsule3D` 定义凸体；`collideConvex3D` 做重叠检测，`sweepConvex3D(a, b, delta)` 对固定朝向做相对平移连续检测，时间为 0–1。`createCharacterController3D` 在静态障碍物之间处理行走、贴地、斜坡、滑动和跳跃，Y 向上，步长单位秒。 |
+| `tiles` | `createTileMap2D` 按视口显示图集或矢量瓦片，`set` 修改单格。`createSkeleton2D` 按时间采样层级骨节点，可刚性挂接精灵。`createSdfFont2D` 以自定义线段字形的有符号距离生成并缓存目标字号的覆盖区间。 |
+| `runtime` | `createRuntimeQuality` 根据耗时、预算压力与 `memoryWarning()` 调档。`createRuntimeCache` 按调用者提供的字节预算管理作用域与租约，使用后 `release()`，空闲资源由 `trim()` 淘汰。`createRuntimeProfiler` 支持分段计时、异常帧和有限滚动记录，`importRuntimeTrace` 回放帧数据，不自动恢复世界。`createRuntimeSnapshotQueue` 和 `createRuntimeSnapshotHandler` 为调用者持有的 Worker 提供在途限制、超时、会话隔离与有序交付。 |
+
+### 选择渲染与动画能力
+
+运行 `pnpm --filter wevu-graphics-particles build:studio`，在工作台下方切换场景；也可以用 `studio?unit=cinema&time=1&action=0` 指定场景、秒数和选项。默认暂停，支持播放、单步和复位。「滤镜」可直接打开行星暗房，切换多纹理合批、局部滤镜、脏区和质量档，返回后继续原场景；`build:effects` 仍可生成独立包。示例不要求安装官方图形引擎。
+
+- `@wevu/pixijs/studio/graphics`：`createCinemaTarget(gl, w, h)` 捕获 PBR 场景后，用 `present` 依次应用 `bloom`、`fxaa`、`dof` 或 `ssao`。`createSkyMap` 从全景图生成预滤波环境，`createSkyRenderer` 按网格选取可用灯光。见 `cinema`、`sky`。 `capture` 也直接接受 `SkyScene`，可把点光、聚光灯列表和全景贴图一起送入后处理；天空不遮挡景深。多光源列表可搭配全景、解析天空或不指定环境。「极光镜结」的「柔光」和「影棚」使用相同灯表和后处理，切换时可直接对比反射和背景。
+- 用 `@wevu/pixijs/gltf` 的 `await loadGltfPbrScene(source, options)` 导入静态 glTF 2.0 或 GLB，将返回的 `meshes` 直接传给 PBR、天空或电影渲染器。支持节点层级、镜像、基色、金属度、粗糙度、切线空间法线、`TEXCOORD_0` 和线性 `COLOR_0`（RGB 或 RGBA）。缺法线按面生成，缺切线在需要法线贴图时按 UV 生成。蒙皮用 `loadGltfAnimation`。 纹理保留 glTF 的平铺与过滤设置，同源不同采样器共享解码像素。WebGL1 仅在重复或多级缩小时将非二次幂贴图重采样。手动创建的无采样器贴图仍默认夹取、双线性过滤。见「压缩格式 → 织染」。
+- 自发光贴图按 sRGB 解码后乘以线性 `emissive`，默认为黑色。`occlusionMap` 只用线性 R 通道调制间接光，`occlusionStrength` 在 0 到 1 之间，默认 1。与金属度/粗糙度共用 ORM 图时使用同一贴图即可。工作台「星环光影」可切换「自发光」和「遮蔽」。
+- `PbrMaterial.alphaMode` 默认为 `OPAQUE`，忽略透明度。`MASK` 将基色贴图的 A 与 `opacity` 相乘，小于 `alphaCutoff`（默认 0.5）才丢弃，颜色、阴影和景深一致。`BLEND` 在实体之后按网格包围盒中心从远到近绘制，保留深度测试，不写入深度或投射实心阴影；相互穿插的透明三角形需拆成独立图元。加载时 `opacity` 来自 `baseColorFactor[3]`。工作台「压缩格式 → 镂空 / 叠色」可切换效果。
+- `resolveBuffer(uri)` 提供外部二进制，`resolveImage(source, index)` 将 URI 或内嵌 PNG/JPEG 文件解码成 `{ width, height, pixels }`（非预乘 RGBA8）。不自动联网。可叠加 `withDracoGltf`、`withMeshoptGltf`、`withKtx2Gltf`。贴图按现有 PBR 策略双线性过滤、边缘夹取。`metallicRoughnessMap` 按 glTF 的 G 通道粗糙度、B 通道金属度读取，优先于独立红通道贴图。见「压缩资源 → 材质合图 / 刻纹法线」。不再使用时调用 `scene.release(renderer)` 释放该渲染器中导入的几何与贴图缓存。
+- `createMeshSurface3D(canvas, { positions, normals, indices }, backend)` 为独占画布创建索引网格，`await` 后调用 `render(camera)`，离开时 `dispose()`。默认按 WebGPU、WebGL2、WebGL1 的顺序尝试；显式指定 `webgpu`、`webgl2` 或 `webgl` 时不静默替换。WebGPU 需要提供适配器的安全浏览器上下文。支持页面画布，也支持在专用 Worker 中接收已转移的 `OffscreenCanvas` 后创建网格；设备与缓冲归该线程，不跨线程共享。微信小程序仍使用宿主提供的 WebGL。见 `surface`。
+- `@wevu/pixijs/studio/svg`：`compileSvg2D(xml).draw(ctx, x, y, w, h)` 支持静态路径、基础图形、分组变换、填充、描边和文档内渐变。用独占、可读回的 2D 上下文调用 `rasterizeSvg2D(ctx, xml)` 提取 RGBA8。不是网页 SVG 渲染器，不加载脚本、外部图片、CSS 或字体。见 `vector`。
+- `createBitmapFont2D` 支持多页 BMFont JSON。`illustration` 演示图块、换装和文字，`rig`、`rig2d` 用同一对翼鳍演示 WebGL 合批与 Canvas 三角裁切，覆盖加权网格、双骨 IK、灯尾、形变和凹多边形遮罩。
+### 三维离屏目标与材质复用
+
+从 `@wevu/pixijs/studio/3d` 导入 `createRenderTarget3D`。同一 WebGL 上下文中，目标可直接作为 PBR 材质贴图使用；不需要将 GPU 像素读回 JS 再上传。默认开启 16 位深度附件，纯后处理可指定 `{ depth: false }`。工作台「镜头 → 取景屏」把后处理结果贴到另一台相机拍摄的屏幕上，点屏幕读取原画面的颜色。
+
+```ts
+const target = createRenderTarget3D(gl, 256, 192)
+const screen = createPbrMesh(panelGeometry, { baseColorMap: target })
+const capture = () => renderer.render(sourceScene)
+target.render(capture)
+renderer.render({ ...displayScene, meshes: [screen] })
+```
+
+`render` 同步执行并恢复外部帧缓冲与视口，包括 WebGL 2 的分离读写绑定；回调自己管理清屏和其他绘制状态。不能一边写目标一边采样它。`resize(w, h)` 成功改变尺寸后需重新绘制，缓存原生 `texture` 句柄的代码必须重新获取。`readPixels(x, y, w, h, out?)` 从左下角起算，输出紧密排列的 RGBA8；它会同步 GPU，只建议在取色、导出等显式操作时调用。业务结束时单独调用 `target.dispose()`。
+
+### Spine 和 DragonBones 动画
+
+从 `@wevu/pixijs/studio/graphics` 引入 `createSpine2D` 和 `createDragonBones2D`，图集解析和 WebGL 合批从 `@wevu/pixijs/studio/rig` 按需引入。解析器接收导出的骨骼 JSON，不读取二进制私有工程，也不依赖其他引擎。`createSpineAtlas2D(atlasText, page)` 或 `createDragonBonesAtlas2D(atlasJson, page)` 返回区域解析器；`page(name)` 返回已解码图片，已有图集也可以直接传 `frameSource`。
+
+```ts
+const regions = createSpineAtlas2D(atlasText, page)
+const rig = createSpine2D(skeletonJson, regions, { animation: 'sail', loop: true })
+const batch = createRigRenderer2D(gl)
+const actors = [rig]
+function render(seconds: number) {
+  rig.advance(seconds, event => console.log(event.name))
+  batch.render(actors, 384, 288)
+}
+// 离开场景调用 batch.dispose()；单独更换图页可先 batch.release(image)。
+```
+
+- 两种格式共用继承变换、加权或刚性三角网格、稀疏 FFD、IK、附件切换、透明度、顺序和命名事件。`rig.sample(t)` 静默定位；`advance(dt, emit)` 只派发前进区间跨过的键，循环边界不重复触发。声音只传元数据。`rig.bone(name)` 返回实时世界矩阵，`rig.slots` 顺序与绘制一致。
+- Spine 还支持链接网格与换肤、变换约束、开闭三次贝塞尔路径、至多 256 点的简单裁剪轮廓，以及随时间演进的物理约束。物理约束回退或跨复位键后从当前姿态重新起算，长停顿单次最多补 32 步，并非离线倒放模拟。
+- 普通 2D 舞台用 `stage.addChild(rig.root)`，拾取按变形后的三角形与当前遮罩计算。需要双色、颜色通道偏移或避免相邻三角形出现抗锯齿细缝时用 WebGL 批绘。透明合成保持插槽顺序，只合并相邻同图页、同混合模式的图元。
+- `@wevu/pixijs/studio/character` 的 `createGltfCharacter3D` 支持遮罩、覆盖与叠加动画、跨循环根位移和形变目标；`character` 演示组合动作。`ribbons` 使用 `/gltf` 的双组权重和半透明实例。
+
+### 二进制骨架与外部运行时
+
+`@wevu/pixijs/studio/runtime-rig` 提供两条按需路径，不在基础包内分发第三方运行时或资产。
+
+- DragonBones 5.x：`createDragonBones2D(decodeDragonBonesBinary2D(bytes), regions)` 读取 DBDT 段、网格权重、变形和关键帧，支持骨骼和插槽的独立变速与偏移、骨骼透明度。混合轨需要按需从 `/studio/runtime-rig` 引入 `dragonBonesBlend2D`，传入 `createDragonBones2D(data, regions, { animation: 'tide', blend: dragonBonesBlend2D })`。工作台「翼鳐 / 混合」和「裁切 / 混合」分别演示 WebGL、Canvas 播放。曲面与双轴参数可组合使用，见下文。
+- Spine 4.2：由业务按 [Spine 许可](https://esotericsoftware.com/spine-editor-license) 准备匹配版本的 `spine-core`，通过 `SkeletonBinary` 或 `SkeletonJson` 和已配置的图集创建骨架。队列、混合、皮肤和事件使用原运行时 API，不把二进制当 JSON 解析。
+
+```ts
+const data = new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(atlas)).readSkeletonData(bytes)
+const skeleton = new spine.Skeleton(data)
+skeleton.updateWorldTransform(spine.Physics.reset)
+const state = new spine.AnimationState(new spine.AnimationStateData(data))
+const actor = createSpineRuntime2D(spine, skeleton, state, pageName => pages.get(pageName)!)
+state.setAnimation(0, 'sail', true)
+const actors = [actor]
+// 每帧传入增量秒数；如果已经在外部完成求值，改为 actor.sync()。
+actor.advance(dt)
+batch.render(actors, 384, 288)
+```
+
+图页由调用方持有，停用时从舞台移除 `actor.root`，按需 `batch.release(image)` 或销毁批绘器。默认将向上的 Y 翻转为画布坐标，已使用向下的 Y 时传入第五个参数 `true`。在包目录执行 `node scripts/checkSpineRuntime.mjs <spine-core 的 ESM 入口>` 可验证本地版本。
+
+### DragonBones 曲面骨骼与双轴混合
+
+`@wevu/pixijs/studio/dragon` 提供两个可独立启用的插件。`dragonBonesSurface2D` 支持 JSON 与 DBDT 中的 Surface 骨骼、50 号变形轨、子骨、嵌套曲面和网格蒙皮。控制点为父骨空间坐标，按行排列，数量为 `(segmentX + 1) × (segmentY + 1)`。采样先叠加当前帧形变，再从当前格的三角形求局部变换；不要对整张网格只应用一次 `rig.bone(name)` 返回的整体矩阵。
+
+`dragonBonesBlendSpace2D` 可播放普通、一维混合和 **wevu 扩展** `blendType: '2d'`（或 `2`）。二维片段用 40 号进度轨的 `x`、`y` 定位，用 41 号轨调整权重，42 号轨控制嵌套片段的双轴参数。平面按三角形重心插值，超出凸包投影到最近边；共线片段沿线插值，重复位置会报错。二维权重规则是本库扩展，不是官方编辑器兼容性承诺。
+
+```ts
+import { dragonBonesBlendSpace2D, dragonBonesSurface2D } from '@wevu/pixijs/studio/dragon'
+import { createDragonBones2D } from '@wevu/pixijs/studio/graphics'
+
+const axes: [number, number] = [0, 0]
+const rig = createDragonBones2D(data, regions, {
+  surface: dragonBonesSurface2D,
+  blend: dragonBonesBlendSpace2D,
+  parameters: () => axes,
+})
+// 触控后只更新输入坐标，静默重取当前姿态；不重复派发事件。
+axes[0] = 0.25
+axes[1] = -0.5
+rig.sample(rig.time)
+```
+
+没有动态输入时可以传固定 `parameterX`、`parameterY`。工作台「翼鳐」与「裁切」的「曲面」共用同一控制网。拖动控制侧倾和展幅，「回到起点」恢复自动运动。
+
+### 物理录制与跨会话复现
+
+从 `@wevu/pixijs/studio/replay` 引入 `createPhysicsReplay` 和 `importPhysicsReplay`。在固定步边界开始录制；传入的内存须覆盖所有影响下一步的可变物理状态，录制期间不增删外部句柄、不扩容。`scene` 应包含内核版本、初始场景、种子和步长。所有影响物理的外部输入都通过 `step` 传入，不能只恢复画面。
+```ts
+const tape = createPhysicsReplay<number>({
+  scene: 'pendulum-v1/60',
+  memory: bob.position.buffer,
+  keyInterval: 30,
+  maxSteps: 120,
+  validate: value => value === 1 || value === -1,
+  step(direction) {
+    if (direction) {
+      world.impulse(bob, [direction, 0, 0])
+    }
+    world.advance(1 / 60)
+  },
+})
+for (let i = 0; i < 120; i++) {
+  tape.step(i === 24 ? 1 : undefined)
+}
+tape.finish()
+tape.seek(60)
+const text = tape.export()
+tape.leave() // 恢复末帧，传 'start' 恢复初始状态
+```
+
+回放跨度较大时，可在每帧或每次 Worker 消息中调用 `tape.seekSlice(target, 4)`，每次最多重演 4 个物理步，返回 `true` 才表示到达目标。每段末尾都是可观察的有效状态，途中可以改变目标；步数上限不代表毫秒数。`tape.seek(target)` 仍可用于同步定位。
+
+重新建立相同初态的独立世界，`importPhysicsReplay(text, nextOptions)` 校验并回到导出时的游标。归档只保存指令、标记和逐步摘要；摘要检测意外损坏，不验证来源。大内存可传入只读的 `checksum()`，一致性保证仅限摘要覆盖的状态。已有自定义指令格式时可用 `createReplayTape` 管理稀疏检查点和滚动预录。工作台「关节 / 倒放」用同一个 WASM 世界恢复双摆位置、速度和休眠状态。
+
+### 独立线程的三维位姿与接触热点
+
+`@wevu/pixijs/studio/simulation` 和工作台共用同一套传输实现。每个世界使用独立的编码器、解码器和热点窗口。示例使用 `dense3d-large.wasm`，先添加全部刚体，再跳过前 `skip` 个静态体。每个动态体使用七个 Float32。
+
+```ts
+// Worker：world.advance 后编码，postMessage 使用结构化克隆，不转移复用缓冲。
+const count = world.size - skip
+const stream = world.instanceStream(skip, 'pose')
+const hits = world.contactCounts(true)?.subarray(skip)
+if (!stream || !hits) {
+  throw new Error('当前内核不支持位姿或接触统计')
+}
+const encoder = createPoseStreamEncoder3D(stream)
+const heat = createContactHeat3D({ count, axis: 'z', min: 0, max: 100 })
+function step() {
+  world.advance(1 / 60)
+  const { data, delta } = encoder.encode()
+  worker.postMessage({ data, delta, heat: heat.collect(hits, stream) })
+}
+
+// 页面：按序接收后上传；在下一步完成前不要改写返回的位姿。
+const decoder = createPoseStreamDecoder3D(count)
+function show({ data, delta }: { data: ArrayBuffer, delta: boolean }) {
+  batch.pack(camera, decoder.decode(data, delta))
+  batch.draw(1)
+}
+```
+
+- 首包与差分溢出时发送完整帧，不量化坐标或四元数。如需附加诊断数据，分配独立的 `const packet = new ArrayBuffer(stream.byteLength + tailBytes)`。第二个参数只传位姿前缀：`createPoseStreamEncoder3D(stream, new Float32Array(packet, 0, stream.length))`，不要传覆盖整个包的视图。每次编码前写入后缀，接收端用 `decoder.decode(data, delta, tailBytes)` 校验长度。切换世界、丢包或重启时两端均需 `reset()`，从完整帧重新开始。
+- `createRuntimeSnapshotQueue` 的 `bytes` 也接受允许长度列表。无后缀时传 `[count * 28, poseDeltaBytes3D(count)]`，在 `take()` 后按长度区分完整帧和差分帧，再顺序解码。`bufferedBytes` 按实际已到达但未消费的数据统计。`createPoseTransferPolicy3D()` 用单在途往返耗时减去线程内部耗时来判定是否值得开启差分。
+- `createContactHeat3D` 默认每 30 个物理步返回前三个接触热点和最密集的分区；未满窗口返回 `undefined`。`hotId` 为当前步的单个最热端点，从 1 开始，无接触为 0。`reset()` 清空当前窗口。
+
+### 拾取、资源监控和性能对照
+- `@wevu/pixijs/studio/3d` 的 `createMeshPicker3D(geometry, mesh)` 借用静态位置、可选的索引和 UV。`pick(x, y, width, height, camera, frame)` 使用与画面一致的逻辑像素，`raycast(origin, direction)` 使用世界坐标。变形后将当前帧的局部顶点通过 `frame.positions` 传入。点击工作台「后端」的星环可查看命中面与 UV，点背景清空。
+- `@wevu/pixijs/studio/character` 的 `withSparseGltf(source)` 为现有 glTF 加载器启用稀疏属性，包括无基底的变形目标。索引必须严格递增，不能用稀疏数据覆盖 Draco 自身编码的字段。
+- `@wevu/pixijs/studio/monitor` 的 `const meter = createGpuMonitor(gl, { budgetBytes })` 按纹理能力与可选的 `initialFrameMs` 选档。将 `meter.gl` 交给渲染器，`meter.sample(frameMs)` 返回建议分辨率倍率，`meter.stats()` 按逻辑存储统计缓冲、纹理和渲染缓冲。它不是驱动显存读数，无法统计绕过包装的调用、未知格式和只通过错误标志报告的分配失败。结束时仍须先释放业务资源再 `meter.dispose()`。
+- 万体 `phone` 页默认用一个 Worker 串行求解，最多两步在途。实时测试为抖动预留四个快照槽（包含在途快照，万体原始位姿最多 1,120,000 字节），只在收到新位姿时绘制。每次提交后才释放一个槽位；预热与正式计时之间排空，收尾不丢最后一帧。默认按 60 Hz 墙钟节拍提供绘制机会，到期后定时器或新消息先到者负责提交队首快照，长停顿后重新计时，不补画、不跳步。`?pace=free` 和 `?mode=compare` 用双槽与画布 RAF 衡量不限速吞吐，不能把它当作匀速运行。`?inflight=1` 可对照原来的单请求预取，`?baseline=1` 保留调试分段计时与逐步提交。所有路径均为 1/60 秒固定步、四轮求解和持续施力；`?mode=short` 仅验收五段短测，不能代替五分钟耐久。只把新快照实际提交计入 Hz，不把 RAF 或复绘当成物理进度。 对间隔 ≥20 ms 的帧，按快照是否在上次提交后 1/60 秒内收到分别计数。收包及时不代表屏幕已经刷新。
+- `phone?mode=compare` 从同一初态分别运行基线和预取，校验第 1、6、12 步解码后的位姿摘要、候选数和接触数。任一检查点不一致时不输出对照结论。每段报告列出 Worker 整步的 P50、P95、P99、峰值和超过 60 Hz 单步预算的次数，并将最长帧的步号、Worker 耗时、往返、收包等待绘制和提交耗时列在一起。预取会重叠执行，不能把这些耗时相加。每条请求分别统计往返时间；两步在途时，往返扣除本步 Worker 耗时还包含等待前一步执行的时间。
+
+### 扩展物理
+
+从 `@wevu/pixijs/studio/simulation` 选择以下能力。各求解器独立创建，不改变原有刚体世界的步长和默认后端。
+- `collideConvex2D` 求凸多边形接触；`createCylinder3D` 创建有限圆柱，`createTriangleMesh3D`、`createHeightfield3D` 为静态三角网格建立查询加速结构，`createRaycastWheel3D` 计算车轮的悬挂、驱动、制动和摩擦。见 `surfaces`。
+- `createCloth3D`、`createSoftBody3D` 和 `createFluid3D` 提供固定步长粒子求解。`advance(seconds)` 推进，`impulse(delta, index?)` 施加冲量，`reset()` 恢复初始状态。见 `particles`。
+- `createWasmJointWorld3D` 使用 `@wevu/pixijs/dense3d-joints.wasm?init` 返回的独立实例，支持距离、铰链、弹簧、绳索、休眠与唤醒。上限 2048 体、4096 关节，固定 4 MiB。这个内核与万体压测用的密集内核不同，不会给后者增加常驻开销。见 `constraints`。未提供 WASM 的宿主可以使用 `@wevu/pixijs/physics` 的 `createJointWorld3D`。
+
+### 离线处理模型、贴图和图集
+
+安装后在 Node 中执行，目标目录需已存在，不覆盖同名文件。仅处理本地输入；模型引用的资源必须位于模型所在目录之内。纹理和图集使用非交错 PNG，最大 4096 × 4096。
+
+```sh
+wevu-assets model scene.gltf packed.glb
+wevu-assets model scene.glb mesh.wva --mesh 0 --primitive 0
+wevu-assets texture color.png color.ktx2 --format bc3
+wevu-assets atlas icons.json sun.png moon.png --padding 1
+```
+
+`@wevu/pixijs/optimize-assets` 也提供 `optimizeModel`、`optimizeTexture`、`packAtlas`。模型默认输出带 Meshopt 压缩的 glTF / GLB；`.wva` 只包含指定图元。KTX2 包含完整 mip 链，非颜色贴图可指定 `--linear`。PNG 与 Meshopt 编码器仅进入 Node 工具。
+
+### 标准压缩资源
+
+点击「压缩格式」或进入 `studio?unit=formats&time=1`。示例网格仅有 `KHR_draco_mesh_compression` 数据，贴图仅有 `KHR_texture_basisu` 指向的 UASTC + Zstd KTX2；可切换原始贴图、缩略层和无贴图素模。
+
+`@wevu/pixijs/codecs` 负责格式读写，不带第三方解码器。微信端在需要解码的页面引入 `@wevu/pixijs/decoders` 和用到的 WASM 文件，建议放在资源分包。代码只读取调用者提供的数据和包内 WASM，不会自动下载外部 URI。示例中 `model` 为已读取的 glTF 对象或 GLB ArrayBuffer：
+
+```ts
+import basis from '@wevu/pixijs/basis.wasm?init'
+import { readDracoGltfMesh, readGltfKtx2 } from '@wevu/pixijs/codecs'
+import { loadBasisTranscoder, loadDracoDecoder } from '@wevu/pixijs/decoders'
+import draco from '@wevu/pixijs/draco.wasm?init'
+
+const decoder = await loadDracoDecoder(draco)
+const mesh = readDracoGltfMesh(model, decoder, { mesh: 0, primitive: 0 })
+const image = readGltfKtx2(model, { texture: 0, level: 0, basis: await loadBasisTranscoder(basis) })
+```
+
+- `decodeDracoMesh(bytes, decoder)` 读取独立三角网格。离线使用 Google `draco3d` 的 `createEncoderModule()`，传给 `encodeDracoMesh(mesh, encoder, { positionBits: 14, normalBits: 10, uvBits: 12 })` 得到压缩字节和属性 ID。省略量化项会保留浮点精度。glTF 外部缓冲通过 `resolveBuffer` 提供。
+- `readMeshoptGltfMesh(model, MeshoptDecoder)` 接受 `meshoptimizer/decoder` 的解码器，按访问的图元解压 EXT/KHR Meshopt 视图。共享视图解压一次，单次调用的解压总量限制为 64 MiB。
+- `decodeKtx2` 支持 2D 单图的 RGBA8、BC1、BC3、Basis ETC1S 和 UASTC（含 Zstd）。`level` 从 0 起，`srgb` 描述色彩空间。`encodeKtx2` 将一个图像或从大到小的 mip 序列写为 RGBA8、BC1 或 BC3；制作 Basis 资产使用 Basis Universal 编码器。外部纹理通过 `resolveImage` 提供。
+- WASM 初始化器接收导入对象，可以返回实例或标准的 `{ instance, module }`。同一页面可共用 Draco 实例。Basis 会合并并发初始化；每次转码都会释放临时资源。分发解码器时请保留包内 `THIRD_PARTY_NOTICES`。
+
+### 直接播放压缩模型
+
+`withMeshoptGltf` 和 `withDracoGltf` 返回供 `loadGltfScene`、`loadGltfAnimation`、`loadGltfCrowd`、`createGltfCharacter3D` 等加载器使用的模型来源。无需先另存未压缩模型。`withSparseGltf` 可以包在两者的内层或外层。外部缓冲仍由最终加载器的 `resolveBuffer` 提供，纹理与材质仍由各加载器按其支持范围处理。
+
+```ts
+import { withMeshoptGltf } from '@wevu/pixijs/codecs'
+import { loadMeshoptDecoder } from '@wevu/pixijs/decoders'
+import { loadGltfAnimation } from '@wevu/pixijs/gltf'
+import initMeshopt from '@wevu/pixijs/meshopt.wasm?init'
+
+const decoder = await loadMeshoptDecoder(initMeshopt)
+const source = await withMeshoptGltf(glb, decoder)
+const actor = await loadGltfAnimation(renderer, source)
+actor.play(0)
+```
+
+- 小程序按包路径实例化 `meshopt.wasm`，无需浏览器的 `WebAssembly.compile` 或 SIMD。也可把已有的 `MeshoptDecoder` 直接传给 `withMeshoptGltf`。一次加载可解压的视图合计最多 64 MiB；独立加载之间不共享可变解压结果。
+- Draco 模型可用 `withDracoGltf(glb, await loadDracoDecoder(initDraco))`。压缩的几何和关节属性按解码顶点顺序读取，其余访问器须与该顺序对应。
+- `withKtx2Gltf(source, { basis, level, resolveImage })` 给模型挂接可选的基础色纹理解码器。优先使用 `KHR_texture_basisu`，也识别 `image/ktx2`。`resolveImage` 在这里返回外部 KTX2 的字节，普通 PNG/JPEG 仍由场景选项中的 `resolveImage` 返回已加载的图片。同图多材质只解码一次。
+- 工作台「蒙皮」使用 `wevu-assets` 压缩的八权重缎带，包含共享蒙皮、动画曲线和两层共用 KTX2 纹理的透明材质。可在示例目录执行 `node scripts/packRibbons.ts > benchmark/showcase/tide.gltf.json` 重新生成。工作台「压缩格式」使用 Draco 和 Basis 纹理。
+
+### 接触、冲量和地形运动
+
+- `@wevu/pixijs/studio/simulation` 的 `sweepCylinder3D(cylinder, other, delta)` 检测有限实心圆柱相对圆柱、胶囊或凸包的连续平移。`sweepCylinderMotion3D(cylinder, other, motionA, motionB?)` 支持双方绕移动支点转动。`mesh.sweep(cylinder, delta, blockingOnly?)` 和 `mesh.sweepMotion(cylinder, motion)` 对三角网格和高度场返回首撞面。命中时 `time` 是步长比例，`normal` 指向圆柱，`depth` 只计初始穿透；分离返回 `null`，无法收敛或精度不足会抛错。见「越野 → 旋筒拦截」，点按改变挡板位置。
+- `@wevu/pixijs/studio/simulation` 的 `penetration3D(a, b)` 对凸包、有限圆柱和胶囊做 GJK/EPA 接触检测，分离时返回 `null`。命中时 `pointA`、`pointB` 为两体的世界接触点，`normal * depth` 是第一体的分离位移。见「越野 → 穿透解算」。
+- `createPolygonBody2D(vertices, mass)` 接收世界坐标凸多边形，质量为 0 的刚体固定。`sweepConvex2D(a.vertices, b.vertices, deltaA, deltaB)` 返回首次撞击的 `fraction`，不改变位置。将刚体移到碰撞时刻再调用 `resolvePolygonContact2D(a, b, hit, restitution, friction)` 处理单点线性与角冲量。扫掠期间朝向固定，转动时需分小步更新，见「柔体 → 晶石碰撞」。
+- `createTriangleMesh3D` 和 `createHeightfield3D` 返回的表面支持 `sweepMotion(body, motion)`，返回首次命中的原始三角面编号。`createCharacterController3D` 的 `move` 可混用静态网格、高度场和凸体，见「碰撞 → 地形飞跃」。
+
+### 旋转连续检测与三维编辑
+
+`@wevu/pixijs/studio` 的 `sweepConvexMotion3D(a, b, motionA, motionB?)` 同时处理两体的匀速平移和绕固定方向的匀速旋转。`delta` 为本步总位移，`rotation` 提供非零 `axis`、带符号的弧度 `angle` 和可选世界空间起始支点 `pivot`。不折叠整圈；支点随物体平移。无转动时复用平移检测；精度不足或超过 4096 次迭代时抛出 `RangeError`，不会把失败当成无碰撞。示例选择「碰撞 → 旋转拦截」。
+`/spatial` 是三维场景与动画编辑器。拖动物体在当前帧记录变换，拖动空白处环绕相机；可通过滑杆定位时间，按 XYZ 轴移动、旋转、缩放。支持扩选、图元增删、颜色和金属度、粗糙度、光照阴影、镜头、关键帧插值、撤销重做和本机存档。导出的三维项目与二维项目分开，最多 32 个物体，每个物体 64 个关键帧。
+
+「动画」面板按选中物体的全部轨道查找上一帧和下一帧关键帧。「提前一帧」「推迟一帧」只移动当前帧有键的选中轨道，对应 `editor.moveKey(at)`。任一移动目标已占用、超界或涉及第 0 帧时整体拒绝；成功后播放头跟随，一次撤销即可还原。两个编辑器在面板切换后保留可见的 JSON 草稿。
+
+`@wevu/pixijs/studio/3d` 导出 `createSpatialEditor`、`createSpatialView` 和 `sampleSpatialObject`。`view.pick(x, y)` 对当前视口中的三角形求最近命中；`view.begin/move/end` 将一次拖动作为一个编辑，`end(false)` 取消。`renderer.render(view.sample())` 使用同一视口比例的 PBR 渲染器。`editor.exportScene()` 与 `editor.importScene(json)` 可用于跨会话加载。
+
+### 保存与重用关键帧场景
+编辑器中点选或拖动图形，拖动底部时间尺定位；变换只写入当前帧。图层支持新增、隐藏、置顶、置底、删除；关键帧可改变缓动、移动或删除。第 0 帧保留作起始姿态。项目支持本机存档和 JSON 交换；新建或导入后仍可撤销。绘制坐标使用 384×240 场景像素，时间尺不写入项目。最多 64 层，每层最多 64 个关键帧，撤销保留 40 次编辑。
+
+```ts
+import { createSceneEditor, drawStudioLayer, sampleStudioLayer } from '@wevu/pixijs/studio'
+
+const editor = createSceneEditor()
+editor.add('星光', 'star', '#ffcc80', [48, 96, 0, 1, 1])
+editor.seek(60)
+editor.setKey([320, 120, Math.PI, 1.3, 1], 'smooth')
+const json = editor.exportScene()
+const player = createSceneEditor()
+player.importScene(json)
+const layer = player.selected!
+drawStudioLayer(ctx, layer, sampleStudioLayer(layer, 30, [0, 0, 0, 1, 1]))
+```
+
+## WebGL 距离场文字
+
+`createSdfText2D` 从折线字形生成一次距离场图集，不同字号共用。可叠绘到当前帧缓冲，包括离屏目标；位置以当前视口左上角为原点，`scale` 为每字形单位的像素数。`radius`、`spread` 和 `outline` 用字形单位，描边宽度必须小于 `spread`。见工作台「星环资源仪 → SDF 字体」。
+
+```ts
+import { createSdfText2D } from '@wevu/pixijs/effects'
+
+const font = createSdfText2D(gl, {
+  V: { advance: 8, strokes: [[0, 0, 3, 7, 6, 0]] },
+}, { radius: 0.45 })
+font.draw('VV', 16, 16, { scale: 8, color: 0xFFF7E0, outline: 0.2, outlineColor: 0x008888 })
+font.draw('VV', 16, 100, { scale: 3, alpha: 0.75 })
+font.dispose()
+```
+
+`measure(text, scale)` 返回水平总步进，不包括首尾外扩的描边。缺字在绘制前报错。绘制不会切换帧缓冲、视口或清屏；会设置混合、深度、程序和纹理等状态，后续自定义绘制须重新绑定。上下文恢复后重建字体；需要 Canvas 2D 时继续用 `createSdfFont2D`。
+
+## 从 2D 场景树切换到 WebGL
+
+`/effects` 的 `createWebGLRenderer2D` 接受已有 `Container2D`，保留父子变换、锚点、透明度、同级排序、旋转矩形裁剪和 `stage.hitTest()` 的逻辑坐标。传入单独的 WebGL 画布；已经取得 2D 上下文的画布不能改用 WebGL。工作台 `studio?unit=swarm` 可切换轨道、冻结、偏色和裁剪；点行星放大，再点空白还原。
+
+```ts
+import { createShaderFilter2D, createWebGLRenderer2D } from '@wevu/pixijs/effects'
+
+const view = createWebGLRenderer2D(canvas, { capacity: 1024, maxTextures: 4 })
+view.resize(384, 288, 2)
+const sky = view.stage.group()
+sky.rect({ width: 384, height: 288, color: '#10192f' })
+view.cache(sky)
+const actor = view.stage.sprite(image, { x: 192, y: 144, anchorX: 0.5, anchorY: 0.5 })
+const fade = createShaderFilter2D({
+  fragment: 'uniform float gain; vec4 shadeColor(vec4 src){ return src * gain; }',
+  uniforms: { gain: 0.8 },
+  padding: 0,
+})
+view.render([fade])
+actor.x += 20
+fade.uniforms.gain = 1
+view.render([fade])
+// 退出当前场景时调用 view.dispose()，可继续使用原来的树。
+```
+
+- 相邻图元按原顺序复用纹理槽，容量、混合模式或槽数超限时换批。`stats.draws` 不含后处理；`uploadedBytes` 只计本帧顶点数据。冻结后仍重放绘制，不重复上传未改变的几何。`cache(group)` 跳过子树遍历；组本身的变换、增删节点和层级排序自动失效。修改缓存组内部的位置、文字等属性后调用 `invalidate()`；原地更新图像像素后用 `invalidate(image)`。`cache(group, false)` 恢复逐帧遍历。
+- 普通精灵和十六进制颜色矩形直接合批。文字、路径、九宫格、圆角与自定义绘制需要提供 `createCanvas(width, height)`，每次返回独立的离屏 2D 画布。每层使用一张与主画布同尺寸的贴图，`maxRasterPixels` 默认合计上限 4,194,304 物理像素，静态缓存也计入，超限在分配前报错。复杂静态内容优先预合成精灵。支持 source-over、lighter、destination-over、destination-out、source-atop 和 xor。其他混合模式选用 Canvas 2D。源图不用后下一次绘制回收 GPU 纹理。
+- `shadeColor` 输入、输出均为预乘 RGBA；`vUV` 原点在左上，`tap(uv)` 越界透明，`uInputSize` 和 `uTexel` 分别是输入像素尺寸及倒数。uniform 接受数值、Float32Array 向量、矩阵和数组。只使用可信 GLSL；用 `padding` 声明最大采样偏移，省略时按全图处理。可混用内置滤镜，也能传入 `createSpritePipeline2D().apply` 的滤镜列表。遮罩用同一个渲染器的 `view.texture(image)`。滤镜需要帧缓冲附件或显式允许 `allowReadback`。
+
+## 多纹理与离屏特效
+`@wevu/pixijs/effects` 是同一包的可选入口，独占一块 WebGL 1 画布。单图集、大量运动精灵或粒子继续用 `/2d` 的专用批绘器。要对照多张图片、遮罩和滤镜，运行 `pnpm --filter wevu-graphics-particles build:effects`，用开发者工具预览 `dist/benchmark` 的「行星暗房」。点「切换单纹理对照」只改变纹理槽数量，不改变透明物体的顺序。
+
+点「动态测 120 帧」或打开 `effects?motion=1`，在 384×288 画布上转动行星，全量重绘时辉光半径也会改变。使用当前滤镜和纹理槽，预热 16 帧后连续采样 120 帧，最终恢复静态画面。`single=1` 切换单纹理，`fx=0` 至 `6` 依次为原图、遮罩、模糊、辉光、描边、调色和组合。切换任一选项或进入后台会停止当前采样。
+
+用「质量」轮换全分辨率、1/2、1/4 和自动。可直接打开 `effects?fx=6&quality=4&area=1&dirty=1&motion=1`：`quality=2`、`4` 分别将离屏宽高缩至一半、四分之一，`auto` 根据帧间隔调节。局部滤镜只影响画面中央，外围显示原图。脏区模式固定光晕半径，仅更新行星运动范围。报告中的平均像素数是每帧各滤镜遍次覆盖面积之和（含预热），不含精灵绘制，不代表 GPU 耗时。
+
+提交率、P50/P95/P99 和自动画质优先使用相邻的 RAF 时间戳（帧时钟）。宿主不提供有效时间戳时，改用相邻 WebGL 提交结束时刻（本地时钟）；两者均使用时标记为混合时钟。慢帧指间隔大于 33.3 ms。CPU 始终按本地实际耗时统计，包含更新和提交。脚本回放的帧节奏由宿主推进，不等于 GPU 耗时或实际屏幕刷新率。原始像素和帧间隔缓冲留在页面私有闭包中，采样期间不逐帧更新视图。
+
+```ts
+import { createSpritePipeline2D } from '@wevu/pixijs/effects'
+
+const pipeline = createSpritePipeline2D(canvas, { maxTextures: 4, capacity: 512 })
+pipeline.resize(320, 240, 2)
+const star = pipeline.sprite(pipeline.createTexture(starImage))
+const moon = pipeline.sprite(pipeline.createTexture(moonImage))
+const mask = pipeline.createTexture(maskImage)
+const layer = pipeline.createRenderTexture(320, 240)
+star.x = 60
+moon.y = 48
+pipeline.render([moon, star], layer)
+pipeline.apply(layer, [
+  { type: 'mask', texture: mask },
+  { type: 'outline', radius: 2, color: [1, 1, 1, 1] },
+  { type: 'glow', radius: 8, color: [0.3, 0.8, 1, 0.9] },
+])
+// 页面卸载时调用 pipeline.dispose()，连同中间纹理一起释放。
+```
+
+- `createTexture` 接受已解码图片、画布或 `{ width, height, pixels: Uint8Array }`（直通 RGBA8，左上起行）。一张图创建一次，多精灵共享句柄。原图同尺寸变化后调用 `updateTexture`。精灵可传图集帧，支持裁边、旋转、分辨率和锚点。`render` 按数组顺序覆盖目标并返回精灵批次数。达到顶点容量或用完纹理槽时才换批，不能靠纹理排序减少绘制。`maxTextures` 是实际槽数，最多 8。
+- `render(sprites, target?, dirty?)` 和 `apply(source, filters, target?, options?)` 不传目标就输出到主画布。离屏使用纹理像素坐标，主画布使用逻辑坐标。`apply` 默认全图处理，最后一步缩放到输出尺寸，返回实际滤镜遍数。空数组为直接复制。`mask` 使用整张遮罩的 alpha，可指定 `invert: true`。`blur` 和 `glow` 默认各两遍；`outline` 取八方向邻域；半径是输入像素，轮廓和光晕需要预留透明边距，超出目标会裁掉。`colorMatrix` 接受行主序 4×5 的 `matrix`，作用于直通 RGBA，末列偏移为归一化值。
+- `options.scale` 可取 `1`、`0.5`、`0.25`。只对模糊和辉光降采样，最后恢复输出尺寸，辉光叠加在清晰原图上。额外的缩放与合成也计入 `pipeline.filterPixels`。`createAdaptiveFilterQuality2D(预算毫秒)` 默认目标 60 Hz，给 `sample` 传入实际帧间隔，返回当前比例。每 12 次有效采样中至少 4 次超过预算的 115% 就降一档，连续 4 个窗口不超该阈值才升一档。中断后可用 `reset()` 重新开始。
+- `const box = createEffectRegion2D({ x, y, width, height })` 创建可复用区域，可修改 `box.rect`。左上角为原点，单位为输入像素，向外取整并裁到图内。`options.area` 限定滤镜输出范围；`options.dirty` 表示输入变化范围，按滤镜半径向外扩展，二者可组合。`updateTexture(image, box)` 可局部上传同尺寸 RGBA8 原图。
+- 增量重绘时，给 `render` 传完整精灵列表及覆盖移动前后位置的 `dirty`，再给 `apply` 传对应的 `options.dirty`。仅已初始化、保留上次结果的 FBO 可以增量更新；首次、主画布和读回路径均全量重建。切换输入句柄、移动选区或更改采样比例时会自动重建输出。更换滤镜、修改滤镜参数或遮罩、调整输入尺寸时，省略 `dirty` 重画一次。
+- 同一纹理不能既读又写，也不能跨管线复用。`resizeRenderTexture` 改变尺寸后须重绘，`release(texture)` 可提前释放。上下文恢复后从原图重新上传，离屏内容须在 `onRestored` 重建。`offscreenBackend` 为 `framebuffer` 时不读回；没有附件 API 时默认 `unavailable`，仍可直接批绘。临时纹理按尺寸复用，最多保留六张。没有附件 API 或分配时发现附件不完整时，显式设置 `allowReadback: true` 可在支持透明像素读回的宿主使用 `readback`，会同步往返 CPU，目标不能大于画布物理尺寸，适合静态缓存和功能对照，不能当作 GPU 性能成绩。
+
+## 单图集批绘
+大量精灵共用一个图页时，可从 `/2d` 具名导入 `createSpriteBatch2D`，绑定单独的 WebGL 1 画布。微信示例：「重力反弹」→「体验 WebGL 图集星轨」。只用 `createRenderer2D` 的页面仍走 Canvas 2D，不会自动获取 WebGL 上下文。
+
+```ts
+import { createSpriteBatch2D, sliceSpriteSheet } from '@wevu/pixijs/2d'
+
+const frames = sliceSpriteSheet(sheet, 4)
+const batch = createSpriteBatch2D(canvas, sheet, { capacity: 1000 })
+batch.resize(width, height, pixelRatio)
+for (let i = 0; i < 1000; i++) {
+  const star = batch.add(frames[i % 4].frame)
+  star.x = i % 40 * 8
+  star.y = Math.floor(i / 40) * 8
+}
+batch.render()
+```
+
+- 一批一张已解码的图片或离屏画布，按添加顺序透明合成。用 `atlas.frame(name)` 或 `sliceSpriteSheet` 的只读帧，支持裁边、旋转打包、分辨率、锚点和负缩放。换帧直接赋值 `star.frame`，不要修改帧描述本身。跨图页、复杂混合、九宫格或节点拾取请用 Canvas 2D 场景树。
+- 容量默认 256，上限 16384。每个槽预留 80 字节 CPU 顶点和 92 字节 GPU 顶点及索引，精灵对象按需分配。满批继续添加会抛错。`batch.release(star)` 归还单个对象并保持顺序；成批重发用 `batch.clear()`，归还后不可再使用旧引用。
+- `render()` 清空整张画布，非空时只上传可见顶点并绘制一次。图页像素变化后调用 `updateTexture()`，不能改变图页尺寸。静态页面可用 `onRestored` 请求重绘。使用 `page.mount` 时由页面管理生命周期，手动使用需在结束时 `batch.dispose()`。
+
+### 可选 GPU 实例化
+
+从同一 `/2d` 入口导入 `createInstancedSpriteBatch2D` 替代 `createSpriteBatch2D`，其余用法不变。`batch.backend` 返回实际使用的 `'instanced'` 或 `'indexed'`。WebGL 1 需要 `ANGLE_instanced_arrays`；缺少扩展或初始化探测失败时回退到索引批绘，上下文恢复后重新检测。只导入原入口不会打包实例着色器。
+
+实例路径在 GPU 上完成旋转、缩放与四角展开，每个可见精灵每帧提交 32 字节变换数据。UV 每槽另占 16 字节，首次或帧变化时上传；隐藏、移除导致后续可见槽前移时，同样更新变化区间。两种路径都保留添加顺序。
+
+### 连续粒子数组
+
+`createParticleBatch2D` 面向固定槽位、同图页、频繁移动的粒子。与对象批绘不同，它不压紧或重排槽位；`count` 指定从槽 0 开始的活跃数量，初始为 0。`alpha` 默认为 1，设为 0 隐藏。缩减 `count` 保留数据，重新启用的槽位会自动同步。
+
+```ts
+import { createParticleBatch2D } from '@wevu/pixijs/2d'
+
+const particles = createParticleBatch2D(canvas, sheet, { capacity: 1000 })
+particles.resize(320, 320, 1.5)
+particles.setFrame(0, frame, { width: 12, height: 12, anchorX: 0.5, anchorY: 0.5 })
+particles.count = 1
+particles.x[0] = particles.y[0] = 160
+particles.rotation[0] = Math.PI / 4
+// 只改变所有粒子的位置时，用 particles.commitPositions() 代替完整提交。
+particles.commit(0, 1)
+particles.setOrbit(0, 80, Math.PI / 2)
+particles.time = 1
+particles.render()
+```
+
+- `x`、`y`、`rotation`、`alpha` 是四个连续的 `Float32Array` 视图。修改后调用 `commit(start, length)`，省略参数表示全部活跃槽。一次渲染前的多次标记合并为一个范围。满容量连续更新时一次上传，每粒子 16 字节；局部更新按分量分别上传。`setFrame()`、`setOrbit()` 自动标记静态数据，每槽 40 字节。
+- `rotation` 为弧度，建议先把很大的相位归约到 ±π。轨道角度为 `rotation + time × angularVelocity`，粒子朝向随角度旋转。中心为 `(x, y)`，半径与角速度默认 0。实例路径下仅更新时间不上传顶点；普通 WebGL 1 路径在 CPU 展开同样的轨道，仍需整批提交。用 `backend` 区分两条路径。结束时调用 `dispose()`。
+- 在 Wevu 页面中可用 `useGraphicsPageLite({ frameClock: 'canvas' })` 让多块画布共用第一块可绘制且提供成对帧接口的节点。折叠或重挂后切换时钟，没有合适节点时回退到原调度。默认 `'auto'` 保持原有行为。
+
+### 微信帧调度对照
+
+`pnpm --filter wevu-graphics-particles build:benchmark` 单独生成 `dist/benchmark`，不改变常规包的页面清单。以该目录为小程序根目录，在微信开发者工具中预览扫码。手机上每组预热 2 秒、采样 6 秒；开发工具只走缩短的流程校验。切到后台会丢弃当前组数据，回前台重新预热。
+
+默认固定 480×480 像素和同一图集，在同一时钟下分四档轮换对象实例、数组直写和 GPU 轨道。直写把数组写入计入轨道循环，「属性」仅计提交标记；GPU 轨道只更新时钟，两者都应比较总工作耗时。用 `run?mode=instancing` 比较索引与实例路径，`run?mode=scheduling` 比较定时器和可用的 RAF。「回退」不是实例化成绩。`onTiming(packMs, submitMs)` 仅在显式传入时读时钟，分别测批绘顶点打包与 WebGL 调用耗时。每个回调间隔配对上一次的工作时间，「剩余」包含调度、宿主和其他任务的时间，不等同于纯等待。FPS 是回调频率，提交耗时不等于 GPU 执行时间。
+
+## 只加载画布与帧循环
+
+- 普通页面按名称导入 `useGraphicsPageLite()`（手动传生命周期用 `createGraphicsPageLite()`）。`mount` 仍管理布局、折叠、重挂载、坐标换算和卸载，第二个回调参数只提供 `active`、`onFrame`、`invalidate`。需要 `bindTouch`、图片、JSON 或资源包时使用完整版。
+- 轻量页面默认 `renderMode: 'scene'`：场景时钟仅刷新自己的画布。若一个回调同时改变其他画布，调用页面的 `invalidate()`，或改用 `renderMode: 'page'`。完整版默认 `'page'`，多层场景可显式选择 `'scene'`。页面级动画、`update()` 和 `invalidate()` 始终覆盖全部可绘制画布。
+- 微信小游戏从 `@wevu/pixijs/game` 具名导入 `startMiniGameLite`，沿用布局、输入、生命周期和 `frameMode: 'on-demand'`。上下文只提供 `createOffscreenCanvas`、`createPath2D`、`invalidate`、`invalidateLayout`、`onFrame`；需要下载、音频、存档等服务时改用 `startMiniGame`。
+- 页面优先使用宿主成对提供的全局 `requestAnimationFrame` 和 `cancelAnimationFrame`，否则从下一帧的等待时间中扣除当前帧耗时。没有订阅或重绘请求时不排帧。
 
 ## 同一份玩法，换一个入口
 
@@ -730,7 +1225,192 @@ const cancel = context.onFrame((seconds) => {
 
 时钟若暂时返回 `NaN` 或无穷值，库仍允许刷新画面，但不推进游戏或页面动画；下一有效样本重新建立计时基准，不补算异常期间的时间。不要在运行中混用系统时间和相对时间。
 
-物理、碰撞等需要固定步长时，可在现有 `frame(seconds)` 内用 `createFixedStep()`，不另起定时器：
+### 3D 关节
+
+从 `@wevu/pixijs/physics` 按需引入 `createJointWorld3D`。它在旋转世界之上增加 `addJoint`、`removeJoint` 和 `jointCount`。微信示例「关节实验室」位于 `engines/flight/joints`。
+
+```ts
+import { createJointWorld3D } from '@wevu/pixijs/physics'
+
+const world = createJointWorld3D({ gravity: [0, -9.8, 0], step: 1 / 120 })
+const pin = world.add({ position: [0, 1, 0], radius: 0.1, mass: 0 })
+const arm = world.add({ position: [1, 1, 0], halfSize: [1, 0.1, 0.1] })
+const joint = world.addJoint(pin, arm, { type: 'hinge', anchorB: [-1, 0, 0] })
+world.advance(1 / 60)
+world.removeJoint(joint)
+```
+
+`anchorA` 和 `anchorB` 为两端相对质心的局部坐标，默认在质心。`hinge` 保持锚点重合并对齐两端的局部转轴 `axisA`、`axisB`（均默认 Z 轴），允许绕轴旋转。`distance` 维持 `length`，`rope` 只限制最大长度，`spring` 使用自然长度 `length`、刚度 `stiffness` 和阻尼 `damping`。参数非负，弹簧每个物理子步只施力一次。默认关闭相连两体的碰撞；需要碰撞时传 `collideConnected: true`。移除刚体会解绑关联关节，移动静态锚点会唤醒连接的动态体。
+
+### 3D 物理压测与轻量渲染
+
+包目录执行 `pnpm bench:physics3d`，构建后运行固定步长基准。128、512 个分散自旋盒体，32 个盒体组成的八组四层堆叠，以及 32 个带固定锚点的摆件分别预热 32 步、采样 160 步。堆叠组关闭休眠，避免把空跑计入成绩。`mean` 是平均毫秒/步，`p95` 是 20 批、每批 8 步均耗的第 95 百分位。`contacts` 与 `candidates` 累计首轮接触及候选，`drift` 为末态最大位置或杆长偏差。此基准不计场景创建、绘制与传输时间，不能当作设备 FPS。
+
+只绘制自定义网格时可从 `@wevu/pixijs/3d` 导入 `createMeshRenderer3D`，保留材质、UV、反投影和上下文恢复，半透明网格按输入顺序绘制。需要内置盒体、平面、拾取、动态纹理更新或透明深度排序时使用 `createRenderer3D`。
+
+### 2000 体物理与实例化联合压测
+
+执行 `pnpm --filter wevu-graphics-particles build:benchmark`，以 `apps/wevu-graphics-particles/dist/benchmark` 为小程序根目录，在微信开发者工具将启动页面设为 `dense`。默认预热 32 帧、采样 120 帧；`dense?mode=short` 或无深度缓冲时预热 8 帧、采样 24 帧。窗口隐藏后本轮中止，可重新压测。压测页不进入常规构建。
+
+`createRigidBatch3D(canvas, bodies)` 从 `@wevu/pixijs/physics` 引入，要求独占 WebGL1 画布和 `ANGLE_instanced_arrays`。传入固定数量的旋转刚体，删除或添加后应重新构建批次。`resize` 之后先 `pack(camera)` 写入模型基向量、半尺寸、中心与光照，再 `draw()`。每帧一次实例化调用，低多边形球与盒体共用 24 个三角形；无深度缓冲时只按中心从远到近排序，交叠物体的遮挡可能不准确。`dispose()` 释放资源。
+
+压测固定 480×480，1000 个球和 1000 个盒体，六面静态墙不绘制。每个回调只计算一次 1/60 秒的物理步，不补步；回调频率也就是每秒完成的物理步数，并非显示器实际呈现帧率。120 Hz 时模拟进度是墙钟的两倍。区间计时使用毫秒时钟，提交不等待 GPU 完成。第 9–32 步的首轮接触总数和摘要可与同一宿主的纯物理压测对照。
+
+### 独立物理线程
+
+构建 `wevu-graphics-particles` 的 benchmark 后，打开 `dense?mode=worker&count=10000`，或用 `dense?mode=worker-driven` 跑五分钟持续施力。使用 `wx.createWorker` 的独立脚本，主线程不创建物理世界。需要支持二进制消息和 WebGL 深度缓冲。Worker 内无法加载 WASM 时，普通短测在 Worker 内使用 TS 并标明后端；持续施力不降级。
+
+`createRigidBatch3D(canvas, count)` 接收外部实例流，`pack(camera, new Float32Array(data))` 后调用 `draw()`；没有新数据时直接 `draw()`，不会重复上传。每个实例占 16 个浮点数，可由 `world.instanceStream()` 或 `packRigidInstances3D(bodies, out)` 生成。发送时使用独立快照，不传整个 WASM 内存。示例最多允许两个未消费的物理步，主线程按序消费后再请求下一步，隐藏或卸载时终止线程。渲染 FPS 包括重绘，更新 FPS 仅计入新状态，物理 Hz 按 Worker 完成时间统计；三者都不是屏幕实际刷新率。
+
+### 万体剖切、放大与跟随
+
+进入「万体触摸交互」后，「剖切」循环显示质心 X ≤ 5、2、8 和全部。它隐藏整层刚体，不切碎模型，拾取也跳过隐藏层；隐藏的刚体仍然参与求解。
+
+- 「放大镜」：拖动黄色取景框，在另一侧看 4 倍局部画面。复用当前插值快照，多一次实例绘制，不重复步进。
+- 「跟随」：点选可见刚体，镜头按插值位置跟随；单指环绕、双指缩放。锁定后暂时取消 X 剖切并隐藏遮挡前景，退出恢复原视角和剖面。切换剖面可重新选取。
+- 「碰撞调试」：可叠加于任一模式。蓝灰、橙、粉分别表示最近物理步首轮窄相中无接触、接触一对、接触多对（包括与静态墙接触）。黄色选中标记优先。颜色不表示冲量大小。开启时每步额外传回每动态体 1 字节的热图和有界矢量样本。调试显示与当前物理步对齐，不混用上一帧的位置。
+
+在「碰撞调试」中，白色菱形标出首轮接触点，紫色箭头指示法线，青绿色箭头表示求解后的线速度（按屏幕投影缩放，非零箭头设有最短和最长显示长度）。三层可以分别开关。全景最多抽取 192 个接触点、128 个速度并按屏幕网格去重。跟随时只显示目标的记录，法线指向该刚体。密集场景中内核记录达到容量后截断，不影响接触计数或物理求解。
+
+「暂停」会等待在途步骤完成，镜头仍可操作。「单步」每次前进 1/60 秒，继续时不补跑暂停时间。调参可修改向下重力、弹性和摩擦，下一步作用于当前场景，无需重建；「默认」恢复 0、0.94、0.04。关闭调试恢复连续运行，保留参数至本次交互结束。
+### 万体物理诊断
+
+对比更改前后的同一万体场景：在本包目录运行 `node scripts/benchDenseStep.mjs /path/to/before.wasm`，默认用 `dense3d-large.wasm` 对照。固定四轮、同一组持续施力，交错预热、采样并核对刚体状态字节、位姿、候选与接触数；这是计算内核对照，不能替代手机上的实际提交率和五分钟耐久。
+
+在 `apps/wevu-graphics-particles` 用 Rust 1.100.1（含 `wasm32-unknown-unknown`）执行 `pnpm build:diagnostic`，在开发者工具预览 `dist/benchmark`。扫码后保持前台；先看联合画面，再等纯物理对照结束，点「复制报告」。`diagnostic?mode=short` 仅验证链路，不判定容量。普通构建和五分钟耐久包都不载入诊断探针。
+
+- 联合压测沿用耐久页的调试采集、单在途、位姿差分和 480×480 实例绘制。诊断的联合、回放和探针共用同一条持续施力曲线，将外力输入统一到 1e-9，减少宿主三角函数末位差异的影响。求解仍使用 Float64；不要和旧耐久页逐步比较摘要。500、1000、2000、3000、5000 和 10000 体全部使用正式大内核，横截面 10×10，纵深随数量增长。每档预热 60 步，再收 120 次真实提交；报告列出提交率 ≥59 Hz、帧间隔 P99 <20 ms 且慢帧率 <0.1% 的档位，不外推未测规模或长期稳态。
+- 同一初态下主线程与 Worker 交错测 6 组，报告每步毫秒中位数和范围。小档合并连续步；不计加载、快照恢复、线程传输与绘制。万体对照只开关接触统计和流形记录，比较四轮总求解，不代表整个前端调试面板的开销。
+- 按首次真机耐久实际完成的 1610 步推进，使用相同施力相位交错重测初态和晚态。初态早晚之差含调度、温控等环境影响，并非温度读数；晚测两种状态之差反映负载变化。不跨内核复制原始内存，以首轮候选、接触和整份位姿摘要校验。
+- 独立探针保留真实四轮原地响应。每轮恢复输入，先测排序和建格，再重复目标算子，按配对耗时差除以重复次数估算 SAT、盒流形、球检测和冲量及位置修正。冲量扣除副本成本。余项含扫描、重扫及测量噪声；负差不是负开销，重叠区间不宜判断快慢。报告中主轴 0/1/2 对应 X/Y/Z。
+
+### 万体真机联合压测
+
+在 `build:studio` 的工作台下方可直接进入「万体交互」「分析录制」「对照短测」「5 分耐久」。交互与分析页共用万体物理 Worker，支持暂停、单步、调参、录制回放及本机存档。返回示例库后原场景按离开时的播放状态恢复。单独预览滤镜时执行 `build:effects`，不带物理 Worker。
+
+「对照短测」对应 `phone?mode=compare`，先跑调试基线，再重新建场跑原始位姿预取；每轮独立预热并采集五段各至少 0.6 秒的快照。基线按 60 Hz 限制请求，预取只在有空槽时请求，提交率之比不是求解器加速比。只有五分钟完整采样且每段新快照 ≥59 Hz、帧间隔 P99 <20 ms、慢帧率 <0.1%（间隔 >33.3 ms）才显示实时达标。短测不判定容量或耐久。
+
+在 `apps/wevu-graphics-particles` 执行 `WEVU_DENSE_PHONE=1 pnpm build:benchmark`，用微信开发者工具预览 `dist/benchmark`，扫码直达 `phone`。普通 `pnpm build:benchmark` 保留原首页，可指定 `phone?mode=short` 做五段各 0.6 秒的链路检查，短测不能替代真机耐久。
+
+保持前台，预热 60 步后连续采样五段，每段至少 60 秒。5000 球和 5000 个旋转盒持续受力，Worker 中的 WASM 每次推进 1/60 秒，单步在途，默认预取原始位姿，基线模式使用自适应差分传输。页面在 480×480 画布为每个新快照提交一次实例化绘制，不用插值或重复帧补齐刷新率。点「复制报告」获取设备、系统、SDK、逐段耗时和末段相对首段的变化。
+
+提交率按实际墙钟计算，不是屏幕刷新率。往返从发送请求计到页面收到快照，通信排队估算为逐步扣除 Worker 内部耗时后的非负残差，含桥接和调度。缓冲峰值为已跟踪的 Worker 缓冲，不是整机内存。切后台、Worker 回收或步号不连续会中止测试；重新测试从新世界开始。
+
+### 物理性能分析器
+在「万体触摸交互」点「性能」，或打开 `dense?mode=analyze&count=10000`。分析器按需开启碰撞调试，每半秒刷新一次。关闭分析器后保留碰撞调试，可单独关闭。
+
+- 「耗时」显示采样窗内各阶段的均值和峰值。积分、碰撞求解（含索引、窄相、冲量）与位姿打包在同一大内核分段计时；普通步进仍只调用一次内核。通信排队是页面测得的往返时间减去 Worker 内部耗时，绘制提交是 CPU 时间，不是 GPU 完成时间。两条线程可重叠，不应把各项峰值相加。时钟分辨率为 1 ms，短阶段单次可能显示 0。
+- 「热点」每 30 个物理步统计全部动态刚体的首轮接触次数，点前三名编号即可跟随。沿 Z 轴分十区按动态端点计数；两个动态体接触各计一次，静态墙不参与排名。
+- 「内存」显示最近 30 次采样的主要 Worker 缓冲区（WASM 线性内存、形状和传输缓冲、调试数组、完整快照）。不重复统计共用线性内存的视图，不代表 JS 堆、进程或 GPU 总占用。宿主不支持内存告警时标记不可用。
+- 「自动录制」默认阈值 33 ms，可切换 8、16、33、50、100 ms。先预录 60 步；帧间隔、线程往返或同步上传加绘制提交任一超过阈值，保留触发前 60–120 步，再录 60 步并定位异常。每次开启只触发一次。暂停或手动录制会解除待触发状态。原始现场耗时随异常存档保存；回放复现物理状态，不保证重现相同调度停顿。
+
+要做固定输入对照，打开 `dense?mode=analyze&count=10000&profile=1`，保持前台且不要交互。预热 60 步后统计第 61–180 步，页面下方给出实际物理 Hz、碰撞求解、Worker 内部、通信排队、往返均值与 P95、候选和接触总数。对比前先确认两个版本的候选与接触总数相同。二进制字节数包含位姿、调试采样、接触标记和可选施力标记，不含消息元数据。
+
+交互模式在上一帧提交后即可派发到期的下一步，最多一个在途请求。调试帧的位姿、探针和接触标记共享一个二进制包。若前 16 次有效往返中有至少 12 次通信残差达到 2 ms，后续连续交互帧按 Float32 原始位做无损差分。低延迟通道、切换后的首帧、回放定位与差分超出预算时发送完整快照。Worker 耗时包含编码，同步上传包含解码。只有画面未变时才跳过重复调试绘制，不跳过求解或普通插值。
+
+### 物理录制与回放
+打开「碰撞调试」后点「录制」。以当前已完成的物理步为起点，记录拖拽、冲击、力场和参数变更。录制期间可以暂停和单步；「停录」后用滑杆、上一步、下一步或播放查看历史。回放只读，可以转动镜头或跟随；「回现场」恢复录制结束时的现场（读档时是打开前的现场），保持暂停并释放回放。退出页面也会释放未保存的录制。
+
+- 每秒一个定位点，自动保留起点、终点和两个可选手动快照。单段最多 18,000 步（5 分钟模拟时间）；内存快照按录制长度逐级稀疏化，跨区间跳转时从较近的快照重演。
+- 事件按相邻两步的首轮接触对比较，同一对的多个接触点只算一次。新碰、持续、分离分别表示本步首次出现、两步都有和本步消失。起点不推测上一帧，接触流截断时不推断事件。
+- 选择事件类型后，左右箭头定位有该类事件的步骤，中间按钮轮换刚体对。跟随时仅列目标相关事件；编号从 1 开始，静态边界使用墙面名称。
+
+### 保存和复现
+
+1. 停录后定位到要复现的物理步，点「存档」→「保存本地」。本地只保留最新一次保存，分片写入成功后才切换。未保存的回放不会自动写盘。
+2. 点「导出」可复制 `WVR3.` 普通或异常复现码，或在支持的微信宿主导出 `wevu-replay.txt`。`WVR1.` 和 `WVR2.` 旧码会在独立世界按原碰撞规则重演，重新导出也保留原版本。输入框和剪贴板有宿主长度限制，较大的存档优先使用文件。
+3. 新会话进入相同刚体数量的「碰撞调试」→「读取」，可读本地、粘贴复现码或从微信会话选择文件。长录制分段重演，可在校验期间点「取消导入」。取消或校验失败时仍停在原现场，成功后点「回现场」也会还原导入前的物理步。读档不覆盖当前本地存档。
+
+存档只包含版本、场景标识、从建场起的稀疏操作与调参、关键帧位置、回放游标和校验数据；异常存档另含触发步的计时、热点及缓冲区大小。两者都不携带原始 WASM 内存。复现码最多 4 MiB，录制起点须在建场后 1 小时模拟时间内。新世界重演到末步，逐步核对接触数，按秒及首尾核对位姿后回到保存的游标；长录制可能需要等待。版本、场景或结果不一致时保留原现场。校验用于发现损坏和重演偏差，不认证文件来源。
+
+### 万体镜头控制
+打开 `dense?mode=camera&count=10000` 或在「万体触摸交互」中选择「镜头」。单指拖动旋转，双指捏合缩放、同向移动平移，可同时缩放和平移。松手后惯性逐渐停止，重新按下立即刹车。「视角复位」恢复初始视角，不重启物理世界。切回「刚体」会保留当前视角，重新对齐抓取和反馈。
+`createInterpolatedRigidBatch3D` 的 `setCamera(camera)` 可在两次 `pack` 之间独立更新视图投影，下一次 `draw` 无需重新上传实例。
+
+### 万体触摸交互
+
+在 benchmark 打开 `dense?mode=touch&count=10000` 或点击「万体触摸交互」。按下选择射线最先命中的球体或旋转盒，空白区域不会吸附到附近物体。黄、紫两种高亮分别跟踪两根手指，不能同时抓取同一刚体。拖动保留抓取偏移并限制牵引冲量；轻点产生局部冲击，原地长按 350 ms 后可拖动半径为 4 个世界单位的吸引力场。取消一根手指不影响另一根。交互模式使用独立 WASM Worker、单步在途与 60 Hz 播放时钟，不使用压测的双步预取。
+
+`createPosePicker3D(width, height, camera, shapes)` 接受固定相机和插值批次的静态形状流。新快照调用 `update(pose)`，绘制后传入同一个 `display(alpha)`，再用 `pick(x, y)` 获取最近命中的索引、中心、相机深度及候选数。坐标应映射到渲染视口，保留两份快照只读。
+
+连线从指尖连到当前插值画面中的刚体，移动时留下短暂粒子轨迹。长按时内圈表示吸引范围，外圈向内收缩；轻点时双环和火花向外扩散。黄、紫分别表示两指施力，重叠受力显示为白色。只有区域施力时，Worker 才随快照返回每体 1 字节的命中标记；反馈关闭时不创建额外的着色器和缓冲。
+
+高亮计时从按下事件进入页面到高亮绘制提交；物理计时从被采用的移动或松开事件到对应物理快照提交。两者不含屏幕呈现延迟。`body.impulse(x, y, z)` 为 WASM 密集刚体施加世界坐标质心冲量，不改变角动量或静态体。
+### GPU 快照插值
+用 `dense?mode=smooth&count=10000` 短测，或 `dense?mode=smooth-driven` 持续施力五分钟。原 `worker` 模式仍是无插值、按消费速度推进的对照。插值模式需要大容量 WASM、二进制 Worker 消息和带深度缓冲的 WebGL1 实例化。物理快照按 60 Hz 播放，不跳过求解；显示最多滞后一个物理步。缺帧时停在最新位姿，不外推。画面变化率按播放时间推进统计，不代表屏幕刷新率或物理求解频率。
+
+Worker 端先调用 `world.instanceStream(skip, 'pose')` 取得连续位姿流，不能在同一世界混用矩阵与位姿布局。每步只发送该视图的独立快照，不发送整个线性内存。每体 7 个 Float32：中心 XYZ 和单位四元数 XYZW。静态数据每体 4 个 Float32：XYZ 半尺寸和球体标记（球为 1，盒为 0），只发送一次。
+
+主线程用 `createInterpolatedRigidBatch3D(canvas, count)` 创建批次，`resize()` 后调用一次 `setShapes(shapes)`。每个新快照调用 `pack(camera, pose)`，每个渲染帧调用 `draw(alpha)`，0 表示上一帧、1 表示当前帧。位置线性插值，旋转使用最短弧归一化线性插值。静态数组及最近两帧快照须保持只读，供上下文恢复使用。退出时调用 `dispose()`。
+
+### 高密度旋转刚体
+
+从 `@wevu/pixijs/physics` 引入 `createDenseWorld3D({ cellSize: 1.35 })`。它与 `createRotatingWorld3D` 接口相同，按主轴排序，另两轴用位集过滤。`cellSize` 应略大于典型球直径或盒体空间对角线。比格子大的墙体不参与对应轴的过滤；大量超大体或所有物体挤在同一格会降低收益。位置修正后按原求解顺序补检。小场景可继续使用普通旋转世界。
+
+使用 `createWasmDenseWorld3D` 时，碰撞和实例流直接使用旋转轴。首次读取 `body.rotation` 返回当前欧拉角，之后已持有的视图仍随求解更新。万体耐久页 `dense?mode=driven&profile=1` 可在完成后复制逐秒诊断数据，包含墙钟时间戳、碰撞负载及最慢帧所在时段，便于与宿主采样对齐。全程 P99 根据全部采样帧计算，不取各分钟 P99 的平均值。
+
+在包目录执行 `pnpm bench:dense3d` 比较两种路径。每档 500、1000、2000 个动态体，球和旋转盒各半，另有六面固定墙。每步 1/60 秒，四轮求解，关闭休眠，预热 8 步、采样 24 步。输出物理步均耗、P95（毫秒）、首轮候选与接触总数，核对逐步接触摘要和末态校验和；不计绘制、建场或网络开销，不是游戏 FPS。
+
+### 3D 旋转刚体
+
+启用休眠时，默认用一个物理步的重力增速作为低速反弹阈值，避免高弹性物体在地面持续微弹。旋转和关节世界可传 `bounceThreshold`（非负速度），设为 0 保留所有反弹；未启用休眠时默认仍为 0。
+
+`@wevu/pixijs/physics` 的 `createRotatingWorld3D` 支持球体和有向盒体（OBB），复用平动世界的固定步长、查询和迭代参数。`rotation` 为绕 X、Y、Z 依次旋转的欧拉角（弧度），与 `Mesh3D` 一致；`angularVelocity` 是世界坐标角速度（弧度/秒）。`inertia` 为均质物体的局部主惯量，固定体以零表示。通过 `setRotation` 修改姿态会保留世界角速度并重算角动量。
+```ts
+import { createRotatingWorld3D } from '@wevu/pixijs/physics'
+
+const world = createRotatingWorld3D({ step: 1 / 120 })
+const shard = world.add({ position: [0, 0, 0], halfSize: [1, 0.5, 0.3], mass: 2 })
+world.impulse(shard, [0, 2, 0], [1, 0, 0]) // 世界坐标施力点，省略时只改变平动
+world.advance(1 / 60)
+```
+
+`query` 用旋转后的世界轴对齐包围盒筛选，`intersects` 再做精确判定。盒盒使用 15 轴分离测试，面接触按裁剪多边形的质心求解反弹，再由边缘支撑点抑制转动；棱接触与球体使用单点。不是旋转连续检测。高速运动应减小步长。只需平动时继续使用 `createRigidWorld3D`，无需加载旋转求解器。
+
+`createRotatingWorld3D({ sleep: true })` 开启按动态接触组休眠，默认迭代 16 轮；也可传 `sleep: { speed: 0.08, angularSpeed: 0.05, delay: 0.5 }`。静态地板不会把独立堆叠连成一组。`body.sleeping` 可读，`world.wake(body)`、修改姿态或速度、施加冲量、撞击或移除支撑均可唤醒。默认不开启休眠。微信分包 `engines/flight/stack` 可撞击左塔并观察右塔休眠。
+
+### 3D 球体与轴对齐盒体
+从 `@wevu/pixijs/physics` 按需导入 `createRigidWorld3D`。`world.add` 传 `radius` 或三轴半尺寸 `halfSize`，质量 0 表示固定体。`advance(seconds)` 默认按 1/60 秒推进，每步最多四轮接触求解；`iterations` 可设 1–64。相碰时采用较小恢复系数与几何平均摩擦系数。只求平动，不处理旋转、关节或连续扫掠。高速弹体另用 `sweepSphere3D`，不要依赖离散步防穿透。
+
+```ts
+import { createRigidWorld3D } from '@wevu/pixijs/physics'
+
+const world = createRigidWorld3D({ gravity: [0, -9.8, 0], iterations: 6 })
+world.add({ position: [0, -0.5, 0], halfSize: [5, 0.5, 5], mass: 0 })
+const ball = world.add({ position: [0, 2, 0], radius: 0.25 })
+world.advance(1 / 60)
+mesh.position[1] = ball.position[1]
+```
+
+用 `move`、`setVelocity` 修改状态，不直接改只读数组。`query(min, max, out?)` 返回包围盒相交候选，`intersects(a, b)` 做精确形状判断。世界沿中心跨度最大的轴排序；`stats` 是最近一次推进的步数和每步首轮候选、接触累计数。《星翼穿梭》用八个可复用盒体表现红晶碎裂，不改变主碰撞扣盾规则。
+
+### 2D 物理与空间查询
+
+从 `/2d` 按需导入 `createPhysicsWorld2D`。世界自带固定步长，直接传每帧经过的秒数，不要再套一层时钟：
+
+```ts
+import { createPhysicsWorld2D } from '@wevu/pixijs/2d'
+
+const world = createPhysicsWorld2D({ gravityY: 460, bounceThreshold: 24 })
+world.add({ shape: 'box', x: 160, y: 330, width: 320, height: 20, mass: 0 })
+const ball = world.add({ shape: 'circle', x: 80, y: 20, radius: 9, restitution: 0.7 })
+
+function frame(seconds: number) {
+  world.advance(seconds)
+  sprite.x = ball.x - ball.width / 2
+  sprite.y = ball.y - ball.height / 2
+}
+```
+
+- 物体坐标是中心。质量默认 1，设为 0 表示静态。用 `move` 移动中心、`setVelocity` 设速度、`impulse` 施加冲量（速度增量为冲量除以质量）。恢复系数取较大值，摩擦系数取几何平均，两者默认 0。
+- `world.intersects(a, b)` 包含相切。`world.query({ x, y, width, height }, out)` 以左上角为起点，清空并复用可选结果数组，返回与区域相交的物体，不保证顺序；宽高都为 0 时是点查询。`remove` 移除单个物体，`clear` 清空世界及累计时间。
+- 世界沿分布较宽的轴扫描候选对，密集重叠仍可能退化为两两检测。`world.stats` 记录上次推进的子步数及各子步首轮的候选、接触对数。只求解圆形和轴对齐矩形的平移，不模拟旋转或连续碰撞。高速物体可能穿过薄墙；减小 `step` 时相应提高 `maxSteps`，让单步位移小于障碍厚度。
+
+大量相近尺寸的物体可从 `/2d` 导入 `createGridPhysicsWorld2D({ cellSize: 6, gravityY: 90 })` 代替 `createPhysicsWorld2D`。格边长取常见物体的直径或最大边长，单位与世界坐标一致。每轮重新建立网格，超出格尺寸的物体（例如墙）单独检测。若大多数物体都超过格尺寸，优先使用原来的扫描方式。两种方式共用固定步长和接触求解器，多体同时接触时处理次序可能不同。`onTiming(integrateMs, collisionMs)` 按子步报告积分和含空间索引的碰撞耗时。
+
+### 自定义固定步长
+
+自行实现更新逻辑时，可在现有 `frame(seconds)` 内用 `createFixedStep()`，不另起定时器：
 
 ```ts
 import { createFixedStep } from '@wevu/pixijs/game'
@@ -1030,11 +1710,265 @@ const assetsReady = assets.loadBundle(loaders, { subpackage: 'level2', signal: l
 
 H5／App WebView 使用 `loadBundle` 时可保留非空的 `subpackage` 名称，不用在玩法里判断平台。项目仍需部署对应的文件；`onPackageProgress` 不会触发，独立调用 `loadSubpackage()` 也仍会被拒绝。除上述抖音旧整包兼容外，原生小游戏缺少 `loadSubpackage` 时，显式分包请求（包括 `loadBundle` 的分包门槛）会被拒绝。自定义宿主可实现 `host.loadSubpackage`。
 
+## 3D 着色器、材质和灯光
+
+[粒子实验台](../../apps/wevu-graphics-particles/src/engines)的微信版本有两个独立分包，不引入 PixiJS 或 Three.js。先执行 `pnpm --filter @wevu/pixijs build` 和 `pnpm --filter wevu-graphics-particles build`，在微信开发者工具打开 `apps/wevu-graphics-particles`：
+
+- `engines/physics/index`：16 个圆球和 16 个方块相互碰撞，绕过三个固定圆桩。点击画布局部弹起，或点击「弹起」让所有物体跳起。
+- `engines/firefly/index`：微信独立分包「萤火守夜」。点「开始守夜」，在林地内按住并拖动，萤火虫会跟随指尖，光圈始终跟着角色，到达目标或松手即停。萤火虫自动攻击最近的敌人，绿色晶石优先回血，满血时提升射速。每 20 秒一波，坚持 60 秒获胜。暂停可查看实际渲染后端与帧率。示例使用空间网格筛选碰撞、单图集批绘，不加载刚体 WASM。
+- `engines/bridge/index`：微信独立分包「云谷吊桥」。拖动桥头或下方两个滑杆调节吊索，接平桥面后出发送件。运送中也能调索，12 秒内让小邮差稳稳停在对岸；过关得 100 分，每颗星另加 30 分。三关的缆绳长度、货物质量与星星位置不同。桥板用铰链固定在岸边，阻尼弹簧调节张力，绳索限制最大下垂。
+- `engines/relay/index`：微信独立分包「星轨弹珠」。在粒子实验台手动进入，轻触发球，在下方左右滑动控制飞船，靠近两端接球能改变反弹方向。三关共用三条生命，星标砖需要击中两次。弹珠使用连续碰撞检测，分数和碎片在物理步结束后结算；暂停时可查看实际后端和帧率。
+- `engines/orchard/index`：微信独立分包「果园邮局」。拖动瞄准，松手投果，相同水果相碰升级，两颗西瓜一起寄出得分。连续越线两秒结束，暂停菜单可重开。从粒子实验台点击「果园邮局」进入，返回后仍停留在实验台。这个案例使用接触监听和常规刚体求解，WASM 加载失败时使用 TS Grid，最高分保存在本机。
+- `engines/physics/lab`：在「物理实验台」左右击球、拖放弹簧摆锤、剪断或连接绳索、推倒与添加箱子、切换高速弹丸的连续检测。切换场景会清空上一场景，暂停时仍可切换和重置。
+- `engines/spatial/index`：WebGL 1 单画布切换双点光、GLSL 流动色带、包内 glTF 水晶和三关节蒙皮。骨骼是手写示例，不是 Spine 加载器。暂停时可切换静态画面，右上角数字为页面回调频率，并非 GPU 呈现帧率。
+- `engines/flight/index`：星翼穿梭，拖动飞船穿过 24 道青环，避开红晶。漏环扣一点护盾，撞晶扣两点。飞船核心与红晶使用球形近似，接触即结算，同一航门不会重复扣盾。
+- `engines/flight/harbor`：星港摆锤。向左拖动蓄力，松手释放，也可以直接点挥锤。每锤有 4 秒模拟时间，金箱下降一个箱高即过关。三关共用挥锤计数，途中可暂停、重置或重试。摆锤由距离关节约束，球体撞击会唤醒休眠的旋转货箱。
+
+`@wevu/pixijs/3d` 的 `sweepSphere3D(offset, delta, radius, hit)` 用 A−B 的初始相对位置、一步相对位移和两球半径和做连续检测。命中写入 `hit.time`（0–1）和由 B 指向 A 的单位 `hit.normal`，初始重叠为 0，未命中返回 null。`resolveSphere3D(hit, velocityA, velocityB, invA, invB, restitution)` 只对靠近的球施加法向冲量，原地修改速度；逆质量 0 表示固定，恢复系数 0–1。调用方负责推进到接触点及处理剩余时间；不含摩擦、自旋、穿透修正或场景级求解。
+### glTF 骨骼与动画片段
+
+`@wevu/pixijs/gltf` 的 `loadGltfAnimation` 复用静态加载器的场景选择、图片和缓冲回调。可加载 glTF 2.0 JSON / GLB，返回场景网格、节点、片段和播放器。微信 benchmark 构建的 `robot` 页面提供[四关节巡航机器人](../../apps/wevu-graphics-particles/benchmark/robot.vue)，可切换挥手、巡航和暂停。
+
+```ts
+import { loadGltfAnimation } from '@wevu/pixijs/gltf'
+
+const actor = await loadGltfAnimation(renderer, glb)
+actor.play(0, { loop: true, speed: 1 })
+const stop = clock.onFrame((seconds) => {
+  actor.advance(seconds)
+  renderer.render(actor.meshes)
+})
+// 页面卸载时先停止帧回调，再释放角色，最后释放渲染器。
+stop()
+actor.dispose()
+```
+
+`clips` 列出名称和时长（秒）。`play` 接收下标或名称，重置上一片段的通道；`pause()`、`resume()`、`seek(seconds)`、非负 `speed` 和 `stop()` 分别用于暂停、恢复、定位、调速和还原绑定姿态。播放器不创建定时器。零时长片段只采样一次，非循环片段停在末帧。
+
+支持节点平移、旋转、缩放的 STEP、LINEAR 和 CUBICSPLINE。旋转线性段沿四元数最短弧插值。每顶点使用 `JOINTS_0` 和 `WEIGHTS_0`，可附加配对的 `JOINTS_1`、`WEIGHTS_1`，两组合计最多八个关节并一起归一化，支持缺省逆绑定矩阵。按世界空间在 CPU 更新顶点和法线，复用 GPU 缓冲；动画网格自身的变换用于额外的整体放置，不重复叠加蒙皮节点变换。矩阵节点不支持 TRS 通道。
+
+含 `targets` 的模型使用 `@wevu/pixijs/studio/character` 的 `withGltfMorphs`：
+
+```ts
+import { loadGltfAnimation } from '@wevu/pixijs/gltf'
+import { withGltfMorphs, withSparseGltf } from '@wevu/pixijs/studio/character'
+
+const actor = await loadGltfAnimation(renderer, withGltfMorphs(withSparseGltf(model)), { skinning: 'auto' })
+actor.play(0)
+actor.advance(1 / 60)
+renderer.render(actor.meshes)
+actor.dispose()
+```
+
+`weights` 支持 STEP、LINEAR 和 CUBICSPLINE。节点初始权重优先于网格默认值，`stop()` 还原初态。先在局部空间混合位置和法线，再按索引和骨骼变换绘制；GPU 模式由 CPU 合成形变、GPU 蒙皮，不要求增设顶点属性。`withSparseGltf` 只在模型有稀疏访问器时才需要。「潮汐缎带」可用相同动画时刻对照 CPU 和自动选择的蒙皮后端。
+
+#### GPU 蒙皮与动画过渡
+
+`loadGltfAnimation(renderer, glb, { skinning: 'auto' })` 尝试用 WebGL1 顶点着色器变换位置和法线；超出关节、属性、uniform 预算或蒙皮程序不可用时回退 CPU。`actor.skinning` 显示所用路径，`actor.fallbackReason` 给出回退原因。默认 `'cpu'` 保留原有行为，`'gpu'` 模式不接受硬件失败回退。无蒙皮的节点仍按 CPU 路径处理。每关节占 4 个顶点 uniform 向量，额外预留 16 个；权重和关节索引使用两个静态属性。不同实例共用相同着色器变体，但分别持有姿态和网格缓冲，并非一次实例化绘制。
+
+```ts
+actor.play('Walk')
+// 在已有帧循环中切换，两个片段在 0.4 秒内交叉淡化。
+actor.play('Run', { fade: 0.4, speed: 1.2 })
+```
+
+`fade` 以 `advance(seconds)` 传入的秒数计，不乘片段倍速。缺失通道回到绑定姿态，旋转按同半球归一化插值。过渡被打断时从当前可见姿态继续；`pause()` 保持过渡，`seek()` 结束过渡并定位目标片段，`stop()` 还原绑定姿态。`actor.mixing` 表示是否处于过渡中。
+
+#### 同模型多角色批绘
+
+`loadGltfCrowd` 适用于同一场景、同一组材质的角色。每个图元只创建一份几何、关节和权重缓冲；每个角色独立控制动画、姿态和世界变换。同一动画采样器的只读关键帧在组内共享。
+
+```ts
+import { loadGltfCrowd } from '@wevu/pixijs/gltf'
+
+const crowd = await loadGltfCrowd(renderer, glb, 25)
+for (const [i, actor] of crowd.actors.entries()) {
+  actor.position[0] = i % 5 - 2
+  actor.position[1] = 2 - Math.floor(i / 5)
+  actor.scale.fill(0.2)
+  actor.play(0)
+  actor.seek(actor.clips[0]!.duration * i / 25)
+}
+function frame(seconds: number) {
+  for (const actor of crowd.actors) {
+    actor.advance(seconds)
+  }
+  crowd.pack()
+  renderer.render(crowd.meshes)
+}
+```
+
+角色数固定。`pack()` 在更新动画或摆放后调用，跳过 `visible = false` 或已销毁的角色，返回可见数量；`crowd.dispose()` 统一释放。每批按顶点 uniform 容量和关节数分块，最多 32 人；`batchSize` 为各图元的最小批容量，`drawCalls` 为最近一次 `pack()` 后绘制的调用数。无 `ANGLE_instanced_arrays` 时复用几何逐角色绘制；仍要求单角色 GPU 蒙皮可用。按需从 `/gltf` 导入 `crowdBlend`，通过 `loadGltfCrowd(renderer, source, count, { blend: crowdBlend })` 开启透明混合。`BLEND` 实例按蒙皮后图元重心从远到近合成，不拆分相交的三角形。CPU 蒙皮使用单角色入口。
+
+微信 benchmark 构建后打开 `crowd?count=25`，可切换 9、25、64 个独立角色；默认实例批绘，`backend=gpu` 逐个 GPU（允许回退），`backend=cpu` 强制 CPU 对照。画布为 480×480，预热 16 帧、采样 60 帧，每帧推进 1/60 秒。动画耗时含矩阵打包，提交耗时不等于 GPU 实际执行耗时。
+
+#### 可选骨骼纹理
+
+```ts
+import { boneTexture, loadGltfCrowd } from '@wevu/pixijs/gltf'
+
+const crowd = await loadGltfCrowd(renderer, model, 512, { boneTexture })
+```
+
+不传 `boneTexture` 时仍用 uniform 调色板。传入后按图元检查实例化扩展、顶点纹理单元、`OES_texture_float`、纹理尺寸、浮点分配和更新能力。每根关节占连续 4 个 RGBA 浮点像素（64 字节），矩阵列在像素中心采样。使用纹理单元 1，表面贴图仍使用单元 0。单列高度不足时，在纹理宽度允许且每个角色能占整数行的前提下加倍列数，仍放不下时按批绘制；每个图元独立绘制，不能保证所有模型都只有一次绘制。
+
+同一角色组、同一骨架的多个材质共享骨骼纹理。一次 `pack()` 后每个使用中的批次只写入一次，切换程序或重绘时仍重新绑定正确的纹理和采样器。共享骨骼纹理的图元复用实例基址缓冲。`createRenderer3D` 开启 `contextRecovery` 后，重复传入同一未修改的静态顶点数组可共享顶点缓冲；修改后重新创建网格不会影响已有快照。单材质可循环覆盖一页；多材质按批保留纹理页，以显存换上传带宽。最后一个引用释放时删除各页，上下文恢复时重新分配。不同角色组和不同骨架不共享。
+
+`crowd.paletteBackend` 为 `texture`、`uniform` 或 `mixed`，用于确认实际执行路径。纹理探测或着色器链接失败时回退到 uniform；两者均不满足时仍需改用单角色 CPU 蒙皮。上下文恢复时重新探测，场景销毁时释放骨骼纹理。`lod` 压测页默认尝试骨骼纹理，传 `palette=uniform` 或点击 Uniform 可做同场景对照。
+
+#### 可选 WASM 批量动画
+
+```ts
+import init from '@wevu/pixijs/animation.wasm?init'
+import { boneTexture, loadGltfCrowd, wasmAnimation } from '@wevu/pixijs/gltf'
+
+const crowd = await loadGltfCrowd(renderer, model, 1024, {
+  animation: wasmAnimation(() => init({})),
+  boneTexture,
+})
+for (const actor of crowd.actors) {
+  actor.play(0)
+}
+function frame(seconds: number) {
+  for (const actor of crowd.actors) {
+    actor.advance(seconds)
+  }
+  crowd.pack()
+  renderer.render(crowd.meshes)
+}
+```
+
+`loadGltfCrowd(renderer, source, capacity, { initialCount })` 可以先创建部分角色。调用 `crowd.setCount(n)` 后再 `pack()`，`n` 必须是 1 到 `capacity` 之间的整数。`crowd.size` 是活动人数，`actors` 保留已创建的角色；缩档暂停尾部的批量求解，升档只新建不足的部分。自行推进动画时只遍历前 `size` 个角色；使用 LOD 时切档后重新 `classify()`。恢复的角色保留原有姿态，重播需主动 `play` 和 `seek`。
+
+`const animation = wasmAnimation(() => init({}), true)` 可在同一页面内复用已编译的实例。将同一个 `animation` 传给后续角色组，先 `dispose()` 旧组再建新组。每个工厂最多保留一个空闲实例；并发组仍需独立实例。开启复用后，销毁前如需保存世界矩阵请使用 `slice()`，销毁后不可继续使用旧矩阵视图。释放工厂引用即可丢弃缓存。微信 `?init` 返回实例，不提供独立的编译模块缓存。
+
+默认使用 TS。`animationBackend` 表示实际求解后端（`wasm` / `ts`），与 `paletteBackend` 的纹理或 uniform 提交方式独立。每个角色组独占一个实例，温度、帧率与模型复杂度会影响收益。`animation.wasm` 和 `animation.wasm.br` 按需引入，不依赖物理内核。WASM 固定线性内存 4 MiB，单模型最多 256 节点，所有实例总计最多 24576 个节点矩阵和 16384 个输出矩阵；拓扑、绑定和关键帧表合计最多 65536 个双精度数。容量不足、加载失败或实例重复使用时回退，原因见 `animationFallback`。
+
+播放时钟、可见性和 LOD 仍由 JS 管理；每次 `pack()`（含建场初次打包）批量求值并写出矩阵，`actor.nodes` 的世界矩阵在打包后才保证更新。`animationStats.calls` 记录调用次数，`evaluated` 是最近一批在内核中重算的角色数。中途打断过渡时，冻结起点的混合姿态由 TS 计算，再由内核打包。运行期异常向上传播，不重复推进时间。
+
+#### 视锥剔除与骨骼动画 LOD
+
+```ts
+import { createCrowdLod } from '@wevu/pixijs/gltf'
+
+const lod = createCrowdLod(crowd, { radius: 2.8, medium: 7.5, far: 9.5, hysteresis: 0.25 })
+function frame(seconds: number) {
+  lod.classify(camera, canvas.width / canvas.height)
+  lod.advance(seconds)
+  lod.pack()
+  renderer.render(crowd.meshes, camera)
+}
+```
+
+更新角色位置后按上述顺序调用，替代逐角色 `advance` 与 `crowd.pack()`。`radius` 为以角色原点为中心、覆盖全部动作的局部包围球半径；剔除时乘三个缩放轴绝对值的最大值。批次网格保持初始单位变换，镜头与宽高比应匹配实际渲染。`medium`、`far` 为相机到角色原点的世界距离，`hysteresis` 是阈值两侧的滞回半宽。
+
+近、中、远景每 1、2、4 帧错峰更新一次骨骼，远景复用上一姿态，不减少骨骼数或三角形数。镜头外与手动隐藏的角色只推进时间，不占绘制槽位；重新入镜、升档时立即同步姿态。`lod.stats` 原地更新，`visible` 是通过包围球检测的数量，`evaluated` 是本次 `advance` 重算姿态的数量，不含外部主动调用 `play` 和 `seek`。`lod.pack()` 返回打包数量。
+
+微信 benchmark 构建打开 `lod?count=512&mode=lod`。`count` 可选 256、512、1024、2048；`full` 全员全频、`lod` 全员分级、`pan` 横移相机。各档独立相位、倍速，固定推进 1/60 秒。全景短测预热 16 帧、采样 60 帧，要求每帧全员可见；游走成绩需结合实际可见人数阅读。此示例每个模型只有一个图元，按实际批容量校验绘制次数。
+
+`lod` 页默认尝试 WASM，`backend=ts` 可做对照。`lod?mode=endurance` 固定 512 人全景 LOD；`lod?count=1024&mode=full&duration=300` 按所选人数和镜头连续运行五分钟。预热后按墙钟连续统计 5 个一分钟窗口，不重建场景、不重置动画相位。慢帧为间隔超过 1000/30 毫秒的帧；告警为累计次数，宿主不支持时显示“不可用”。切到后台会中断本次采样。结果是回调吞吐率，不代表物理屏幕刷新率。
+
+#### 多关节、多材质角色压测
+
+微信 benchmark 构建打开 `ray?joints=128&count=16`。原创[星鳐模型](../../apps/wevu-graphics-particles/benchmark/rayModel.ts)由代码构造 glTF 数据，包含躯干、双鳍和尾部四条关节链，三个材质图元共享同一套骨骼。每只 6768 个三角形，每顶点四个有效权重。`joints` 可选 32、64、128；`count` 可选 1、16、64、128；默认尝试 WASM，`backend=ts` 只切换动画求解器，仍用 GPU 蒙皮。请以页面实际显示的后端为准。
+
+全部角色每帧推进 1/60 秒，按独立相位和速度播放滑翔、振翅、转身，错峰进行 0.35 秒交叉淡化。不使用 LOD 或视锥剔除。建场不计入采样，预热 16 帧、默认采样 60 帧，追加 `&frames=360` 可采样 360 帧。慢帧指间隔超过 33.33 ms 的帧。骨骼纹理流量只累计实际写入的字节数，不重复计算材质重绑；上传与提交计时不等待 GPU 完成。这是指定网格的合成负载，结果不代表任意外部角色资产或真机帧率。
+
+星鳐页从开始建场到首次 `render` 返回计时，含首个真实预热帧，不代表 GPU 完成或屏幕呈现。WASM 加载和模型准备可重叠，分段为墙钟耗时。同骨架、同后端调整人数时复用角色组，重置活动角色的动画，统计新增人数和 WASM 加载次数。更换骨架或后端前调用 `renderer.retainMaterialPrograms()` 暂存当前材质程序，先释放旧组再建新组。下一次渲染或销毁时自动解除保留；上下文丢失后不复用旧程序。冷重置释放页面持有的场景与渲染器，不清除系统驱动缓存。离开页面或切到后台释放资源。
+
+### 蒙皮 PBR、双灯阴影与几何 LOD
+
+工作台 `studio?unit=hangar` 使用同一台 glTF 机器人对照日光、双灯、清漆与远景。`/gltf` 的高级渲染器按需导入，原有基础光照与动画入口不要求开启高级路径。
+
+```ts
+import { createAdvancedPbrRenderer, createGeometryLod, loadGltfPbrCharacter, simplifyPbrGeometry } from '@wevu/pixijs/gltf'
+
+const renderer = createAdvancedPbrRenderer(gl, 512)
+const actor = await loadGltfPbrCharacter(source, { resolveBuffer, resolveImage })
+const low = simplifyPbrGeometry(prop.geometry, 8)
+const scene = createGeometryLod([{ mesh: prop, levels: [{ below: 48, geometry: low }] }])
+actor.sample([{ clip: 0, time: 0.5 }])
+renderer.render({
+  camera,
+  meshes: [...actor.meshes, ...scene.query(camera, width, height)],
+  directional: { direction: [1, -2, 0], color: [2, 2, 2] },
+  spot: { position: [0, 4, 1], direction: [0, -1, 0], angle: 0.7, color: [40, 20, 10] },
+  shadows: [{ light: 'directional', center: [0, 0, 0], radius: 6 }, { light: 'spot', near: 0.1, far: 10 }],
+})
+actor.release(renderer)
+renderer.dispose()
+```
+
+蒙皮在颜色、投影及 `renderDepth` 相机深度中使用同一调色板。多个半透明网格渲染时，CPU 按当帧蒙皮姿态计算包围盒中心排序；不透明、透明裁剪和单个混合网格没有此额外遍历。设备的 `jointLimit` 和 `influenceLimit` 决定单网格矩阵数量和每顶点 4 / 8 权重；超限显式失败。角色导入不含 Morph，形变仍使用原动画入口。`clearcoat` 和 `clearcoatRoughness` 支持 0–1 标量，不加载清漆贴图。`shadows` 每种光各一，不能与单灯 `shadow` 混用；每灯可选 `filter: 'hard'` 或默认 PCF。
+
+几何 LOD 按包围盒投影的最长边像素切换真实几何，`below` 按降序，默认滞回 10%。`query` 复用结果；改动物体变换后调用 `markDirty(index)`，换层级时 `rebuild`。蒙皮网格需给覆盖整个动作范围的 `bounds`，更换顶点时同步传权重。视锥外仍影响画面的投影物须另外保留。`stats.triangles` 和 `sourceTriangles` 比较同一可见集。它与 `createCrowdLod` 降低动画求值频率是两种独立优化。
+
+### 静态 glTF 场景
+从同一包的可选入口 `@wevu/pixijs/gltf` 加载整个场景。输入为 glTF 2.0 对象、JSON 文本或 GLB ArrayBuffer。默认选择文件声明的场景（缺省为 0）；传 `scene` 可切换。示例见 [水晶星群](../../apps/wevu-graphics-particles/benchmark/gltf.vue)，微信 benchmark 构建后打开 `gltf` 页面。
+```ts
+import { loadGltfScene } from '@wevu/pixijs/gltf'
+
+const scene = await loadGltfScene(renderer, model, {
+  resolveBuffer: uri => buffers.get(uri),
+  resolveImage: source => 'uri' in source
+    ? loadImage(source.uri)
+    : decodeImage(source.bytes, source.mimeType),
+})
+renderer.render(scene.meshes)
+// 切换场景时，在释放 renderer 之前调用
+scene.dispose()
+```
+
+`buffers`、`loadImage`、`decodeImage` 由宿主提供。外部缓冲需提前加载；图片回调可异步，接收原始 URI（含 data URI）或 GLB 内嵌 PNG/JPEG 字节视图，不自动联网。仅允许可信资源路径。每个图片下标在一次加载中只解析一次；图片归调用方，场景负责网格及渲染器中的纹理引用，失败时回滚已建网格。
+
+`nodes` 按父子顺序列出节点，`index` 和 `parent` 是源文件下标，根节点的 `parent` 为 `null`。`worldMatrix` 是加载时的列主序快照，不是可动画的场景树。支持矩阵或 TRS，旋转为 XYZW 四元数。平移保留在网格位置，线性变换烘焙进顶点，法线使用逆转置。只接受非奇异变换、三角图元和无蒙皮节点，全场展开后最多 100 万顶点。
+
+默认双面基础色绘制，支持 `baseColorFactor`、`COLOR_0`、`baseColorTexture`（`TEXCOORD_0`）和 `OPAQUE`、`MASK`、`BLEND`。透明排序可用 `createRenderer3D(canvas, { transparentSort: 'back-to-front' })`。纹理沿用 WebGL1 边缘钳制；不还原 glTF 采样器、逐顶点变化的透明度、金属粗糙度贴图或完整 PBR。可用 `material(spec, index)` 返回自定义灯光材质。同一材质下标只回调一次。
+
+从 `@wevu/pixijs/3d` 导入 `loadGltfMesh`。`loadGltfMesh(source, { mesh: 0, primitive: 0 })` 接受 glTF 2.0 JSON 对象、文本或 GLB ArrayBuffer。内嵌 Base64 和 GLB 二进制直接读取；外部文件用 `resolveBuffer(uri)` 返回已加载的 ArrayBuffer，不自动联网。返回的 `vertices` 可直接传给 `renderer.createMesh`，另有可选 `normals`、`uvs` 和 `materialIndex`。只提取局部空间三角网格，每个图元展开后最多 100 万顶点；不应用节点变换、材质、蒙皮或动画，不支持稀疏或压缩数据。
+`createGlossMaterial3D(lights, { eye, power, strength, rim })` 在 Lambert 基础上增加平行光高光和边缘光。`eye` 默认为 `[0, 0, 5]`，移动相机时同步 `material.eye.set(position)`。`power` 为 1–128，越大亮斑越窄。点光源仍只计算漫反射。普通 `createLitMaterial3D` 不执行高光计算。
+
+`createPlanarShadow3D(plane, direction)` 返回 `(worldPoint, out) => out | null`。方向为光线传播方向，平行或近乎平行时创建失败，背光侧不写入输出。「星翼穿梭」的双翼始终平行于接收面，因此只需投影机翼原点，剪影复用同一骨骼姿态。这不是场景阴影贴图，不处理任意遮挡或自阴影。
+
+`createSkeleton3D(bones)` 从 `@wevu/pixijs/3d` 导入。父骨骼排在子骨骼之前，根的 `parent` 为 -1，`offset` 是绑定姿态相对父节点的平移。`pose(a, b, mix)` 按骨骼顺序接收两组 XYZ 局部欧拉角（弧度），按各轴最短角差混合，`mix` 为 0–1。单姿态使用 `pose(a)`。可用 `createVectorKeyframeTrack` 分别采样两段动画，如「星翼穿梭」的巡航与倾转。
+
+`palette` 是原地更新的列主序 mat4 数组，可作为顶点着色器 uniform。CPU 路径用 `const sample = rig.skin(vertices, joints, weights)` 绑定只读 XYZRGB 顶点和每顶点 1–4 组等长关节下标与权重；每次 `pose` 后调用 `sample()` 获取复用的变形顶点。只变换位置，不自动导入 glTF 动画、旋转绑定轴或处理法线。
+
+从 `@wevu/pixijs/3d` 按需导入。`scene.box()`、`scene.plane()` 和 `renderer.createMesh()` 均可在创建时指定 `material`。省略时仍走无光照路径，不生成法线或编译光照程序。
+
+```ts
+import { createLitMaterial3D, createMaterial3D, createScene3D, createShader3D } from '@wevu/pixijs/3d'
+
+const scene = createScene3D(canvas, { contextRecovery: true })
+scene.resize(320, 240)
+const light = createLitMaterial3D({
+  ambient: [0.15, 0.15, 0.2],
+  directional: { direction: [-1, -1, -2], color: [0.8, 0.8, 0.7] },
+  points: [{ position: [1, 1, 2], color: [1, 0.4, 0.1], radius: 4 }],
+})
+scene.box({ material: light, color: 0xFFFFFF, position: [-0.8, 0, 0] })
+
+const shader = createShader3D({
+  vertex: 'uniform float offsetY; vec3 transformPosition(vec3 p) { p.y += offsetY; return p; }',
+  fragment: 'uniform vec3 tint; vec3 shadeColor(vec3 rgb) { return rgb * tint; }',
+})
+const tint = createMaterial3D(shader, { offsetY: 0, tint: new Float32Array([0.3, 0.8, 1]) })
+scene.plane({ material: tint, position: [0.8, 0, 0] })
+tint.uniforms.offsetY = 0.2
+scene.render()
+```
+
+- `light.setLights(options)` 整组替换光源，下次渲染生效。颜色是 RGB 强度，省略的光源为黑。双面 Lambert 漫反射支持一组环境光、一束方向光（非零向量，指向光线传播方向）和最多四盏世界空间点光（正半径，按 `1 - 距离² / 半径²` 衰减至零）。自定义三角网格默认按绕序生成面法线，也可提供 `normals: Float32Array`，每个顶点三个分量。
+- 只使用可信的 GLSL ES 1.00 源码。`vertex` 和 `fragment` 是可选的函数定义，不写 `main`。前者变换局部位置，可用 `uModel`、`aPosition`、`aColor` 和开启 `normals: true` 后的 `aNormal`；后者处理顶点色与贴图相乘后的 RGB。`TEXTURED` 时可用 `aUV`、`vUV` 和 `uTexture`。投影、裁切和预乘透明度由渲染器处理；顶点变形不改变 CPU 拾取形状。
+- 自定义 uniform 支持 `float`、`vec2/3/4`、`mat3/4` 及其数组，标量用数字，其他用匹配长度的 `Float32Array`。不要覆盖内置变量。更新数据不需要重建材质；同一 shader 对象在同一渲染器按纯色、贴图、裁切三种路径共享程序。最后一个引用网格销毁后释放对应程序。
+- 相机位置、目标和材质 uniform 均可原地修改；`render()` 和 `project()` 按相机数值与画幅比例复用投影。不要在外部直接改写渲染器持有的 WebGL 程序状态。频繁切换少量固定场景时可像粒子实验台一样按需创建、保留网格，切换时只提交当前网格；这会增加常驻显存，不适合无界缓存。
+- 小程序需实际支持 WebGL 1。建议在加载阶段创建网格，连续绘制复用同一材质的物体，低端设备优先减少点光和画布像素。首次编译可能阻塞；开启恢复会保留顶点、UV 和自定义法线快照。结束时调用 `scene.dispose()`。
+
 ## 底层和兼容范围
 
 - 根入口依赖 `wevu`，也提供 `createGraphicsPage(hooks, options)` 以接入自定义生命周期。两个函数复用同一个画布和动画实现；`mount` 也可接收自定义渲染器工厂。
 - 独立使用 `/2d`、`/3d` 或 `/game` 不需要安装 `wevu`。
-- `getWeappCanvas` 提供微信 Canvas 节点及 `node.createImage()`；使用已加载的原生图片创建精灵。图集可用独立的 `loadSpriteAtlas`，无需 PixiJS 全局 `Assets`。不提供 SVG 栅格化。
+- `getWeappCanvas` 提供微信 Canvas 节点及 `node.createImage()`；使用已加载的原生图片创建精灵。图集可用独立的 `loadSpriteAtlas`，无需 PixiJS 全局 `Assets`。SVG 栅格化可选用 `@wevu/pixijs/studio/svg`。
 - `createRenderer3D` 支持自定义顶点 `Float32Array`：每个顶点包含 `x, y, z, r, g, b`，每三个顶点组成三角形，颜色分量为 0–1。自行创建渲染器时由调用者 `resize`、渲染及 `dispose`。
 - 自管渲染列表时，用 `renderer.pickBox(x, y, [dial, beacon], camera)` 只拾取这两个机关，装饰网格不会挡住操作；`scene.pick(x, y)` 则检查场景登记的盒子。传与渲染相同的相机和小游戏 `input` 提供的逻辑坐标，无需自行处理 `pixelRatio`。可随玩法更新候选列表，也可使用不参与绘制的独立盒子作为触控区。自定义三角网格不参加盒子拾取；《浮阶谜径》在没有命中盒子时仍保留原有的触控容错。
 - 需要在命中点放置提示或粒子时，复用 `const hit: BoxHit3D = { point: [0, 0, 0], depth: 0 }`，传给 `renderer.pickBox(x, y, boxes, camera, hit)` 或 `scene.pick(x, y, hit)`。返回值仍是命中的盒子；命中后 `hit.point` 是盒体表面的世界坐标，`hit.depth` 是沿相机前向的深度。没有命中时不改写 `hit`。2D 中对应的操作是 `stage.hitTest()` 后用 `node.toLocal()` 转到节点局部。参考 [PixiJS `EventBoundary`](https://github.com/pixijs/pixijs/blob/v8.16.0/src/events/EventBoundary.ts) 的事件命中边界；微信、抖音、支付宝和小红书的触点由各自入口归一化，玩法不必换算 DPR。
@@ -1049,10 +1983,9 @@ H5／App WebView 使用 `loadBundle` 时可保留非空的 `subpackage` 名称�
 - 带透明边的路牌、叶片或特效贴片，可在创建时传 `{ texture: image, alphaCutoff: 0.5 }`；自定义网格还需传 `uvs`。图片 alpha 低于阈值的像素不写入颜色或深度，后景可透出；其余仍使用 `mesh.alpha`。阈值为 0–1，默认 `0`（继续忽略贴图 alpha）。这是硬边裁切，不是逐像素混合，也不改变盒子拾取范围。
 - `mesh.alpha = 0.45` 可淡入淡出，不用改尺寸或上传新网格。默认 `1`；非正值和 `NaN` 不绘制也不参与盒子拾取，超过 `1` 按 `1`。不透明网格先写入深度；半透明网格继续接受深度测试，不写入深度，默认按传入列表绘制。像[粒子实验台](../../apps/wevu-graphics-particles/src/pages/particles/spaceEffects.ts)一样，在 `createRenderer3D` 或 `createScene3D` 配置 `transparentSort: 'back-to-front'`，即可按网格原点在当前相机视线方向上的深度从远到近绘制，等深保留原顺序。该选项不重排输入列表，也不逐三角面排序；有自定义叠放规则时继续用默认的 `'input'` 并传入自己的顺序。已有透明画布需沿用 WebGL 默认的预乘 alpha（`premultipliedAlpha: true`）；不透明渲染不受此限制。
 - `image` 使用小游戏 `await loadImage('assets/roof.png')`，也可以用微信 [`wx.createImage()`](https://developers.weixin.qq.com/minigame/dev/api/render/image/wx.createImage.html) 或小程序 `canvas.createImage()` 解码后的原生图片。可以先创建纯色网格，加载后再赋值 `mesh.texture = image`；赋值 `undefined` 恢复顶点色。按需渲染时赋值后调用 `invalidate()`；加载和出错策略由应用决定。同一个渲染器中，使用相同图片对象的网格共享 GPU 纹理，最后一个引用移除时释放。换内容请用新的图片对象。
-- 3D 需要宿主实际返回 [`getContext('webgl')`](https://developers.weixin.qq.com/minigame/dev/api/render/canvas/Canvas.getContext.html)，不包含 WebGPU、灯光、自定义着色器、模型加载、物理或骨骼动画。普通小程序页面请查[页面 Canvas 支持表](#在-wevu-页面中使用)，不要套用小游戏平台状态。
+- 3D 需要宿主实际返回 [`getContext('webgl')`](https://developers.weixin.qq.com/minigame/dev/api/render/canvas/Canvas.getContext.html)，浏览器端的可选 WebGPU 索引网格请使用 `createMeshSurface3D`。平面投影阴影、静态模型加载、物理和骨骼姿态可按需引入。普通小程序页面请查[页面 Canvas 支持表](#在-wevu-页面中使用)，不要套用小游戏平台状态。
 
 在 `startMiniGame` 回调中用原生图片加载器；普通小程序页面可以使用 `canvas.createImage()`：
-
 ```ts
 const box = scene.box({ color: 0xFFFFFF })
 const image = await loadImage('assets/roof.png')
@@ -1069,6 +2002,11 @@ invalidate()
 非 DOM 宿主可用 `contextRecovery.subscribe(onLost, onRestored)` 替换默认 Canvas 监听，并返回解绑函数。如果只收到 WebGL 已恢复的可靠信号，每次恢复调用一次 `onRestored()` 即可；不需要补发 `onLost()`，也不要求在丢失期间绘制。若转发了 `onLost()`，恢复后必须再通知 `onRestored()`；库不会用轮询抢在宿主通知前恢复绘制。不要把普通 `wx.onShow` 当作 WebGL 恢复通知。库不强制宿主恢复，也不创建计时器；没有恢复事件时，完全空闲的按需场景仍需等到现有帧循环或下一次重绘才会恢复画面。
 
 ## 本地验证
+
+`pnpm --filter @wevu/pixijs test:performance` 先构建，再检查包体、像素、资源释放和稳定帧开销。需要 Playwright Chromium 或通过 `WEVU_GRAPHICS_BROWSER_CHANNEL=chrome` 使用本机 Chrome。仅检查现有构建的包体可运行 `pnpm --filter @wevu/pixijs test:size`。
+
+- 包体预算按公开入口的实际导入组合计算，目标为浏览器 ES2018、ESM、压缩后字节数，`wevu` 作为外部依赖。Gzip 仅供参考。超过 `scripts/checkSize.mjs` 中任何一项上限时命令失败。
+- 运行时检查基于 WebGL 实际绘制、上传字节和资源句柄，不使用 CI 的绝对耗时或模拟器 FPS 作为真机门槛。销毁后不再使用粒子数组；已单独保存的数组视图仍由调用方负责释放引用。
 
 ```sh
 pnpm --filter @wevu/pixijs test:types
