@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import process from 'node:process'
 import { chromium } from 'playwright'
+import { verifyAdaptiveCharacter } from './adaptiveCharacterCheck.mjs'
 import { verifyAdvanced } from './advancedCheck.mjs'
 import { verifyDataUrlCapture, verifyOffscreenCapture, verifyWebGLDataUrlCapture } from './canvasCaptureCheck.mjs'
 import { verifyComposite } from './compositeCheck.mjs'
@@ -17,6 +18,8 @@ import { verifyClippedContainers, verifyPathNodes } from './pathCheck.mjs'
 import { verifyResourceBudget } from './resourceBudget.mjs'
 import { verifyRetention } from './retentionCheck.mjs'
 import { verifyScenePipeline } from './sceneCheck.mjs'
+import { verifyScreenSpace } from './screenSpaceCheck.mjs'
+import { verifyShadows } from './shadowCheck.mjs'
 import { verifySpriteBatch } from './spriteBatchCheck.mjs'
 import { verifyStudio } from './studioCheck.mjs'
 import { verifyTextNodes } from './textCheck.mjs'
@@ -334,6 +337,10 @@ try {
   await verifyGlyphAtlas(page)
   await verifyComposite(page)
   await verifyAdvanced(page)
+  await verifyAdaptiveCharacter(page)
+  await verifyShadows(page)
+  await verifyScreenSpace(page)
+  console.log('WebGL advanced: CPU fallback, shadow atlas and screen-space effects passed')
   console.log('WebGL scene: dirty layers, vectors, glyph atlas, compositing and skinned PBR passed')
   await verifyStudio(page)
   await verifyParticles(page)

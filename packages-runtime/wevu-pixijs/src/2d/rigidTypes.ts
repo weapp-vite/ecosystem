@@ -12,7 +12,7 @@ export type RigidBodyOptions = PhysicsBodyOptions & CollisionFilter2D & {
   angularVelocity?: number
   fixedRotation?: boolean
   sensor?: boolean
-  /** 当前固定步内以更新后的朝向做连续平移检测。 */
+  /** 连续检测与此物体的碰撞；默认冻结在步末朝向，可为世界启用 rotatingCcd。 */
   bullet?: boolean
 }
 

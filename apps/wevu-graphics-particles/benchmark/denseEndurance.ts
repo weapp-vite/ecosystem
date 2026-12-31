@@ -163,6 +163,9 @@ export function denseEndurance(short: boolean, progress: (seconds: number, repor
   let slow = 0
   let maxGap = 0
   let minHz = Infinity
+  let over = 0
+  let streak = 0
+  let longest = 0
   let worstP99 = 0
   let worstSlow = 0
   let worker = 0
@@ -214,7 +217,14 @@ export function denseEndurance(short: boolean, progress: (seconds: number, repor
       slow++
     }
     window.worker += frame.cost
-    window.overBudget += Number(frame.cost > 1000 / 60)
+    if (frame.cost > 1000 / 60) {
+      window.overBudget++
+      over++
+      longest = Math.max(longest, ++streak)
+    }
+    else {
+      streak = 0
+    }
     window.readyWait += readyWait
     const peak = window.longest
     if (gap > peak.gap) {
@@ -261,6 +271,7 @@ export function denseEndurance(short: boolean, progress: (seconds: number, repor
         return `采样 ${elapsed} ms · ${frames} 次提交 · 全程 ${hz.toFixed(2)} Hz
 ${verdict} · 最低 ${minHz.toFixed(2)} Hz · 最差段 P99 ${worstP99} ms · 最高段慢帧率 ${(100 * worstSlow).toFixed(3)}%
 全程每步：Worker 整步 ${trial.summary.worker.toFixed(2)} ms · 通信排队估算 ${(transport / frames).toFixed(2)} ms
+Worker 超预算 ${over}/${frames} · 最长连续 ${longest} 步 · 单步平均余量 ${(1000 / 60 - trial.summary.worker).toFixed(2)} ms
 慢帧 ${slow} (${(slow * 100 / frames).toFixed(2)}%) · 最长间隔 ${maxGap} ms
 末段比首段：${(row.hz - first.hz).toFixed(2)} Hz · Worker ${(row.worker - first.worker).toFixed(2)} ms · 往返 P95 ${row.p95 - first.p95} ms
 

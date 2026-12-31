@@ -1,6 +1,7 @@
 import type { CanvasTarget } from '../canvas'
 import type { SpritePipelineOptions, Texture2D } from '../effects'
 import type { Filter2D } from './effectFilters'
+import type { FilterScale2D } from './effectQuality'
 import type { FilterOptions2D } from './effectRegion'
 import type { Surface } from './effectSurface'
 import type { Image2D, Node2D, Renderer2D } from './index'
@@ -12,10 +13,11 @@ import { activeContexts, watchCanvasContext } from '../3d/contextRecovery'
 import { resizeCanvas } from '../canvas'
 import { sourceImageHeight, sourceImageWidth } from '../imageSize'
 import { createFilters } from './effectFilters'
-import { checkGL, createSurfaces } from './effectSurface'
+import { checkGL, createSurfaces, TextureBudgetError } from './effectSurface'
 import { Container2D, drawCanvasNode2D, Rect2D, Sprite2D } from './index'
 import { displayOrder, watchOrder } from './order'
 import { SceneContent } from './sceneContent'
+import { RepackScene } from './sceneFeature'
 import { Clip, composeWorld, projectPolygon, projectQuad } from './sceneGeometry'
 import { createSceneQueue } from './sceneQueue'
 import { batchCapacity, region } from './spriteBatch'
@@ -50,6 +52,10 @@ export interface WebGLSceneStats2D {
   textures: number
   textureBytes: number
   peakTextureBytes: number
+  /** 当前生效的纹理字节上限；Infinity 表示不限制。 */
+  maxTextureBytes: number
+  /** 本帧模糊、辉光的实际采样比例。 */
+  filterScale: FilterScale2D
   uploads: number
   rebuilt: number
   rasterized: number
@@ -69,6 +75,10 @@ export interface WebGLRenderer2D extends Renderer2D {
   markDirty: (node: Node2D) => void
   /** 在内存告警时释放 GPU 资源与派生数据，下一帧保留原树重新绘制。 */
   trim: () => void
+  /** 帧间调整纹理预算。优先释放临时附件；下一帧仍放不下时降低模糊和辉光采样率。 */
+  setTextureBudget: (bytes: number) => void
+  /** 帧间释放闲置图集和滤镜附件，不销毁场景几何、活跃源图和着色器。 */
+  memoryPressure: () => void
   /** 为 mask 提供源图引用，仅当前渲染器可用，闲置 GPU 存储在下一次渲染时回收。 */
   texture: (image: SceneImage2D) => Texture2D
   dispose: () => void
@@ -173,6 +183,13 @@ function rgba(color: string) {
   return { pixels: bytes, width: 1, height: 1 }
 }
 
+function textureBudget(bytes: number) {
+  if (bytes !== Infinity && (!Number.isSafeInteger(bytes) || bytes < 0)) {
+    throw new RangeError('Invalid texture budget')
+  }
+  return bytes
+}
+
 /** 独占 WebGL 1；复用 2D 舞台与拾取，透明图元按原顺序批绘。 */
 export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRendererOptions2D = {}): WebGLRenderer2D {
   const capacity = batchCapacity(options)
@@ -194,14 +211,11 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
     throw new Error('WebGL scene requires a premultiplied canvas')
   }
   const features = options.features ?? []
-  const maxBytes = options.maxTextureBytes ?? Infinity
-  if (maxBytes !== Infinity && (!Number.isSafeInteger(maxBytes) || maxBytes < 0)) {
-    throw new RangeError('Invalid texture budget')
-  }
+  const maxTextureBytes = textureBudget(options.maxTextureBytes ?? Infinity)
   const pending = new WeakSet<Node2D>()
   const nearest = options.scaleMode === 'nearest'
   const stage = options.stage ?? new Container2D()
-  const stats: WebGLSceneStats2D = { visited: 0, cached: 0, culled: 0, draws: 0, quads: 0, uploadedBytes: 0, bufferBytes: 0, textures: 0, textureBytes: 0, peakTextureBytes: 0, uploads: 0, rebuilt: 0, rasterized: 0, rasterPixels: 0, passes: 0 }
+  const stats: WebGLSceneStats2D = { visited: 0, cached: 0, culled: 0, draws: 0, quads: 0, uploadedBytes: 0, bufferBytes: 0, textures: 0, textureBytes: 0, peakTextureBytes: 0, maxTextureBytes, filterScale: 1, uploads: 0, rebuilt: 0, rasterized: 0, rasterPixels: 0, passes: 0 }
   const list: Entry[] = []
   const staticGroups = new WeakSet<Container2D>()
   const pages = new Map<Image2D, Page>()
@@ -214,6 +228,7 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
   let refreshContent = true
   let next = 0
   let frame = 0
+  let activeBytes = 0
   let disposed = false
   let lost = false
   let detach: (() => void) | undefined
@@ -262,10 +277,24 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       feature.dispose?.()
     }
   }
-  function evict(needed: number) {
+  function memoryPressure() {
+    if (queue) {
+      surfaces.dispose()
+      if (input) {
+        surfaces.release(input)
+        input = undefined
+      }
+      stats.textureBytes = surfaces.bytes
+    }
+    for (const feature of features) {
+      feature.memoryPressure?.()
+    }
+  }
+  function evict(needed: number, includeActive = false) {
     for (const p of pages.values()) {
-      if (p.texture && p.frame !== frame) {
+      if (p.texture && (includeActive || p.frame !== frame)) {
         surfaces.release(p)
+        stats.textures--
         needed -= p.width * p.height * 4
         if (needed <= 0) {
           break
@@ -281,7 +310,7 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       reset()
     }
     if (!queue) {
-      surfaces = createSurfaces(gl, nearest, !!options.allowReadback, maxBytes, evict)
+      surfaces = createSurfaces(gl, nearest, !!options.allowReadback, stats, evict)
       queue = createSceneQueue(gl, capacity, textures)
       gl.disable(gl.SCISSOR_TEST)
       gl.disable(gl.STENCIL_TEST)
@@ -323,6 +352,7 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       p.version = p.source.version
       stats.uploads++
     }
+    activeBytes += p.width * p.height * 4
     p.frame = frame
     return p
   }
@@ -589,20 +619,87 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
     }
   }
 
+  // 仅在图集分配受阻时扫描。当前节点的旧几何即将被替换；后续未变的缓存仍可能持有同一页。
+  function retained(image: Image2D, collecting = true) {
+    for (let i = 0; i < list.length; i++) {
+      const entry = list[i]!
+      if (!entry.parts || (collecting && i === next - 1)) {
+        continue
+      }
+      for (const part of entry.parts) {
+        if (part.image === image) {
+          if (!collecting || i < next || (!refreshContent && visible(entry.node) && !entry.content?.check(entry.node))) {
+            return true
+          }
+          break
+        }
+      }
+    }
+    return false
+  }
+  function used(image: Image2D) {
+    return pages.has(image) || (stats.culled > 0 && retained(image, false))
+  }
+  function filter(source: Surface, filters: readonly Filter2D[], options?: FilterOptions2D) {
+    passes ??= createFilters(gl, surfaces)
+    let scale = options?.scale ?? 1
+    const adaptive = stats.maxTextureBytes !== Infinity && filters.some(f => f.type === 'blur' || f.type === 'glow')
+    if (adaptive) {
+      // 单次模糊全尺寸需一张临时图；半尺寸和四分之一尺寸需两张。先扣除不可缩放的在用源图。
+      const pixels = source.width * source.height
+      const free = stats.maxTextureBytes - activeBytes - pixels * 4
+      if (scale === 1 && free < pixels * 4) {
+        scale = 0.5
+      }
+      if (scale === 0.5 && free < Math.ceil(source.width / 2) * Math.ceil(source.height / 2) * 8) {
+        scale = 0.25
+      }
+    }
+    for (;;) {
+      stats.filterScale = scale
+      try {
+        return passes.apply(source, filters, undefined, mask, scale === (options?.scale ?? 1) ? options : { ...options, scale })
+      }
+      catch (error) {
+        // 多遍链的遮罩或中间合成也占预算。仅在分配超额时结束本轮并按下一档重算，绝不复用在读附件。
+        if (!adaptive || !(error instanceof TextureBudgetError) || scale === 0.25) {
+          throw error
+        }
+        surfaces.end()
+        surfaces.begin()
+        scale = scale === 1 ? 0.5 : 0.25
+      }
+    }
+  }
+
   function draw(filters?: readonly Filter2D[], settings?: FilterOptions2D) {
     const batch = current()
     frame++
-    stats.visited = stats.cached = stats.rasterized = stats.rasterPixels = stats.culled = stats.passes = 0
-    stats.rebuilt = stats.uploads = 0
-    const changed = refresh
+    stats.rebuilt = stats.uploads = stats.rasterized = stats.culled = stats.passes = activeBytes = 0
+    stats.filterScale = 1
+    let changed = refresh
     refresh = true
-    for (const feature of features) {
-      feature.begin?.()
-    }
-    next = 0
-    collect(stage, identity, changed)
-    list.length = next
     const filtered = !!filters?.length
+    const sourceBudget = stats.maxTextureBytes - (filtered ? canvas.width * canvas.height * 4 : 0)
+    let begun = 0
+    for (;;) {
+      stats.visited = stats.cached = stats.rasterPixels = next = 0
+      try {
+        // 降低预算和收集新字形都可能要求重新排版，每个扩展每帧仍只开始一次。
+        while (begun < features.length) {
+          features[begun++]!.begin?.(retained, sourceBudget)
+        }
+        collect(stage, identity, changed)
+        break
+      }
+      catch (error) {
+        if (!(error instanceof RepackScene)) {
+          throw error
+        }
+        changed = refreshContent = true
+      }
+    }
+    list.length = next
     if (input && (!filtered || canvas.width !== input.width || canvas.height !== input.height)) {
       surfaces.release(input)
       input = undefined
@@ -638,8 +735,7 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       stats.quads = batch.quads
       surfaces.finish(input)
       if (input && filtered) {
-        passes ??= createFilters(gl, surfaces)
-        stats.passes = passes.apply(input, filters, undefined, mask, settings)
+        stats.passes = filter(input, filters, settings)
       }
       checkGL(gl, 'scene draw')
     }
@@ -656,6 +752,9 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       if (!pages.has(image)) {
         colors.delete(color)
       }
+    }
+    for (const feature of features) {
+      feature.end?.(used)
     }
     stats.textures = pages.size
     stats.textureBytes = surfaces.bytes
@@ -693,6 +792,17 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
     },
     dispose,
     trim,
+    memoryPressure,
+    setTextureBudget(bytes) {
+      stats.maxTextureBytes = textureBudget(bytes)
+      if (stats.textureBytes > bytes) {
+        memoryPressure()
+        if (stats.textureBytes > bytes) {
+          evict(stats.textureBytes - bytes, true)
+          stats.textureBytes = surfaces.bytes
+        }
+      }
+    },
     markDirty(node) {
       pending.add(node)
     },

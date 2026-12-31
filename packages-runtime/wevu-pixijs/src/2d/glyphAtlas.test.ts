@@ -13,6 +13,7 @@ function host(widthOnly = false) {
       save: vi.fn(),
       restore: vi.fn(),
       beginPath: vi.fn(),
+      clearRect: vi.fn(),
       rect: vi.fn(),
       clip: vi.fn(),
       scale: vi.fn(),
@@ -55,7 +56,7 @@ it('reuses glyphs across lines and nodes while preserving bearings, fractional l
   expect(image.pixels[4 * 15 * 32]).toBe(3)
   expect(image.pixels[4 * (28 * 32 + 14) - 1]).toBe(255)
   expect(image.pixels[4 * (28 * 32 + 14)]).toBe(0)
-  expect(atlas.stats).toEqual({ hits: 3, glyphs: 3, pages: 1, pixels: 1024 })
+  expect(atlas.stats).toMatchObject({ hits: 3, glyphs: 3, pages: 1, pixels: 1024 })
 })
 
 it('advances over whitespace without spending atlas capacity, and only breaks lines with explicit spacing', () => {
@@ -92,6 +93,67 @@ it('preserves old pages on exhaustion and reset, without emitting a partial labe
   expect(output[3].image).not.toBe(a)
   expect([a.pixels[0], b.pixels[0], output[3].image.pixels[0]]).toEqual([1, 2, 3])
   expect(atlas.stats.pages).toBe(1)
+})
+
+it('reuses only idle pages without overwriting cached or in-progress glyphs', () => {
+  const { createCanvas, emit, output, painted } = host()
+  const atlas = createGlyphAtlas2D({ createCanvas, size: 8, maxPages: 3, idleFrames: 2 })
+  const label = new Text2D('ABC')
+  atlas.build(label, emit)
+  const [a, b, c] = output
+  const cached = (image: unknown) => image === a.image
+  atlas.begin!(cached)
+  label.text = 'CDC'
+  atlas.build(label, emit)
+  atlas.end!(cached)
+  expect(painted).toEqual(['A', 'B', 'C', 'D'])
+  expect(output[3].image).toBe(c.image)
+  expect(output[5].image).toBe(c.image)
+  expect(output[4].image.pixels[0]).toBe(4)
+  expect(output[4].image).toBe(b.image)
+  expect(b.image.version).toBe(2)
+  expect([a.image.pixels[0], c.image.pixels[0]]).toEqual([1, 3])
+  expect(atlas.stats).toMatchObject({ pages: 3, pixels: 192, glyphs: 3, evictions: 1, compactions: 0 })
+  atlas.begin!(cached)
+  label.text = 'A'
+  atlas.build(label, emit)
+  atlas.end!(cached)
+  expect(output[6].image).toBe(a.image)
+  expect(atlas.stats.pages).toBe(3)
+  atlas.begin!(cached)
+  atlas.end!(cached)
+  expect(atlas.stats).toMatchObject({ pages: 1, glyphs: 1, pixels: 64, evictions: 3 })
+  atlas.begin!(cached)
+  label.text = 'B'
+  atlas.build(label, emit)
+  atlas.end!(cached)
+  expect(output[7].image).not.toBe(b.image)
+  expect(output[7].image.pixels[0]).toBe(5)
+  atlas.begin!(cached)
+  atlas.end!(cached)
+  atlas.memoryPressure!()
+  expect(atlas.stats).toMatchObject({ pages: 1, glyphs: 1, evictions: 4 })
+})
+
+it('evicts the least recently referenced page and recreates a retired style for later hits', () => {
+  const { createCanvas, emit, output, painted } = host()
+  const atlas = createGlyphAtlas2D({ createCanvas, size: 8, maxPages: 2 })
+  const label = new Text2D('A')
+  atlas.build(label, emit)
+  label.color = '#f00'
+  label.text = 'B'
+  atlas.build(label, emit)
+  atlas.begin!()
+  atlas.end!(image => image === output[0].image)
+  atlas.begin!()
+  label.text = 'CC'
+  atlas.build(label, emit)
+  expect(output[2].image).toBe(output[3].image)
+  label.color = undefined
+  label.text = 'A'
+  atlas.build(label, emit)
+  expect(output[4].image).toBe(output[0].image)
+  expect(painted).toEqual(['A', 'B', 'C'])
 })
 
 it('lays out width-only hosts and keeps font, color and baseline variants distinct', () => {

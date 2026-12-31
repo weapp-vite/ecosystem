@@ -5,6 +5,7 @@ import type { Animation } from './gltfAnimation'
 import type { GltfPbrSceneOptions } from './gltfPbr'
 import type { Skin } from './gltfSkin'
 import { createGltfCharacter3D } from '../studio/character'
+import { animatedTranslations } from './adaptiveBounds'
 import { check, gltfSource, integer } from './gltf'
 import { flatNormals, openPbrScene, readPbrScene } from './gltfPbr'
 import { transform } from './gltfScene'
@@ -216,6 +217,7 @@ export async function loadGltfPbrCharacter(source: unknown, options: GltfPbrScen
       part.skin = { ...data, matrices: world }
     }
     else if (motion[index] === 1) {
+      animatedTranslations.add(part)
       translations.push({ part, world })
     }
   })

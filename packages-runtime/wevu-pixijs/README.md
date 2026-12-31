@@ -86,8 +86,35 @@ world.advance(1 / 60)
 - `category` 默认 `1`，`mask` 默认所有位。双方掩码都接受对方类别才检测，`setFilter` 可动态修改。静态对静态不产生事件。`sensor` 只报告接触，不推开物体。每对每固定步最多报告一次 `begin`、`stay` 或 `end`，按添加顺序传入两个物体。回调在求解后执行，可移除物体；`remove` 和 `clear` 静默解除关系，不补发 `end`。
 - `sleep` 默认关闭；开启后可配置 `speed`、`angularSpeed`、`delay`（秒）。撞击、移动、外力、支撑移除会唤醒，亦可调用 `wake`。传感器不参与休眠。
 - `query` 使用左上角与宽高，`intersects` 只判断几何。`raycast(x1, y1, x2, y2, { mask, includeSensors })` 返回线段最近命中物体、坐标、外法线和比例 `fraction`；未命中返回 `undefined`。
-- `bullet` 对高速物体做相对平移扫掠，反弹后继续推进余下时间。每步使用更新后的固定朝向，不覆盖旋转扫掠。每个固定步的全局撞击轮数上限为 `32 × bullet 物体数`，同时命中算一轮，达到上限停在最后安全位置。只为需要的物体启用。
+- `bullet` 对高速物体做相对平移扫掠，反弹后继续推进余下时间。默认按固定朝向扫掠。高速转动的盒体可从 `/physics` 导入 `rotatingCcd2D`，传给 `createRigidWorld2D({ rotatingCcd: rotatingCcd2D })`。仅作用于含 `bullet` 的碰撞对；单对最多 128 次保守推进，极端速度建议缩短步长。此选项在 `createWasmRigidWorld2D` 中选择 TS 求解器，`fallback: false` 时拒绝。每个固定步的全局撞击轮数上限为 `32 × bullet 物体数`，同时命中算一轮，达到上限停在最后安全位置。只为需要的物体启用。
 - `addJoint(a, b, options)` 支持 `{ type: 'hinge' }`、`{ type: 'rope', length }`、`{ type: 'spring', length, stiffness, damping }`。可选 `anchorA`、`anchorB` 是随各自刚体旋转的局部坐标。`removeJoint` 或删除任一端点即可解除。
+
+## 进阶实验与按需加载
+
+运行 `pnpm --filter wevu-graphics-particles build:studio`，从「进阶实验」进入 `field/index`。压缩资源放在独立 `codecs` 分包；旧 `studio?unit=formats` 和 `studio?unit=ribbons` 继续保留初始采样时间、模式与播放参数。构建检查解码器归属、主包 1.5 MiB 和每个分包 2 MiB 上限。
+
+| 路由参数 | 使用方式与边界 |
+| --- | --- |
+| `unit=cache` | 轮换字形并动态调整纹理预算，查看淘汰、重排和实际滤镜比例。 |
+| `unit=contact` | 对照旋杆单步扫掠和跨组粒子的出射速度。显示单步起末姿态的插值，不把演示播放速度当作仿真速度。 |
+| `unit=actor` | `/gltf` 的 `loadAdaptiveGltfPbrCharacter(source, renderer, options)` 按图元选择 GPU 或 CPU，`cpuMeshes` 为 CPU 数量。每次 `sample` 后再查询 LOD；动态顶点通过 `dynamicVersion` 只更新已驻留的位置、法线及切线，拓扑改变要先释放。 |
+| `unit=sun` | `/gltf` 的 `createShadowPbrRenderer(gl, 256)` 支持 2–4 级平行光阴影和单个六面点光源。`cascades.splits` 是递增的相机深度终点，不能同时提供同一平行光的普通阴影。至少需要 9 个片元纹理槽和 46 个片元 uniform 向量，清漆贴图另需总计 12 槽。 |
+| `unit=screen` | `/gltf` 的 `createScreenSpaceRenderer(gl, width, height)` 使用实际颜色、线性深度与相机投影，`render(scene, { ssr, ssao, volumetric })` 可独立开关各效果。屏幕外物体不能产生倒影，混合层不写深度。 |
+| `unit=rig` | `/studio/character` 的 `createFullBodyIK3D`、`createRetarget3D`、`createGarment3D` 按绑定姿态创建，依次采样、`solve(goals)`、`apply()` 与 `advance(seconds)`。骨架要求单位缩放 TRS；服装与身体胶囊碰撞，不含自碰撞。 |
+
+```ts
+import { createShadowPbrRenderer } from '@wevu/pixijs/gltf'
+
+const renderer = createShadowPbrRenderer(gl, 256)
+renderer.render({
+  meshes,
+  camera,
+  directional: { direction: [1, -2, -1], color: [3, 3, 3] },
+  cascades: { splits: [4, 10, 30], blend: 0.15, padding: 5 },
+  point: { position: [2, 3, 1], color: [25, 15, 8], shadow: { near: 0.1, far: 30 } },
+})
+renderer.dispose()
+```
 
 ## 场景、动画与资源工作台
 
@@ -266,7 +293,7 @@ function show({ data, delta }: { data: ArrayBuffer, delta: boolean }) {
 
 ### 扩展物理
 
-`@wevu/pixijs/studio/simulation` 的 `createCoupledWorld3D()` 让刚体、关节、布料、软体及流体共用固定步，粒子命中旋转盒或球后也会反推动态刚体。用 `addFluid`、`addCloth` 或 `addSoftBody` 添加粒子组，传入接触半径 `radius`，只用世界的 `advance(seconds)` 推进。`removeParticles(group)` 移除整组，`reset()` 恢复当前成员初态，`clear()` 清空世界。离散接触不处理不同粒子组之间的碰撞；高速运动请减小步长。
+`@wevu/pixijs/studio/simulation` 的 `createCoupledWorld3D()` 让刚体、关节、布料、软体及流体共用固定步，粒子命中旋转盒或球后也会反推动态刚体。用 `addFluid`、`addCloth` 或 `addSoftBody` 添加粒子组，传入接触半径 `radius`，只用世界的 `advance(seconds)` 推进。`removeParticles(group)` 移除整组，`reset()` 恢复当前成员初态，`clear()` 清空世界。传入 `{ particleCollisions: true }` 开启跨组离散顶点球碰撞，`particlePairStats` 单独统计跨组候选与接触。默认关闭，不求解布料面和组内自碰撞；高速运动请减小步长。
 
 从 `@wevu/pixijs/studio/simulation` 选择以下能力。各求解器独立创建，不改变原有刚体世界的步长和默认后端。
 - `collideConvex2D` 求凸多边形接触；`createCylinder3D` 创建有限圆柱，`createTriangleMesh3D`、`createHeightfield3D` 为静态三角网格建立查询加速结构，`createRaycastWheel3D` 计算车轮的悬挂、驱动、制动和摩擦。见 `surfaces`。
@@ -288,7 +315,7 @@ wevu-assets atlas icons.json sun.png moon.png --padding 1
 
 ### 标准压缩资源
 
-点击「压缩格式」或进入 `studio?unit=formats&time=1`。示例网格仅有 `KHR_draco_mesh_compression` 数据，贴图仅有 `KHR_texture_basisu` 指向的 UASTC + Zstd KTX2；可切换原始贴图、缩略层和无贴图素模。
+点击「压缩格式」或进入 `codecs/index?unit=formats&time=1`。示例网格仅有 `KHR_draco_mesh_compression` 数据，贴图仅有 `KHR_texture_basisu` 指向的 UASTC + Zstd KTX2；可切换原始贴图、缩略层和无贴图素模。
 
 `@wevu/pixijs/codecs` 负责格式读写，不带第三方解码器。微信端在需要解码的页面引入 `@wevu/pixijs/decoders` 和用到的 WASM 文件，建议放在资源分包。代码只读取调用者提供的数据和包内 WASM，不会自动下载外部 URI。示例中 `model` 为已读取的 glTF 对象或 GLB ArrayBuffer：
 
@@ -436,8 +463,8 @@ view.render([mask, blend])
 ```
 
 - 矢量扩展接收十六进制纯色、多边形、圆角、九宫格与 `createVectorPath2D()` 记录的路径，局部几何在节点移动时复用。系统 `Path2D` 不公开顶点，仍用离屏画布。复杂路径有 4096 点上限和求交、输出预算，超限抛错。
-- `createCanvas(width, height)` 须提供全新的离屏 2D 画布，例如 `wx.createOffscreenCanvas({ type: '2d', width, height })`。字形缺失时按需栅格化进分页图集，不为每个标签保留全屏纹理。达到页数上限时显式失败；不要在不同场景共用同一个扩展实例。
-- `maxTextureBytes` 统计此场景源图、图集、离屏层和滤镜临时目标的 RGBA8 字节，不是进程总显存；默认不限制。优先回收闲置的纹理，仍超预算时中止该帧。`stats.textureBytes`、`peakTextureBytes`、`bufferBytes` 分别报告当前、峰值纹理和队列缓冲字节。内存告警时调用 `view.trim()` 可保留原节点，下一帧重建资源。退出时调用 `view.dispose()`。
+- `createCanvas(width, height)` 须提供全新的离屏 2D 画布，例如 `wx.createOffscreenCanvas({ type: '2d', width, height })`。字形缺失时按需栅格化进分页图集，不为每个标签保留全屏纹理。达到页数上限时优先复用闲置页，必要时重排仍需的字形。`idleFrames` 默认 120，`atlas.stats.evictions`、`compactions` 分别记录淘汰和整理。当前可见内容超限时仍会报错，不要在不同场景共用同一个扩展实例。
+- `maxTextureBytes` 统计此场景源图、图集、离屏层和滤镜临时目标的 RGBA8 字节，不是进程总显存；默认不限制。`setTextureBudget(bytes)` 可在运行中调整上限。内存告警时先用 `memoryPressure()` 释放闲置资源；模糊和辉光在空间不足时可降到半幅或四分之一幅，检查 `stats.filterScale` 确认实际比例。源图或最低档仍不可容纳时中止该帧。`stats.textureBytes`、`peakTextureBytes`、`bufferBytes` 分别报告当前、峰值纹理和队列缓冲字节。内存告警时调用 `view.trim()` 可保留原节点，下一帧重建资源。退出时调用 `view.dispose()`。
 - 遮罩支持 alpha 或亮度，混合可选 `multiply`、`screen`、`overlay`、`darken`、`lighten`、`difference`。两者都支持目标 `rect`、源图 `frame` 和 Canvas 顺序的二维仿射 `transform`。区域单位是输入像素；第二纹理或变换改变后省略局部 `dirty` 参数，不要把输出目标用作输入。
 
 ## 多纹理与离屏特效
@@ -1935,7 +1962,7 @@ renderer.dispose()
 
 蒙皮在颜色、投影及 `renderDepth` 相机深度中使用同一调色板。多个半透明网格渲染时，CPU 按当帧蒙皮姿态计算包围盒中心排序；不透明、透明裁剪和单个混合网格没有此额外遍历。设备的 `jointLimit` 和 `influenceLimit` 决定单网格矩阵数量和每顶点 4 / 8 权重；超限显式失败。角色可读取 POSITION / NORMAL 形变目标和权重动画，或通过 `mesh.morph` 传入目标和可变权重；GPU 先形变再蒙皮。先查 `morphLimit`，超限时可改用原 CPU 动画入口。`clearcoatMap`、`clearcoatRoughnessMap` 和 `clearcoatNormalMap` 分别采样 R、G 和 RGB，需要 UV、至少 11 个片元纹理单元和 20 个片元 uniform 向量，可用 `clearcoatMaps` 检测。`extraLights` 在主灯外添加同类型光源，每灯可传自己的 `shadow`；先查 `extraLightLimit`，最多四盏附加灯。主灯 `shadows` 每种光各一，不能与单灯 `shadow` 混用；每灯可选 `filter: 'hard'` 或默认 PCF。
 
-几何 LOD 按包围盒投影的最长边像素切换真实几何，`below` 按降序，默认滞回 10%。`query` 复用结果；改动物体变换后调用 `markDirty(index)`，换层级时 `rebuild`。蒙皮网格需给覆盖整个动作范围的 `bounds`，更换顶点时同步传权重。视锥外仍影响画面的投影物须另外保留。`stats.triangles` 和 `sourceTriangles` 比较同一可见集。它与 `createCrowdLod` 降低动画求值频率是两种独立优化。
+几何 LOD 按包围盒投影的最长边像素切换真实几何，`below` 按降序，默认滞回 10%。`query` 复用结果；改动物体变换后调用 `markDirty(index)`，换层级时 `rebuild`。未指定 `bounds` 的蒙皮角色按动画姿态计算动态范围；整段动作已知时可传保守的 `bounds` 避免逐顶点计算，更换顶点时同步传权重。视锥外仍影响画面的投影物须另外保留。`stats.triangles` 和 `sourceTriangles` 比较同一可见集。它与 `createCrowdLod` 降低动画求值频率是两种独立优化。
 
 ### 静态 glTF 场景
 从同一包的可选入口 `@wevu/pixijs/gltf` 加载整个场景。输入为 glTF 2.0 对象、JSON 文本或 GLB ArrayBuffer。默认选择文件声明的场景（缺省为 0）；传 `scene` 可切换。示例见 [水晶星群](../../apps/wevu-graphics-particles/benchmark/gltf.vue)，微信 benchmark 构建后打开 `gltf` 页面。

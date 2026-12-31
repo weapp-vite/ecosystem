@@ -127,6 +127,32 @@ describe('geometry LOD', () => {
     expect(lod.query(camera, 100, 100)[0]).toBe(mesh)
   })
 
+  it('reselects simplified geometry from animated bounds and refreshes the dynamic streams after a culled frame', () => {
+    const mesh = createPbrMesh(fan())
+    const coarse = simplifyPbrGeometry(mesh.geometry, 1)
+    mesh.morph = { weights: [0], targets: [{ positions: mesh.geometry.positions }] }
+    const lod = createGeometryLod([{ mesh, levels: [{ below: 80, geometry: coarse }] }])
+    const draw = lod.query(camera, 300, 300)[0]!
+    expect(draw.geometry).toBe(coarse)
+    expect(draw.morph).toBe(mesh.morph)
+    mesh.morph.weights[0] = 1
+    expect(lod.query(camera, 300, 300)[0]).toBe(mesh)
+    expect(() => createGeometryLod([{ mesh, levels: [{ below: 100, geometry: triangle }] }])).toThrow(/morph/)
+    mesh.morph = undefined
+    mesh.geometry.dynamicVersion = 1
+    lod.rebuild()
+    expect(lod.query(camera, 300, 300)[0]!.geometry.dynamicVersion).toBe(1)
+    const positions = mesh.geometry.positions
+    for (let i = 0; i < positions.length; i += 3) {
+      positions[i] += 10
+    }
+    mesh.geometry.dynamicVersion++
+    expect(lod.query(camera, 300, 300)).toEqual([])
+    positions.set(fan().positions)
+    mesh.geometry.dynamicVersion++
+    expect(lod.query(camera, 300, 300)[0]!.geometry.dynamicVersion).toBe(3)
+  })
+
   it('uses animation bounds and switches skin only with compatible vertex data', () => {
     const mesh = createPbrMesh(fan())
     const matrices = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
@@ -134,7 +160,11 @@ describe('geometry LOD', () => {
     const bounds = { min: [-1, -1, 0], max: [1, 1, 0] } as const
     const middle = { below: 100, geometry: simplifyPbrGeometry(mesh.geometry, 1) }
     const coarse = { below: 40, geometry: triangle }
-    expect(() => createGeometryLod([{ mesh }])).toThrow(/bounds/)
+    const dynamic = createGeometryLod([{ mesh }])
+    expect(dynamic.query(camera, 300, 300)).toEqual([mesh])
+    matrices[12] = 20
+    expect(dynamic.query(camera, 300, 300)).toEqual([])
+    matrices[12] = 0
     expect(() => createGeometryLod([{ mesh, bounds, levels: [coarse] }])).toThrow(/skin/)
     const skin = { matrices, joints: new Float32Array(12), weights: mesh.skin.weights.slice(0, 12) }
     const lod = createGeometryLod([{ mesh, bounds, levels: [middle, { ...coarse, skin }] }])

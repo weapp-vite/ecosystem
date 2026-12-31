@@ -242,8 +242,96 @@ function extraLighting(count: number) {
   return body
 }
 
+export interface AtlasLighting {
+  functions: string
+  sun: string
+  point: string
+}
+
+/** 只供图集渲染器注入，普通高级材质不包含级联矩阵或点光采样器。 */
+export function shadowLighting(): AtlasLighting {
+  return {
+    functions: `
+uniform sampler2D uAtlasMap;
+uniform bool uReceiveAtlas;
+uniform vec4 uAtlas, uSplitEnd, uSplitStart, uPoint, uPointShadow;
+uniform vec3 uPointColor;
+uniform vec2 uCascadeShadow;
+uniform mat4 uCascadeClip[4];
+
+float atlasVisibility(float tile, vec3 p, float nl, vec2 settings) {
+  vec2 origin = vec2(mod(tile, uAtlas.x), floor(tile / uAtlas.x));
+  float z = p.z - settings.x * (2.0 - max(0.0, nl));
+  if (settings.y < 0.0) return compareDepth(uAtlasMap, (origin + p.xy) / uAtlas.xy, z);
+  float sum = 0.0;
+  for (int j = -1; j <= 1; ++j) {
+    for (int i = -1; i <= 1; ++i) {
+      vec2 uv = p.xy + vec2(float(i), float(j)) * uAtlas.z;
+      sum += compareDepth(uAtlasMap, (origin + uv) / uAtlas.xy, z);
+    }
+  }
+  return sum / 9.0;
+}
+float cascadedSun(vec3 n) {
+  if (!uReceiveAtlas) return 1.0;
+  float depth = 1.0 / gl_FragCoord.w;
+  float weight = 1.0;
+  float light = 1.0;
+  for (int i = 0; i < 4; ++i) {
+    if (depth < uSplitEnd[i]) {
+      float fade = smoothstep(uSplitStart[i], uSplitEnd[i], depth);
+      vec3 p = (uCascadeClip[i] * vec4(vWorld, 1.0)).xyz * 0.5 + 0.5;
+      float lit = atlasVisibility(float(i), p, dot(n, uToSun.xyz), uCascadeShadow);
+      light -= weight * (1.0 - fade) * (1.0 - lit);
+      if (fade == 0.0) break;
+      weight = fade;
+    }
+  }
+  return light;
+}
+float pointVisibility(vec3 delta, float nl) {
+  vec3 a = abs(delta);
+  float axis;
+  float face;
+  vec2 uv;
+  if (a.x >= max(a.y, a.z)) {
+    axis = delta.x;
+    face = 0.0;
+    uv = delta.yz;
+  } else if (a.y >= a.z) {
+    axis = delta.y;
+    face = 2.0;
+    uv = delta.zx;
+  } else {
+    axis = delta.z;
+    face = 4.0;
+    uv = delta.xy;
+  }
+  float d = abs(axis);
+  float near = uPointShadow.x;
+  float far = uPointShadow.y;
+  if (d <= near || d >= far) return 1.0;
+  float z = (1.0 - near / d) * (far / (far - near));
+  uv = uv * (0.5 - 2.0 * uAtlas.z) / d + 0.5;
+  return atlasVisibility(uAtlas.w + face + (axis < 0.0 ? 1.0 : 0.0), vec3(uv, z), nl, uPointShadow.zw);
+}
+`,
+    sun: 'uSplitEnd.x > 0.0 ? cascadedSun(n) : ',
+    point: `
+  if (uPoint.w > 0.0) {
+    vec3 delta = vWorld - uPoint.xyz;
+    float d2 = max(dot(delta, delta), 0.0001);
+    vec3 ray = -delta * inversesqrt(d2);
+    vec3 radiance = uPointColor / d2;
+    if (uReceiveAtlas && uPoint.w > 1.0) radiance *= pointVisibility(delta, dot(n, ray));
+    color += radiance * direct(n, v, ray, diffuse, f0, rough);
+    if (coat > 0.0) sheen += radiance * direct(coatNormal, v, ray, vec3(0.0), dielectric, glossRough);
+  }`,
+  }
+}
+
 /** 三种通道使用同一局部形变和蒙皮。静态网格的首权重属性设为负哨兵。 */
-export function advancedShaders(limit: number, eight: boolean, morphs: number, attributes: string[], maps: boolean, extra: number) {
+export function advancedShaders(limit: number, eight: boolean, morphs: number, attributes: string[], maps: boolean, extra: number, atlas?: AtlasLighting) {
   let deltas = morphs ? 'uniform vec4 uMorph;' : ''
   let position = 'aPosition'
   let normal = 'aNormal'
@@ -282,6 +370,7 @@ mat4 skinModel() {
     functions: `${analyticLight.functions}${spotClip}
 uniform sampler2D uSpotMap;
 uniform vec4 uCoat;
+${atlas?.functions ?? ''}
 ${maps || extra ? 'uniform vec4 uDetails;' : ''}
 ${maps ? 'uniform sampler2D uCoatMap, uGlossMap, uCoatNormal;' : ''}
 ${extra
@@ -293,7 +382,7 @@ uniform vec2 uExtraShadow[${extra}];
 uniform mat4 uExtraProjection[${extra}];`
   : ''}`,
     body: `${spotlight}
-  vec3 sunlight = uSun * visibility(n, uToSun.xyz, uShadowMap, vLightClip, uSurface.zw);
+  vec3 sunlight = uSun * (${atlas?.sun ?? ''}visibility(n, uToSun.xyz, uShadowMap, vLightClip, uSurface.zw));
   vec3 lamplight = uLamp * (cone / distance2) * visibility(n, spot, uSpotMap, vSpotClip, uCoat.zw);
   vec3 color = sunlight * direct(n, v, uToSun.xyz, diffuse, f0, rough)
     + lamplight * direct(n, v, spot, diffuse, f0, rough);
@@ -320,7 +409,7 @@ ${analyticContribution}
     sheen = sunlight * direct(coatNormal, v, uToSun.xyz, vec3(0.0), dielectric, glossRough)
       + lamplight * direct(coatNormal, v, spot, vec3(0.0), dielectric, glossRough);
   }
-${extraLighting(extra)}`,
+${atlas?.point ?? ''}${extraLighting(extra)}`,
     coat: `
   if (coat > 0.0) {
     float reflectance = fresnel(dielectric, dot(coatNormal, v)).r;

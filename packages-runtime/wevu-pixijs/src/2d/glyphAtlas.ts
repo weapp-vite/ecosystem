@@ -1,16 +1,20 @@
 import type { CanvasTarget } from '../canvas'
 import type { Pixels2D } from './effectSurface'
+import type { Image2D } from './index'
 import type { SceneFeature2D } from './sceneFeature'
 import { sizeOffscreenCanvas } from '../canvas'
 import { Text2D } from './index'
+import { RepackScene } from './sceneFeature'
 
 export interface GlyphAtlasOptions2D {
   /** 按物理像素创建独立、透明的 2D 画布；非浏览器宿主可通过 getImageData 提供像素。 */
   createCanvas: (width: number, height: number) => CanvasTarget | undefined
   /** 单页边长（物理像素），默认 512。 */
   size?: number
-  /** 页数上限，默认 4；已发出的字形不会被淘汰或搬移。 */
+  /** 页数上限，默认 4。场景优先淘汰闲置页，碎片阻碍分配时重新排入当前文字。 */
   maxPages?: number
+  /** 连续多少帧没有节点引用后释放整页，默认 120。 */
+  idleFrames?: number
   /** 每逻辑像素的采样数，默认 1。 */
   pixelRatio?: number
 }
@@ -22,6 +26,10 @@ export interface GlyphAtlasStats2D {
   readonly glyphs: number
   /** 自上次重置以来，构建文本时命中已有字形的次数。 */
   readonly hits: number
+  /** 自重置以来淘汰的页数，含整理时退役的旧页。 */
+  readonly evictions: number
+  /** 自重置以来因图集碎片而重新排列可见文字的次数。 */
+  readonly compactions: number
 }
 
 export interface GlyphAtlas2D extends SceneFeature2D {
@@ -32,6 +40,7 @@ export interface GlyphAtlas2D extends SceneFeature2D {
 }
 
 interface Page {
+  frame: number
   image: (CanvasTarget | Pixels2D) & { version: number }
   context: CanvasRenderingContext2D
   x: number
@@ -40,7 +49,7 @@ interface Page {
 }
 
 interface Glyph {
-  image: Page['image']
+  page: Page
   advance: number
   left: number
   top: number
@@ -91,13 +100,20 @@ function* clusters(line: string) {
 
 /**
  * 为单个 WebGL 场景按需栅格化 Text2D。相同字体、颜色和基线共享字形；渐变和图案交还场景处理。
- * 追加写入的页在预算耗尽时抛出 RangeError；切换场景或字体加载完成后可重置并重建节点缓存。
+ * 当前帧的文字整理后仍超出预算时抛出 RangeError。直接调用 build 时，未开始新帧的字形都视作在用。
  */
-export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, pixelRatio = 1 }: GlyphAtlasOptions2D): GlyphAtlas2D {
+export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, idleFrames = 120, pixelRatio = 1 }: GlyphAtlasOptions2D): GlyphAtlas2D {
   if (!Number.isSafeInteger(size) || size < 1 || !Number.isSafeInteger(maxPages) || maxPages < 1 || !Number.isFinite(pixelRatio) || pixelRatio <= 0) {
     throw new RangeError('Invalid glyph atlas size, page budget or pixel ratio')
   }
-  const stats = { pages: 0, pixels: 0, glyphs: 0, hits: 0 }
+  if (!Number.isSafeInteger(idleFrames) || idleFrames < 1) {
+    throw new RangeError('Invalid glyph atlas idle frame count')
+  }
+  const stats = { pages: 0, pixels: 0, glyphs: 0, hits: 0, evictions: 0, compactions: 0 }
+  let frame = 0
+  let pageLimit = maxPages
+  let retained: ((image: Image2D) => boolean) | undefined
+  let canCompact = false
   const pages: Page[] = []
   const allocated = new WeakSet<CanvasTarget>()
   // 空格只保留 advance，不占图集格子，也不向队列提交透明四边形。
@@ -107,9 +123,76 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, pix
   const widths: number[] = []
   const quad = new Float32Array(16)
 
+  function retire(index: number, reuse = false) {
+    const page = pages[index]!
+    stats.evictions++
+    for (const [style, glyphs] of styles) {
+      let ink = false
+      for (const [part, glyph] of glyphs) {
+        if (typeof glyph !== 'number') {
+          if (glyph.page === page) {
+            glyphs.delete(part)
+            stats.glyphs--
+          }
+          else {
+            ink = true
+          }
+        }
+      }
+      if (!ink) {
+        styles.delete(style)
+      }
+    }
+    if (reuse) {
+      // 场景已确认没有旧 UV。保留源图身份和递增版本，下一次上传可复用原 WebGLTexture。
+      page.context.clearRect(0, 0, size, size)
+      if ('pixels' in page.image) {
+        page.image.pixels.fill(0)
+      }
+      page.x = page.y = page.bottom = 0
+      return page
+    }
+    pages.splice(index, 1)
+    stats.pages--
+    stats.pixels -= size * size
+  }
+
+  // 同一页可能混有活字和旧字。只允许从含上帧字形的布局整理一次，绝不擦写仍被引用的画布。
+  function compact(): never {
+    canCompact = false
+    stats.compactions++
+    stats.evictions += pages.length
+    pages.length = run.length = stats.pages = stats.pixels = stats.glyphs = 0
+    styles.clear()
+    throw new RepackScene('Glyph atlas page budget requires compaction')
+  }
+
+  function makeRoom() {
+    let oldest = -1
+    for (let i = 0; i < pages.length; i++) {
+      const page = pages[i]!
+      if (page.frame !== frame && (oldest < 0 || page.frame < pages[oldest]!.frame) && !retained?.(page.image)) {
+        oldest = i
+      }
+    }
+    if (oldest >= 0) {
+      return retire(oldest, !!retained)
+    }
+    if (canCompact) {
+      compact()
+    }
+    if (pageLimit < maxPages) {
+      throw new RangeError(`Glyph atlas texture budget exceeded (needs ${(pageLimit + 1) * size * size * 4} bytes)`)
+    }
+    throw new RangeError(`Glyph atlas page budget exceeded (${maxPages} × ${size}²)`)
+  }
+
   function addPage() {
-    if (pages.length === maxPages) {
-      throw new RangeError('Glyph atlas page budget exceeded')
+    if (pages.length === pageLimit) {
+      const recycled = makeRoom()
+      if (recycled) {
+        return recycled
+      }
     }
     const canvas = createCanvas(size, size)
     if (!canvas || allocated.has(canvas) || !sizeOffscreenCanvas(canvas, size, size)) {
@@ -127,7 +210,7 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, pix
     const image = (native || !context.getImageData) && Object.isExtensible(canvas) && !('version' in canvas)
       ? Object.assign(canvas, { version: 0 })
       : { width: size, height: size, version: 0, pixels: new Uint8Array(size * size * 4) }
-    const page: Page = { image, context, x: 0, y: 0, bottom: 0 }
+    const page: Page = { frame, image, context, x: 0, y: 0, bottom: 0 }
     pages.push(page)
     stats.pages++
     stats.pixels += size * size
@@ -156,15 +239,23 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, pix
     if (width > size || height > size) {
       throw new RangeError('Glyph exceeds atlas page size')
     }
-    let x = page.x
-    let y = page.y
-    if (x + width > size) {
-      x = 0
-      y = page.bottom
+    // 大字换页后，较小的字形仍可填入旧页的行尾和页底。
+    let x = 0
+    let y = 0
+    for (let i = pages.length - 1; i >= 0; i--) {
+      page = pages[i]!
+      const wrap = page.x + width > size
+      x = wrap ? 0 : page.x
+      y = wrap ? page.bottom : page.y
+      if (y + height <= size) {
+        break
+      }
+      if (!i) {
+        page = addPage()
+        x = y = 0
+      }
     }
-    if (y + height > size) {
-      page = addPage()
-      x = y = 0
+    if (page.context !== measure) {
       page.context.font = font
       page.context.textBaseline = baseline
     }
@@ -195,7 +286,7 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, pix
     image.version++
     stats.glyphs++
     return {
-      image,
+      page,
       advance: metrics.width,
       left: left / pixelRatio,
       top: top / pixelRatio,
@@ -209,6 +300,9 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, pix
   }
 
   function reset() {
+    retained = undefined
+    canCompact = false
+    stats.evictions = stats.compactions = 0
     styles.clear()
     pages.length = run.length = ends.length = widths.length = 0
     stats.pages = stats.pixels = stats.glyphs = stats.hits = 0
@@ -218,6 +312,39 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, pix
     stats,
     reset,
     dispose: reset,
+    begin(inUse, textureBytes = Infinity) {
+      frame++
+      retained = inUse
+      canCompact = !!inUse && stats.glyphs > 0
+      // 将受限场景的活字优先排入能同时驻留的页，不能仅因旧布局横跨多页就判定本帧超额。
+      pageLimit = Math.max(1, Math.min(maxPages, Math.floor(textureBytes / (size * size * 4))))
+      if (pages.length > pageLimit) {
+        compact()
+      }
+    },
+    end(used) {
+      retained = undefined
+      canCompact = false
+      run.length = 0
+      for (let i = pages.length - 1; i >= 0; i--) {
+        const page = pages[i]!
+        if (page.frame !== frame) {
+          if (used(page.image)) {
+            page.frame = frame
+          }
+          else if (frame - page.frame >= idleFrames) {
+            retire(i)
+          }
+        }
+      }
+    },
+    memoryPressure() {
+      for (let i = pages.length - 1; i >= 0; i--) {
+        if (pages[i]!.frame !== frame) {
+          retire(i)
+        }
+      }
+    },
     build(node, emit) {
       if (!(node instanceof Text2D)) {
         return false
@@ -258,11 +385,16 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, pix
           }
           else {
             glyph = rasterize(part, font, color, baseline)
+            // 分配新页时可能恰好淘汰了本样式的最后一个字形。
+            glyphs = styles.get(style)
             if (!glyphs) {
               glyphs = new Map()
               styles.set(style, glyphs)
             }
             glyphs.set(part, glyph)
+          }
+          if (typeof glyph !== 'number') {
+            glyph.page.frame = frame
           }
           run.push(glyph)
           width += typeof glyph === 'number' ? glyph : glyph.advance
@@ -291,7 +423,7 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, pix
           quad[3] = quad[7] = g.v0
           quad[6] = quad[10] = g.u1
           quad[11] = quad[15] = g.v1
-          emit(g.image, quad)
+          emit(g.page.image, quad)
           x += g.advance
         }
       }

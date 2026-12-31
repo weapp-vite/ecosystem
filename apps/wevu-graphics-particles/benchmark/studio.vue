@@ -6,14 +6,12 @@ import { character } from './showcase/character'
 import { cinema } from './showcase/cinema'
 import { constraints } from './showcase/constraints'
 import { dynamics } from './showcase/dynamics'
-import { formats } from './showcase/formats'
 import { gliderScene } from './showcase/glider'
 import { illustration } from './showcase/illustration'
 import { light } from './showcase/light'
 import { monitor } from './showcase/monitor'
 import { motion } from './showcase/motion'
 import { particles } from './showcase/particles'
-import { ribbons } from './showcase/ribbons'
 import { runtime } from './showcase/runtime'
 import { sky } from './showcase/sky'
 import { surface } from './showcase/surface'
@@ -27,7 +25,7 @@ const labels = ['光照', '资源', '动画', '碰撞', '地图', '性能']
 const visuals = ['镜头', '天空', '矢量', '插画', '后端', '翼鳐']
 const simulations = ['混合', '越野', '柔体', '关节', '蒙皮', '裁切']
 
-const modules: Showcase[] = [light, assets, motion, dynamics, tiles, runtime, formats, cinema, sky, vector, illustration, surface, character, surfaces, particles, constraints, ribbons, gliderScene(true), gliderScene(false), monitor, swarm, hangar]
+const modules: (Showcase | string)[] = [light, assets, motion, dynamics, tiles, runtime, 'codecs/index', cinema, sky, vector, illustration, surface, character, surfaces, particles, constraints, 'codecs/index', gliderScene(true), gliderScene(false), monitor, swarm, hangar]
 const slugs = ['light', 'assets', 'motion', 'dynamics', 'tiles', 'runtime', 'formats', 'cinema', 'sky', 'vector', 'illustration', 'surface', 'character', 'surfaces', 'particles', 'constraints', 'ribbons', 'rig', 'rig2d', 'monitor', 'swarm', 'hangar']
 const { heading, unit, action, kind, options, message, playing, clock, dragAction, open, launch, play, step, setAction, pick } = useStudio(modules, slugs)
 </script>
@@ -70,6 +68,7 @@ const { heading, unit, action, kind, options, message, playing, clock, dragActio
     <view class="row library">
       <button id="swarm" :class="{ chosen: unit === 20 }" @tap="open(20)">星群合批</button>
       <button id="hangar" :class="{ chosen: unit === 21 }" @tap="open(21)">机库光影</button>
+      <button id="field" @tap="launch('field/index')">进阶实验</button>
       <button id="lab" @tap="launch('lab/index')">联动实验室</button>
     </view>
     <view class="row">

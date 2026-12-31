@@ -59,6 +59,17 @@ function boxCircle(box: Rigid, circle: Rigid, sign: number, hit: Manifold) {
   return true
 }
 
+/** 把入射顶点裁到参考面上；平行时取重叠区间中点，存在相对转动时取先压入的一端。 */
+export function boxTangent(incident: Rigid, u: number, v: number, center: number, limit: number, spin = 0) {
+  if (Math.min(Math.abs(u), Math.abs(v)) < 1e-12) {
+    const half = (Math.abs(u) > Math.abs(v) ? incident.height : incident.width) / 2
+    const low = Math.max(-limit, center - half)
+    const high = Math.min(limit, center + half)
+    return spin > 0 ? high : spin < 0 ? low : (low + high) / 2
+  }
+  return clamp(center + (Math.sign(u) * v * incident.width - Math.sign(v) * u * incident.height) / 2, limit)
+}
+
 /** 离散及扫掠碰撞共用接触点；扫掠时根据命中法线确定参考面。 */
 export function boxContact(a: Rigid, b: Rigid, hit: Manifold, time: number, best = -1): void {
   if (best < 0) {
@@ -73,7 +84,6 @@ export function boxContact(a: Rigid, b: Rigid, hit: Manifold, time: number, best
       best = bx > by ? 2 : 3
     }
   }
-  // 用参考面的切向区间裁剪入射顶点；平行面取重叠区间中点，避免凭空产生力矩。
   const ref = best < 2 ? a : b
   const incident = best < 2 ? b : a
   const nx = best < 2 ? hit.nx : -hit.nx
@@ -85,14 +95,7 @@ export function boxContact(a: Rigid, b: Rigid, hit: Manifold, time: number, best
   const center = (incident.y + incident.vy * time - y) * nx - (incident.x + incident.vx * time - x) * ny
   const u = nx * incident.cos + ny * incident.sin
   const v = ny * incident.cos - nx * incident.sin
-  let tangent: number
-  if (Math.min(Math.abs(u), Math.abs(v)) < 1e-12) {
-    const half = (Math.abs(u) > Math.abs(v) ? incident.height : incident.width) / 2
-    tangent = (Math.max(-limit, center - half) + Math.min(limit, center + half)) / 2
-  }
-  else {
-    tangent = clamp(center + (Math.sign(u) * v * incident.width - Math.sign(v) * u * incident.height) / 2, limit)
-  }
+  const tangent = boxTangent(incident, u, v, center, limit)
   hit.x = x + nx * offset - ny * tangent
   hit.y = y + ny * offset + nx * tangent
 }

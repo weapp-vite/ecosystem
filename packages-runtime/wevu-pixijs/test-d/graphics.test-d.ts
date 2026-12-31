@@ -10,9 +10,10 @@ import { withDracoGltf, withKtx2Gltf, withMeshoptGltf } from '@wevu/pixijs/codec
 import { loadDracoDecoder, loadMeshoptDecoder } from '@wevu/pixijs/decoders'
 import { createAdaptiveFilterQuality2D, createBlendFilter2D, createEffectRegion2D, createGlyphAtlas2D, createMaskFilter2D, createSdfText2D, createShaderFilter2D, createSpritePipeline2D, createVectorFeature2D, createVectorPath2D, createWebGLRenderer2D } from '@wevu/pixijs/effects'
 import { animateProgress, captureCanvas, createAnimationSlot, createCubicBezierEasing, createDragGesture, createFixedStep, createFlickGesture, createGameAbortController, createKeyframeTrack, createPinchGesture, createStepsEasing, createSwipeGesture, createTapGesture, createVectorKeyframeTrack, getViewportContent, loopProgress, startAlipayGame, startBaiduGame, startContainerGame, startDouyinGame, startJdGame, startMiniGame, startMiniGameLite, startWebGame, startXiaohongshuGame } from '@wevu/pixijs/game'
-import { boneTexture, createAdvancedPbrRenderer, createCrowdLod, createGeometryLod, loadGltfAnimation, loadGltfCrowd, loadGltfPbrCharacter, loadGltfPbrScene, loadGltfScene, simplifyPbrGeometry, wasmAnimation } from '@wevu/pixijs/gltf'
+import { boneTexture, createAdvancedPbrRenderer, createCrowdLod, createGeometryLod, createScreenSpaceRenderer, createShadowPbrRenderer, loadAdaptiveGltfPbrCharacter, loadGltfAnimation, loadGltfCrowd, loadGltfPbrCharacter, loadGltfPbrScene, loadGltfScene, simplifyPbrGeometry, wasmAnimation } from '@wevu/pixijs/gltf'
+import { createRigidWorld2D, rotatingCcd2D } from '@wevu/pixijs/physics'
 import { createPbrMesh, createRuntimeSnapshotQueue } from '@wevu/pixijs/studio'
-import { withGltfMorphs, withSparseGltf } from '@wevu/pixijs/studio/character'
+import { createFullBodyIK3D, createGarment3D, createGltfCharacter3D, createRetarget3D, withGltfMorphs, withSparseGltf } from '@wevu/pixijs/studio/character'
 import { createCinemaTarget, createSkyRenderer } from '@wevu/pixijs/studio/graphics'
 import { createContactHeat3D, createCoupledWorld3D, createPoseStreamDecoder3D, createPoseStreamEncoder3D, poseDeltaBytes3D } from '@wevu/pixijs/studio/simulation'
 import { expectAssignable, expectError, expectType } from 'tsd'
@@ -1044,3 +1045,26 @@ coupled.advance(1 / 60)
 expectType<number>(advanced.morphLimit)
 expectType<number>(advanced.extraLightLimit)
 expectType<boolean>(advanced.clearcoatMaps)
+
+expectType<void>(gpuTree.setTextureBudget(1024 * 1024))
+expectType<void>(gpuTree.memoryPressure())
+expectType<number>(glyphs.stats.evictions)
+expectType<number>(glyphs.stats.compactions)
+expectType<1 | 0.5 | 0.25>(gpuTree.stats.filterScale)
+expectType<number>(createRigidWorld2D({ rotatingCcd: rotatingCcd2D }).advance(1 / 60))
+expectType<number>(createCoupledWorld3D({ particleCollisions: true }).particlePairStats.contacts)
+expectError(createRigidWorld2D({ rotatingCcd: true }))
+const characterRig = createGltfCharacter3D({})
+const bodySolver = createFullBodyIK3D(characterRig, { limits: { 1: 2.8 } })
+bodySolver.solve([{ node: 1, target: [2, 1, 0] }])
+createRetarget3D(bodySolver, characterRig, [[0, 0]]).apply()
+expectError(createGarment3D(bodySolver, { positions: [], columns: 2 }))
+const shadowRenderer = createShadowPbrRenderer(webgl, 128)
+const post = createScreenSpaceRenderer(webgl, 384, 288)
+const camera19 = { position: [0, 3, 6], target: [0, 0, 0] } as const
+post.render({ meshes: [], camera: camera19 }, { ssao: { radius: 0.4, strength: 1 } })
+expectError(post.render({ meshes: [], camera: camera19 }, { volumetric: { radius: 1 } }))
+void loadAdaptiveGltfPbrCharacter({}, shadowRenderer).then((values) => {
+  expectType<number>(values.cpuMeshes)
+  shadowRenderer.render({ meshes: values.meshes, camera: camera19, directional: { color: [1, 1, 1], direction: [0, -1, 0] }, cascades: { splits: [4, 12] } })
+})

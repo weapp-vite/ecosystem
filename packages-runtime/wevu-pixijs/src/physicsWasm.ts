@@ -418,6 +418,9 @@ export async function createWasmRigidWorld2D(options: WasmWorldOptions): Promise
   }
   let memory: ReturnType<typeof bind>
   try {
+    if (options.rotatingCcd) {
+      throw new Error('Rotating CCD requires the TypeScript solver')
+    }
     const result = await options.load()
     memory = bind(('instance' in result ? result.instance : result).exports)
     if (options.solver === 'sequential') {

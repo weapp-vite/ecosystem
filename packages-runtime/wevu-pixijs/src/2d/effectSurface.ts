@@ -22,7 +22,9 @@ export function checkGL(gl: WebGLRenderingContext, operation: string) {
   }
 }
 
-export function createSurfaces(gl: WebGLRenderingContext, nearest: boolean, allowReadback: boolean, maxBytes = Infinity, evict?: (needed: number) => void) {
+export class TextureBudgetError extends RangeError {}
+
+export function createSurfaces(gl: WebGLRenderingContext, nearest: boolean, allowReadback: boolean, budget?: { maxTextureBytes: number }, evict?: (needed: number) => void) {
   const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const filter = nearest ? gl.NEAREST : gl.LINEAR
   const attached = typeof gl.createFramebuffer === 'function' && typeof gl.framebufferTexture2D === 'function' && typeof gl.checkFramebufferStatus === 'function'
@@ -111,7 +113,8 @@ export function createSurfaces(gl: WebGLRenderingContext, nearest: boolean, allo
   function allocate(s: Surface) {
     validate(s.width, s.height, !s.source)
     const cost = s.width * s.height * 4
-    if (bytes + cost > maxBytes) {
+    if (budget && bytes + cost > budget.maxTextureBytes) {
+      const maxBytes = budget.maxTextureBytes
       // 只回收上次绘制的闲置项。当前滤镜链仍可能读取任意一个在途附件。
       for (const item of pool) {
         if (item.used <= lastUse && item.texture) {
@@ -125,7 +128,7 @@ export function createSurfaces(gl: WebGLRenderingContext, nearest: boolean, allo
         evict?.(bytes + cost - maxBytes)
       }
       if (bytes + cost > maxBytes) {
-        throw new RangeError('RGBA texture budget exceeded')
+        throw new TextureBudgetError(`RGBA texture budget exceeded: ${bytes + cost} > ${maxBytes}`)
       }
     }
     const texture = gl.createTexture()

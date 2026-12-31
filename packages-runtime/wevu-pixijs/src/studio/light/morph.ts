@@ -100,8 +100,8 @@ export function createMorphStreams(gl: WebGLRenderingContext, resources: VertexS
   }
 }
 
-// 透明队列仅在多图元时求当前姿态的包围盒中心。与 GPU 共享顺序，不生成形变后的顶点数组。
-export function posedCenter({ geometry: { positions }, skin, morph }: PbrMesh, midpoint: { x: number, y: number, z: number }) {
+// 透明排序与 LOD 共用当前姿态的包围盒。与 GPU 共享顺序，不生成形变后的顶点数组。
+export function posedCenter({ geometry: { positions }, skin, morph }: PbrMesh, midpoint: { x: number, y: number, z: number, dx?: number, dy?: number, dz?: number }) {
   let x0 = Infinity
   let y0 = Infinity
   let z0 = Infinity
@@ -156,5 +156,8 @@ export function posedCenter({ geometry: { positions }, skin, morph }: PbrMesh, m
   midpoint.x = (x0 + x1) / 2
   midpoint.y = (y0 + y1) / 2
   midpoint.z = (z0 + z1) / 2
+  midpoint.dx = (x1 - x0) / 2
+  midpoint.dy = (y1 - y0) / 2
+  midpoint.dz = (z1 - z0) / 2
   return midpoint
 }

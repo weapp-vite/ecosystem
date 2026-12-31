@@ -2,6 +2,7 @@ import type { FixedStepOptions } from '../gameFixedStep'
 import type { PhysicsBounds2D } from './physics'
 import type { ContactListener2D } from './rigidContacts'
 import type { Joint, Joint2D, JointOptions2D } from './rigidJoints'
+import type { rotatingCcd2D } from './rigidRotation'
 import type { CollisionFilter2D, Manifold, Rigid, RigidBody2D, RigidBodyOptions } from './rigidTypes'
 import { createFixedStep } from '../gameFixedStep'
 import { cachedGrid } from './rigidCache'
@@ -24,6 +25,8 @@ export interface RigidWorldOptions extends FixedStepOptions {
   gravityY?: number
   iterations?: number
   bounceThreshold?: number
+  /** 传入 rotatingCcd2D 后，子弹的连续碰撞检测同时推进平移和旋转。 */
+  rotatingCcd?: typeof rotatingCcd2D
   /** 默认关闭。线速度及角速度连续低于阈值达到指定秒数后休眠。 */
   sleep?: boolean | { speed?: number, angularSpeed?: number, delay?: number }
   /** 每个固定步结束时按添加顺序报告接触对；删除和清空静默解绑。 */
@@ -96,7 +99,8 @@ function createWorld(options: RigidWorldOptions, grid?: {
   const bullets: Rigid[] = []
   const joints = new Set<Joint>()
   const members = new Set<RigidBody2D>()
-  const motion = createMotion(bodies, bullets, threshold, pairs?.touch)
+  const rotation = options.rotatingCcd
+  const motion = createMotion(bodies, bullets, threshold, pairs?.touch, rotation)
   const hit: Manifold = { nx: 0, ny: 0, depth: 0, x: 0, y: 0 }
   const area = makeBody({ shape: 'box', width: 1, height: 1, x: 0, y: 0 }, 0)
   let serial = 0
@@ -255,7 +259,7 @@ function createWorld(options: RigidWorldOptions, grid?: {
         moving = true
         b.vx += gravityX * dt
         b.vy += gravityY * dt
-        if (b.angularVelocity) {
+        if (!rotation && b.angularVelocity) {
           orient(b, b.angle + b.angularVelocity * dt)
         }
       }

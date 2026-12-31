@@ -191,6 +191,7 @@ struct Endpoint<'a> {
 }
 
 impl Endpoint<'_> {
+    #[cfg_attr(feature = "large", inline(always))]
     fn inverse_mass(&self, direction: V) -> f64 {
         let b = &self.body;
         if b.inverse == 0. {
@@ -204,6 +205,7 @@ impl Endpoint<'_> {
             )
     }
 
+    #[cfg_attr(feature = "large", inline(always))]
     fn apply(&mut self, direction: V, magnitude: f64) {
         let b = &mut self.body;
         if b.inverse != 0. {
@@ -214,6 +216,7 @@ impl Endpoint<'_> {
     }
 }
 
+#[cfg_attr(feature = "large", inline(always))]
 fn relative(a: &Endpoint, b: &Endpoint) -> V {
     let mut v = sub(a.body.velocity, b.body.velocity);
     add(&mut v, cross(a.body.angular_velocity, a.arm), 1.);
@@ -221,6 +224,7 @@ fn relative(a: &Endpoint, b: &Endpoint) -> V {
     v
 }
 
+#[cfg_attr(feature = "large", inline(always))]
 fn solve_point(a: &mut Endpoint, b: &mut Endpoint, normal: V, point: V, bounce: f64) -> bool {
     a.arm = sub(point, a.body.position);
     b.arm = sub(point, b.body.position);
@@ -246,6 +250,7 @@ fn solve_point(a: &mut Endpoint, b: &mut Endpoint, normal: V, point: V, bounce: 
     true
 }
 
+#[cfg_attr(feature = "large", inline(always))]
 pub(super) fn solve(
     a: &mut Body,
     b: &mut Body,
@@ -254,7 +259,7 @@ pub(super) fn solve(
     hit: &Contact,
     depth: f64,
 ) -> bool {
-    let bounce = a.restitution.min(b.restitution);
+    let mut bounce = a.restitution.min(b.restitution);
     let mut left = Endpoint {
         body: a,
         derived: da,
@@ -265,13 +270,26 @@ pub(super) fn solve(
         derived: db,
         arm: [0.; 3],
     };
-    let mut changed = solve_point(&mut left, &mut right, hit.normal, hit.point, bounce);
-    let wa = left.body.angular_velocity;
-    let wb = right.body.angular_velocity;
-    if hit.count > 1 && (dot(wa, wa) != 0. || dot(wb, wb) != 0.) {
-        for &point in &hit.points[..hit.count] {
-            changed |= solve_point(&mut left, &mut right, hit.normal, point, 0.);
+    // 质心和流形顶点共用同一段冲量计算，避免在每个主轴的扫描中展开两份。
+    // 首次响应之后再判断角速度，只有质心使用恢复系数。
+    let mut changed = false;
+    let mut point = hit.point;
+    let mut i = 0;
+    loop {
+        changed |= solve_point(&mut left, &mut right, hit.normal, point, bounce);
+        if i >= hit.count || hit.count == 1 {
+            break;
         }
+        if i == 0 {
+            let wa = left.body.angular_velocity;
+            let wb = right.body.angular_velocity;
+            if dot(wa, wa) == 0. && dot(wb, wb) == 0. {
+                break;
+            }
+            bounce = 0.;
+        }
+        point = hit.points[i];
+        i += 1;
     }
     if depth > 0. {
         let sum = a.inverse + b.inverse;

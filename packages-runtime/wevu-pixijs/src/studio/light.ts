@@ -6,8 +6,10 @@ export { computePbrTangents } from './light/geometry'
 
 export type PbrVector = readonly [number, number, number]
 
-/** 静态三角形列表，属性独立紧密排列；不传索引时每三个顶点为一面。 */
+/** 三角形列表，属性独立紧密排列；不传索引时每三个顶点为一面。 */
 export interface PbrGeometry {
+  /** 默认静态。原地更新后递增版本号以重传位置、法线与切线，顶点数量不变。 */
+  dynamicVersion?: number
   positions: Float32Array
   normals: Float32Array
   uvs?: Float32Array

@@ -5,7 +5,8 @@ export function invalidPbr(message: string): never {
   throw new RangeError(message)
 }
 
-interface Bounds {
+export interface Bounds {
+  version: number | undefined
   x: number
   y: number
   z: number
@@ -14,7 +15,7 @@ interface Bounds {
   dz: number
 }
 
-function bounds({ positions }: PbrGeometry): Bounds {
+function bounds({ positions, dynamicVersion }: PbrGeometry): Bounds {
   let x0 = Infinity
   let y0 = Infinity
   let z0 = Infinity
@@ -30,6 +31,7 @@ function bounds({ positions }: PbrGeometry): Bounds {
     z1 = Math.max(z1, positions[i + 2]!)
   }
   return {
+    version: dynamicVersion,
     x: (x0 + x1) / 2,
     y: (y0 + y1) / 2,
     z: (z0 + z1) / 2,
@@ -39,13 +41,13 @@ function bounds({ positions }: PbrGeometry): Bounds {
   }
 }
 
-/** 按不变的本地几何缓存包围盒；改变顶点时和顶点缓冲一同释放。 */
+/** 按几何与姿态版本缓存包围盒；拓扑变化时和顶点缓冲一同释放。 */
 export function createBoundsCache() {
   const cache = new WeakMap<PbrGeometry, Bounds>()
   return {
     get(geometry: PbrGeometry) {
       let box = cache.get(geometry)
-      if (!box) {
+      if (!box || box.version !== geometry.dynamicVersion) {
         box = bounds(geometry)
         cache.set(geometry, box)
       }

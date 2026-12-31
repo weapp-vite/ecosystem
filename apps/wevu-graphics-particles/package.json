@@ -7,7 +7,7 @@
     "build": "wv build -p weapp",
     "build:benchmark": "wv build -p weapp --mode benchmark",
     "build:effects": "cross-env WEVU_EFFECTS=1 wv build -p weapp --mode benchmark",
-    "build:studio": "cross-env WEVU_STUDIO=1 wv build -p weapp --mode benchmark",
+    "build:studio": "cross-env WEVU_STUDIO=1 wv build -p weapp --mode benchmark && node scripts/checkStudioPackages.mjs",
     "build:diagnostic": "node ../../packages-runtime/wevu-pixijs/scripts/buildWasm.mjs --diagnostic benchmark/probe.wasm && node scripts/checkDenseDiagnostic.mjs && cross-env WEVU_DENSE_PHONE=diagnostic wv build -p weapp --mode benchmark",
     "build:wasm": "node scripts/buildPhysicsWasm.mjs && wv build -p weapp --mode wasm-lab && node scripts/checkPhysicsWasm.mjs",
     "test:benchmark": "node --test scripts/checkScheduling.mjs scripts/checkExperiments.mjs scripts/checkOrchard.mjs scripts/checkRelay.mjs scripts/checkBridge.mjs scripts/checkNight.mjs scripts/checkFlight.mjs scripts/checkHarbor.mjs scripts/checkRay.mjs",

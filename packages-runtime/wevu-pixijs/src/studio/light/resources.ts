@@ -12,7 +12,7 @@ export interface LightProgram<T extends string> {
 
 export interface DepthPass {
   program: WebGLProgram
-  draw: (meshes: readonly PbrMesh[], view: Float32Array, shadow: boolean) => void
+  draw: (meshes: readonly PbrMesh[], view: Float32Array, shadow: boolean, attachment?: WebGLTexture) => void
 }
 
 export interface VertexStreams {
@@ -103,10 +103,10 @@ export interface ShadowTarget {
 }
 
 /** 阴影贴图与普通材质分开管理，分配失败时也要归还外部绑定。 */
-export function createShadowTarget(gl: WebGLRenderingContext, size: number): ShadowTarget {
+export function createShadowTarget(gl: WebGLRenderingContext, size: number, height = size): ShadowTarget {
   const previous = gl.getParameter(gl.RENDERBUFFER_BINDING)
   const target = gl.getParameter(gl.FRAMEBUFFER_BINDING)
-  const map = texture(gl, size, size, null)
+  const map = texture(gl, size, height, null)
   let buffer: WebGLRenderbuffer | null = null
   let framebuffer: WebGLFramebuffer | null = null
   function dispose() {
@@ -122,7 +122,7 @@ export function createShadowTarget(gl: WebGLRenderingContext, size: number): Sha
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, size, size)
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, size, height)
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, buffer)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, map, 0)
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
@@ -141,6 +141,8 @@ export function createShadowTarget(gl: WebGLRenderingContext, size: number): Sha
 }
 
 interface Buffers {
+  version: number | undefined
+  length: number
   position: WebGLBuffer
   normal?: WebGLBuffer
   uv?: WebGLBuffer
@@ -149,6 +151,7 @@ interface Buffers {
   index?: WebGLBuffer
 }
 
+const streams = ['position', 'normal', 'uv', 'tangent', 'color', 'index'] as const
 const white: PbrTexture = { width: 1, height: 1, pixels: new Uint8Array([255, 255, 255, 255]) }
 
 export function createLightResources(gl: WebGLRenderingContext) {
@@ -158,10 +161,14 @@ export function createLightResources(gl: WebGLRenderingContext) {
   const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const webgl2 = 'texStorage2D' in gl
 
-  function bind(unit: number, source: PbrMap = white) {
+  function bind(unit: number, source: PbrMap = white, attachment?: WebGLTexture) {
     gl.activeTexture(gl.TEXTURE0 + unit)
     if ('sampleTexture' in source) {
-      gl.bindTexture(gl.TEXTURE_2D, source.sampleTexture(gl))
+      const map = source.sampleTexture(gl)
+      if (attachment && map === attachment) {
+        throw new RangeError('PBR shadow feedback')
+      }
+      gl.bindTexture(gl.TEXTURE_2D, map)
       return
     }
     const handle = textures.get(source)
@@ -200,12 +207,32 @@ export function createLightResources(gl: WebGLRenderingContext) {
     }
   }
 
+  function refresh(handle: WebGLBuffer, values: Float32Array) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, handle)
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, values)
+  }
+
   function draw(geometry: PbrGeometry, depth: boolean, normalMap: boolean, mask = false) {
+    const { dynamicVersion, positions } = geometry
     let entry = buffers.get(geometry)
     if (!entry) {
       checkGeometry(geometry)
-      entry = { position: upload(geometry.positions, gl.ARRAY_BUFFER) }
+      entry = { position: upload(positions, gl.ARRAY_BUFFER), version: dynamicVersion, length: positions.length }
       buffers.set(geometry, entry)
+    }
+    else if (entry.version !== dynamicVersion) {
+      if (entry.length !== positions.length || geometry.normals.length !== entry.length) {
+        throw new RangeError('Release PBR geometry before changing topology')
+      }
+      // 阴影、深度和主绘制共用缓冲。同一姿态只传输已用的动态属性一次。
+      refresh(entry.position, positions)
+      if (entry.normal) {
+        refresh(entry.normal, geometry.normals)
+      }
+      if (entry.tangent) {
+        refresh(entry.tangent, geometry.tangents ?? computePbrTangents(geometry))
+      }
+      entry.version = dynamicVersion
     }
     attribute(0, 3, entry.position)
     if ((!depth || mask) && geometry.uvs) {
@@ -261,8 +288,11 @@ export function createLightResources(gl: WebGLRenderingContext) {
       bounds.release(source)
       const entry = buffers.get(source)
       if (entry) {
-        for (const handle of Object.values(entry)) {
-          gl.deleteBuffer(handle)
+        for (const key of streams) {
+          const handle = entry[key]
+          if (handle) {
+            gl.deleteBuffer(handle)
+          }
         }
         buffers.delete(source)
       }
@@ -281,7 +311,7 @@ export function createLightResources(gl: WebGLRenderingContext) {
     const model = new Float32Array(16)
     return {
       program,
-      draw(meshes: readonly PbrMesh[], view: Float32Array, shadow: boolean) {
+      draw(meshes: readonly PbrMesh[], view: Float32Array, shadow: boolean, attachment?: WebGLTexture) {
         gl.useProgram(program)
         gl.uniformMatrix4fv(u.uProjection, false, view)
         // 采样器默认指向单元 0。先解除上一次颜色通道的绑定，避免反馈环。
@@ -293,7 +323,7 @@ export function createLightResources(gl: WebGLRenderingContext) {
           }
           const mask = m.alphaMode === 'MASK'
           if (mask) {
-            bind(0, m.baseColorMap)
+            bind(0, m.baseColorMap, attachment)
           }
           gl.uniform2f(u.uMask, m.opacity ?? 1, mask ? m.alphaCutoff ?? 0.5 : 0)
           writeModel(model, mesh)
