@@ -15,11 +15,19 @@ export interface DepthPass {
   draw: (meshes: readonly PbrMesh[], view: Float32Array, shadow: boolean) => void
 }
 
+export interface VertexStreams {
+  upload: (data: Float32Array, target: number) => WebGLBuffer
+  attribute: (slot: number, size: number, handle?: WebGLBuffer) => void
+}
+
 export interface SkinBinding {
   attributes: readonly string[]
   vertex: string
   bind: (mesh: PbrMesh, program: WebGLProgram) => void
 }
+
+// 颜色、相机深度与投影共用属性槽；形变和骨骼只追加在这组固定槽之后。
+const baseAttributes = ['aPosition', 'aNormal', 'aUV', 'aTangent', 'aColor']
 
 export function link<T extends string>(gl: WebGLRenderingContext, vertex: string, fragment: string, names: T[], attributes?: readonly string[]): LightProgram<T> {
   const vs = compileShader(gl, gl.VERTEX_SHADER, vertex)
@@ -33,12 +41,10 @@ export function link<T extends string>(gl: WebGLRenderingContext, vertex: string
     }
     gl.attachShader(program, vs)
     gl.attachShader(program, fs)
-    gl.bindAttribLocation(program, 0, 'aPosition')
-    gl.bindAttribLocation(program, 1, 'aNormal')
-    gl.bindAttribLocation(program, 2, 'aUV')
-    gl.bindAttribLocation(program, 3, 'aTangent')
-    gl.bindAttribLocation(program, 4, 'aColor')
-    attributes?.forEach((name, i) => gl.bindAttribLocation(program!, i + 5, name))
+    const base = baseAttributes.length
+    for (let i = 0; i < base + (attributes?.length ?? 0); i++) {
+      gl.bindAttribLocation(program, i, i < base ? baseAttributes[i]! : attributes![i - base]!)
+    }
     gl.linkProgram(program)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       throw new Error(`Cannot link PBR shader: ${gl.getProgramInfoLog(program)}`)

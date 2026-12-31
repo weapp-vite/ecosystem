@@ -65,7 +65,7 @@ export function checkSpot(spot: PbrSpotLight) {
 }
 
 /** 平行光的正交包围盒或聚光灯的圆锥视锥，共用相机在极点处的朝向约定。 */
-export function writeShadowProjection(out: Float32Array, scene: Omit<PbrScene, 'environment'>, shadow = scene.shadow!) {
+export function writeShadowProjection(out: Float32Array, scene: Pick<PbrScene, 'directional' | 'spot' | 'shadow'>, shadow = scene.shadow!) {
   const spot = shadow.light === 'spot'
   const light = spot ? scene.spot : scene.directional
   if (!light) {

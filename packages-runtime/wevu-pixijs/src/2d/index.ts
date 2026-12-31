@@ -780,21 +780,41 @@ export function drawCanvasNode2D(context: CanvasRenderingContext2D, node: Node2D
     }
     else if (node instanceof Path2DNode) {
       const { fill, fillRule, stroke, lineWidth } = node
-      // 微信的原生路径缺少部分 DOM 类型成员，但可直接传给宿主的 Canvas 2D。
-      const path = node.path as Path2D
-      if (fill !== undefined) {
-        context.fillStyle = fill
-        if (fillRule === undefined) {
-          context.fill(path)
+      // Path2D 是不透明的宿主对象；可记录路径在当前上下文重放相同的命令。
+      const path = node.path as Path2D & { replay?: (ctx: CanvasRenderingContext2D) => void }
+      const replay = !!path.replay
+      try {
+        if (replay) {
+          context.beginPath()
+          path.replay!(context)
         }
-        else {
-          context.fill(path, fillRule)
+        if (fill !== undefined) {
+          context.fillStyle = fill
+          if (replay) {
+            context.fill(fillRule)
+          }
+          else if (fillRule === undefined) {
+            context.fill(path)
+          }
+          else {
+            context.fill(path, fillRule)
+          }
+        }
+        if (stroke !== undefined) {
+          context.strokeStyle = stroke
+          context.lineWidth = lineWidth ?? 1
+          if (replay) {
+            context.stroke()
+          }
+          else {
+            context.stroke(path)
+          }
         }
       }
-      if (stroke !== undefined) {
-        context.strokeStyle = stroke
-        context.lineWidth = lineWidth ?? 1
-        context.stroke(path)
+      finally {
+        if (replay) {
+          context.beginPath()
+        }
       }
     }
     else if (node[spritePaint]) {

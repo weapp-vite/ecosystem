@@ -4,6 +4,7 @@ import type { Filter2D } from './effectFilters'
 import type { FilterOptions2D } from './effectRegion'
 import type { Surface } from './effectSurface'
 import type { Image2D, Node2D, Renderer2D } from './index'
+import type { SceneFeature2D } from './sceneFeature'
 import type { World2D } from './sceneGeometry'
 import type { SceneQuad } from './sceneQueue'
 import type { SpriteRegion } from './spriteBatch'
@@ -14,7 +15,8 @@ import { createFilters } from './effectFilters'
 import { checkGL, createSurfaces } from './effectSurface'
 import { Container2D, drawCanvasNode2D, Rect2D, Sprite2D } from './index'
 import { displayOrder, watchOrder } from './order'
-import { Clip, composeWorld, projectQuad } from './sceneGeometry'
+import { SceneContent } from './sceneContent'
+import { Clip, composeWorld, projectPolygon, projectQuad } from './sceneGeometry'
 import { createSceneQueue } from './sceneQueue'
 import { batchCapacity, region } from './spriteBatch'
 import { shapeClip, spritePaint } from './spritePaint'
@@ -22,10 +24,19 @@ import { shapeClip, spritePaint } from './spritePaint'
 export interface WebGLRendererOptions2D extends SpritePipelineOptions {
   /** 借用已有树；销毁渲染器不会移除节点。 */
   stage?: Container2D
+  /** 按顺序选用第一个能处理节点的几何生成器，释放与重建由本场景管理。 */
+  features?: readonly SceneFeature2D[]
+  /** 源图、离屏层和滤镜中间目标的 RGBA8 总预算，单位字节。 */
+  maxTextureBytes?: number
   /** 所有离屏 2D 层合计的物理像素上限，默认 4 Mi 像素。设为零禁止离屏层。 */
   maxRasterPixels?: number
   /** 文字、路径、九宫格或自定义绘制需要独立的离屏 2D 画布。每次调用须返回新画布。 */
   createCanvas?: (width: number, height: number) => CanvasTarget
+}
+
+/** 可选的动态纹理源。像素被原位更新后递增版本，下次使用时只上传一次。 */
+export interface SceneImage2D extends Image2D {
+  readonly version?: number
 }
 
 export interface WebGLSceneStats2D {
@@ -37,6 +48,10 @@ export interface WebGLSceneStats2D {
   uploadedBytes: number
   bufferBytes: number
   textures: number
+  textureBytes: number
+  peakTextureBytes: number
+  uploads: number
+  rebuilt: number
   rasterized: number
   rasterPixels: number
   passes: number
@@ -46,18 +61,34 @@ export interface WebGLRenderer2D extends Renderer2D {
   /** 同一个统计对象原地更新。uploadedBytes 只计顶点写入，不含贴图和索引。 */
   readonly stats: Readonly<WebGLSceneStats2D>
   render: (filters?: readonly Filter2D[], options?: FilterOptions2D) => void
-  /** 缓存容器内部的绘制队列；变动其子节点属性后须调用 invalidate。容器自身的变换仍自动生效。 */
+  /** 缓存显示顺序与几何；子节点的可观察属性变化自动使相关内容失效。 */
   cache: (container: Container2D, enabled?: boolean) => void
   /** 使静态子树失效。可同时通知一张原位修改的源图需要更新。 */
   invalidate: (image?: Image2D) => void
+  /** 原生路径或自定义绘制内部发生不可观测变动时，仅重建指定节点。 */
+  markDirty: (node: Node2D) => void
+  /** 在内存告警时释放 GPU 资源与派生数据，下一帧保留原树重新绘制。 */
+  trim: () => void
   /** 为 mask 提供源图引用，仅当前渲染器可用，闲置 GPU 存储在下一次渲染时回收。 */
-  texture: (image: Image2D) => Texture2D
+  texture: (image: SceneImage2D) => Texture2D
   dispose: () => void
 }
 
 const identity: World2D = { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0, alpha: 1, blend: 'source-over', clip: undefined }
 
+interface Part extends SceneQuad {
+  image: Image2D
+  local: number[]
+}
+
+function visible(n: Node2D) {
+  return n.visible && n.alpha > 0 && !!n.scaleX && !!n.scaleY
+}
+
 class Entry implements World2D, SceneQuad {
+  content: SceneContent | undefined
+  hidden = false
+  parts: Part[] | undefined
   a = 1
   b = 0
   c = 0
@@ -97,10 +128,15 @@ class Entry implements World2D, SceneQuad {
 
   constructor(readonly node: Node2D) {}
 
+  same() {
+    const n = this.node
+    return this.tx === n.x && this.ty === n.y && this.sx === n.scaleX && this.sy === n.scaleY
+      && this.px === n.pivotX && this.py === n.pivotY && this.rotation === n.rotation && this.opacity === n.alpha && this.mode === n.blendMode
+  }
+
   update(parent: World2D, changed: boolean) {
     const n = this.node
-    if (!changed && this.parent === parent && this.tx === n.x && this.ty === n.y && this.sx === n.scaleX && this.sy === n.scaleY
-      && this.px === n.pivotX && this.py === n.pivotY && this.rotation === n.rotation && this.opacity === n.alpha && this.mode === n.blendMode) {
+    if (!changed && this.parent === parent && this.same()) {
       return false
     }
     this.parent = parent
@@ -120,7 +156,8 @@ class Entry implements World2D, SceneQuad {
 
 interface Page extends Surface {
   frame: number
-  source: Image2D
+  version?: number | undefined
+  source: SceneImage2D
   whole: SpriteRegion
 }
 
@@ -156,9 +193,15 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
   if (attrs?.alpha && !attrs.premultipliedAlpha) {
     throw new Error('WebGL scene requires a premultiplied canvas')
   }
+  const features = options.features ?? []
+  const maxBytes = options.maxTextureBytes ?? Infinity
+  if (maxBytes !== Infinity && (!Number.isSafeInteger(maxBytes) || maxBytes < 0)) {
+    throw new RangeError('Invalid texture budget')
+  }
+  const pending = new WeakSet<Node2D>()
   const nearest = options.scaleMode === 'nearest'
   const stage = options.stage ?? new Container2D()
-  const stats: WebGLSceneStats2D = { visited: 0, cached: 0, culled: 0, draws: 0, quads: 0, uploadedBytes: 0, bufferBytes: 0, textures: 0, rasterized: 0, rasterPixels: 0, passes: 0 }
+  const stats: WebGLSceneStats2D = { visited: 0, cached: 0, culled: 0, draws: 0, quads: 0, uploadedBytes: 0, bufferBytes: 0, textures: 0, textureBytes: 0, peakTextureBytes: 0, uploads: 0, rebuilt: 0, rasterized: 0, rasterPixels: 0, passes: 0 }
   const list: Entry[] = []
   const staticGroups = new WeakSet<Container2D>()
   const pages = new Map<Image2D, Page>()
@@ -168,6 +211,7 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
   let width = canvas.width
   let height = canvas.height
   let refresh = true
+  let refreshContent = true
   let next = 0
   let frame = 0
   let disposed = false
@@ -183,15 +227,10 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
     pages.clear()
     colors.clear()
     list.length = 0
-    refresh = true
+    stats.textureBytes = stats.textures = stats.bufferBytes = 0
+    refreshContent = refresh = true
   }
-  function dispose() {
-    if (disposed) {
-      return
-    }
-    disposed = true
-    activeContexts.delete(gl)
-    detach?.()
+  function trim() {
     if (queue) {
       gl.useProgram(null)
       gl.disableVertexAttribArray(0)
@@ -205,6 +244,34 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       queue.dispose()
     }
     reset()
+    if (!disposed) {
+      for (const feature of features) {
+        feature.reset?.()
+      }
+    }
+  }
+  function dispose() {
+    if (disposed) {
+      return
+    }
+    disposed = true
+    activeContexts.delete(gl)
+    detach?.()
+    trim()
+    for (const feature of features) {
+      feature.dispose?.()
+    }
+  }
+  function evict(needed: number) {
+    for (const p of pages.values()) {
+      if (p.texture && p.frame !== frame) {
+        surfaces.release(p)
+        needed -= p.width * p.height * 4
+        if (needed <= 0) {
+          break
+        }
+      }
+    }
   }
   function current() {
     if (disposed || lost || (!detach && gl.isContextLost?.())) {
@@ -214,7 +281,7 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       reset()
     }
     if (!queue) {
-      surfaces = createSurfaces(gl, nearest, !!options.allowReadback)
+      surfaces = createSurfaces(gl, nearest, !!options.allowReadback, maxBytes, evict)
       queue = createSceneQueue(gl, capacity, textures)
       gl.disable(gl.SCISSOR_TEST)
       gl.disable(gl.STENCIL_TEST)
@@ -243,11 +310,18 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
     return p
   }
   function upload(p: Page) {
-    if (!p.texture) {
-      surfaces.allocate(p)
+    if (p.frame === frame) {
+      return p
     }
-    else if (!p.ready) {
-      surfaces.upload(p)
+    if (!p.texture || !p.ready || p.version !== p.source.version) {
+      if (p.texture) {
+        surfaces.upload(p)
+      }
+      else {
+        surfaces.allocate(p)
+      }
+      p.version = p.source.version
+      stats.uploads++
     }
     p.frame = frame
     return p
@@ -311,9 +385,66 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
     entry.dirty = true
   }
 
-  function collect(node: Node2D, parent: World2D, changed: boolean) {
+  // 保留原节点身份及层级。缓存验证只扫平铺状态，不重新排序或生成未变几何。
+  function clean(end: number) {
+    for (let i = next; i < end; i++) {
+      const entry = list[i]!
+      if (entry.hidden === visible(entry.node) || pending.has(entry.node)) {
+        return false
+      }
+      if (!entry.hidden && (!entry.same() || entry.content?.check(entry.node))) {
+        return false
+      }
+    }
+    return true
+  }
+  function solid(color: string) {
+    let image = colors.get(color)
+    if (!image) {
+      image = rgba(color)
+      if (image) {
+        colors.set(color, image)
+      }
+    }
+    return image
+  }
+
+  let output: Part[] | undefined
+  let written = 0
+  function emit(source: Image2D | string, vertices: ArrayLike<number>, offset = 0, length = vertices.length - offset) {
+    const image = typeof source === 'string' ? solid(source) : source
+    if (!image || !output || !Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || length < 12 || length % 4 || offset < 0 || offset + length > vertices.length) {
+      throw new RangeError('Invalid scene polygon')
+    }
+    const part = output[written++] ??= { image, local: [], vertices: [], dirty: true, alpha: 1, blend: 'source-over', frame: -1, start: -1, slot: -1 }
+    part.image = image
+    part.local.length = length
+    for (let j = 0; j < length; j++) {
+      part.local[j] = vertices[offset + j]!
+    }
+  }
+  function rebuild(entry: Entry) {
+    output = entry.parts ?? []
+    try {
+      for (const feature of features) {
+        written = 0
+        if (feature.build(entry.node, emit)) {
+          output.length = written
+          entry.parts = output
+          stats.rebuilt++
+          return
+        }
+      }
+      entry.parts = undefined
+    }
+    finally {
+      output = undefined
+    }
+  }
+  function collect(node: Node2D, parent: World2D, changed: boolean, tracked = false) {
     stats.visited++
-    if (!node.visible || !(node.alpha > 0) || !node.scaleX || !node.scaleY) {
+    const hidden = !visible(node)
+    if (hidden && !tracked) {
       return
     }
     let entry = list[next]
@@ -322,11 +453,24 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       changed = true
     }
     next++
+    if (hidden) {
+      entry.hidden = true
+      entry.image = entry.source = entry.parts = entry.raster = undefined
+      entry.end = 0
+      return
+    }
+    const force = pending.delete(node) || refreshContent || entry.hidden
+    entry.hidden = false
     const wasRaster = !!entry.raster
-    changed = entry.update(parent, changed || wasRaster)
+    changed = entry.update(parent, changed || force)
+    let contentChanged = force
+    if (tracked) {
+      entry.content ??= new SceneContent()
+      contentChanged = entry.content.check(node, true) || force
+    }
     if (node instanceof Container2D && !node[shapeClip]) {
       const clip = node.clipRect
-      entry.image = entry.raster = entry.source = undefined
+      entry.image = entry.raster = entry.source = entry.parts = undefined
       if (clip) {
         if (!clip.width || !clip.height || !Number.isFinite((clip.x ?? 0) + (clip.y ?? 0) + clip.width + clip.height)) {
           entry.end = 0
@@ -344,7 +488,7 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
         changed = true
       }
       const revision = staticGroups.has(node) ? watchOrder(node) : -1
-      if (!changed && entry.end && revision !== -1 && revision === entry.revision) {
+      if (!changed && entry.end && revision !== -1 && revision === entry.revision && clean(entry.end)) {
         reservePixels(entry.rasterPixels)
         stats.cached += entry.end - next
         next = entry.end
@@ -352,29 +496,59 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       }
       const before = stats.rasterPixels
       for (const child of displayOrder(node)) {
-        collect(child, entry, changed)
+        collect(child, entry, changed, tracked || revision !== -1)
       }
       entry.rasterPixels = stats.rasterPixels - before
       entry.revision = revision
       entry.end = next
       return
     }
+    entry.end = 0
     let image: Image2D | undefined
     if (node instanceof Sprite2D && !node.slice && !node[spritePaint]) {
       image = node.image
     }
     else if (node instanceof Rect2D && !node.cornerRadius) {
-      image = colors.get(node.color)
-      if (!image) {
-        image = rgba(node.color)
-        if (image) {
-          colors.set(node.color, image)
-        }
-      }
+      image = solid(node.color)
     }
     if (!image) {
-      rasterize(entry, parent)
+      if (!tracked) {
+        entry.content ??= new SceneContent()
+        contentChanged = entry.content.check(node, true) || force
+      }
+      if (features.length && (contentChanged || (!entry.parts && !wasRaster))) {
+        rebuild(entry)
+        contentChanged = true
+      }
+      if (entry.parts) {
+        if (wasRaster) {
+          // 上次离屏层已经烘焙了父级变换和透明度，恢复实际的节点矩阵再投影。
+          changed = entry.update(parent, true)
+        }
+        entry.image = entry.raster = entry.source = entry.rect = undefined
+        if (changed || contentChanged || wasRaster) {
+          for (const part of entry.parts) {
+            part.alpha = entry.alpha
+            part.blend = entry.blend
+            part.dirty = true
+            projectPolygon(part.vertices, scratch, entry, part.local, width, height)
+          }
+        }
+      }
+      else if (!wasRaster || changed || contentChanged || !tracked) {
+        rasterize(entry, parent)
+      }
+      else {
+        reservePixels(canvas.width * canvas.height)
+      }
       return
+    }
+    if (entry.raster || entry.parts) {
+      entry.parts = undefined
+      if (!tracked) {
+        entry.content = undefined
+      }
+      changed = entry.update(parent, true)
     }
     const sprite = node instanceof Sprite2D ? node : undefined
     if (!(sourceImageWidth(image) > 0 && sourceImageHeight(image) > 0)) {
@@ -415,26 +589,19 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
     }
   }
 
-  function render(filters?: readonly Filter2D[], settings?: FilterOptions2D) {
+  function draw(filters?: readonly Filter2D[], settings?: FilterOptions2D) {
     const batch = current()
     frame++
     stats.visited = stats.cached = stats.rasterized = stats.rasterPixels = stats.culled = stats.passes = 0
+    stats.rebuilt = stats.uploads = 0
     const changed = refresh
     refresh = true
+    for (const feature of features) {
+      feature.begin?.()
+    }
     next = 0
     collect(stage, identity, changed)
     list.length = next
-    batch.begin()
-    for (const entry of list) {
-      if (!entry.image) {
-        continue
-      }
-      if (entry.vertices.length < 12) {
-        stats.culled++
-        continue
-      }
-      batch.push(entry, upload(entry.source!))
-    }
     const filtered = !!filters?.length
     if (input && (!filtered || canvas.width !== input.width || canvas.height !== input.height)) {
       surfaces.release(input)
@@ -445,6 +612,25 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
     }
     surfaces.begin()
     try {
+      batch.begin()
+      for (const entry of list) {
+        if (entry.parts) {
+          for (const part of entry.parts) {
+            if (part.vertices.length < 12) {
+              stats.culled++
+              continue
+            }
+            batch.push(part, upload(page(part.image)))
+          }
+        }
+        else if (entry.image) {
+          if (entry.vertices.length < 12) {
+            stats.culled++
+            continue
+          }
+          batch.push(entry, upload(entry.source!))
+        }
+      }
       surfaces.bind(input)
       stats.uploadedBytes = batch.submit(width, height, filtered)
       stats.bufferBytes = batch.bufferBytes
@@ -472,7 +658,9 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       }
     }
     stats.textures = pages.size
-    refresh = false
+    stats.textureBytes = surfaces.bytes
+    stats.peakTextureBytes = Math.max(stats.peakTextureBytes, surfaces.peak)
+    refresh = refreshContent = false
   }
 
   activeContexts.add(gl)
@@ -493,8 +681,21 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
   return {
     stage,
     stats,
-    render,
+    render(filters, settings) {
+      try {
+        draw(filters, settings)
+      }
+      catch (error) {
+        // 队列或图集可能只完成了一半，不能在下一帧命中这些内容。
+        trim()
+        throw error
+      }
+    },
     dispose,
+    trim,
+    markDirty(node) {
+      pending.add(node)
+    },
     resize(w, h, pixelRatio) {
       current()
       resizeCanvas(canvas, w, h, pixelRatio)
@@ -516,7 +717,7 @@ export function createWebGLRenderer2D(canvas: CanvasTarget, options: WebGLRender
       if (source) {
         source.ready = false
       }
-      refresh = true
+      refreshContent = refresh = true
     },
     texture(image) {
       const handle: Texture2D = { kind: 'image', width: sourceImageWidth(image), height: sourceImageHeight(image) }

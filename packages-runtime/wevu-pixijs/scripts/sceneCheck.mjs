@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 export async function verifyScenePipeline(page) {
   const result = await page.evaluate(async () => {
-    const { createWebGLRenderer2D, createShaderFilter2D } = await import('/effects.mjs')
+    const { createWebGLRenderer2D, createShaderFilter2D, createVectorFeature2D } = await import('/effects.mjs')
     const { Container2D } = await import('/2d.mjs')
     const stage = new Container2D()
     const canvas = document.createElement('canvas')
@@ -104,10 +104,87 @@ export async function verifyScenePipeline(page) {
     again.render()
     const restored = pixel(10, 10)
     again.dispose()
-    return { attached, behind, overBudget, erased, reclaimed, first, inside, outside, match, frozen, updated, filtered, half, sorted, retired, pages, range, glyph, stable, restored, error: gl.getError() }
+
+    const small = createWebGLRenderer2D(canvas, { maxTextureBytes: 4 })
+    const parent = small.stage.group()
+    const child = parent.group({ x: 4, clipRect: { width: 8, height: 12 } })
+    const live = { ...image, version: 0 }
+    const badge = child.sprite(live, { width: 12, height: 12 })
+    const alt = parent.rect({ x: 16, width: 12, height: 12, color: '#f00', visible: false })
+    small.cache(parent)
+    small.render()
+    const green = pixel(4, 2)
+    live.pixels.set([0, 0, 255, 255])
+    live.version++
+    small.render()
+    const changedPixel = [pixel(4, 2), small.stats.uploads, small.stats.uploadedBytes]
+    child.clipRect.width = 12
+    badge.x = 7
+    small.render()
+    const moved = [pixel(4, 2), pixel(7, 2)]
+    badge.visible = false
+    alt.visible = true
+    small.render()
+    const switched = [pixel(10, 2), small.stats.textureBytes, small.stats.peakTextureBytes]
+    badge.visible = true
+    let rejected = false
+    try {
+      small.render()
+    }
+    catch (error) {
+      rejected = error instanceof RangeError && /texture budget/.test(error.message)
+    }
+    alt.visible = false
+    small.render()
+    small.trim()
+    const empty = [small.stats.bufferBytes, small.stats.textureBytes]
+    small.render()
+    const repainted = pixel(7, 2)
+    small.dispose()
+
+    const createCanvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height })
+    const mixed = createWebGLRenderer2D(canvas, { createCanvas, features: [createVectorFeature2D()] })
+    const sheet = mixed.stage.group({ x: 12, y: 10, alpha: 0.5 })
+    const button = sheet.rect({ width: 24, height: 24, cornerRadius: 6, color: 'red' })
+    mixed.cache(sheet)
+    mixed.render()
+    const canvasRed = pixel(11, 10)
+    button.color = '#f00'
+    mixed.render()
+    const restoredPose = [pixel(11, 10), pixel(2, 2), mixed.stats.rasterPixels]
+    mixed.dispose()
+
+    const fallback = createWebGLRenderer2D(canvas, { createCanvas })
+    const bitmap = createCanvas(8, 8)
+    const paint = bitmap.getContext('2d')
+    bitmap.version = 1
+    paint.fillStyle = 'red'
+    paint.fillRect(0, 0, 8, 8)
+    fallback.stage.sprite(bitmap, { width: 30, height: 30, slice: { left: 2, top: 2, right: 2, bottom: 2 } })
+    fallback.cache(fallback.stage)
+    fallback.render()
+    const initialImage = pixel(6, 6)
+    paint.fillStyle = 'blue'
+    paint.fillRect(0, 0, 8, 8)
+    bitmap.version++
+    fallback.render()
+    const nextImage = pixel(6, 6)
+    fallback.dispose()
+    return { canvasRed, restoredPose, initialImage, nextImage, green, changedPixel, moved, switched, rejected, empty, repainted, attached, behind, overBudget, erased, reclaimed, first, inside, outside, match, frozen, updated, filtered, half, sorted, retired, pages, range, glyph, stable, restored, error: gl.getError() }
   })
   const blue = [0, 0, 255, 255]
   const red = [255, 0, 0, 255]
+  assert.ok(Math.abs(result.canvasRed[0] - 128) <= 1)
+  assert.ok(Math.abs(result.restoredPose[0][0] - result.canvasRed[0]) <= 1)
+  assert.deepEqual(result.restoredPose.slice(1), [[0, 0, 0, 0], 0])
+  assert.deepEqual([result.initialImage, result.nextImage], [red, blue])
+  assert.deepEqual(result.green, [0, 255, 0, 255])
+  assert.deepEqual(result.changedPixel, [blue, 1, 0])
+  assert.deepEqual(result.moved, [[0, 0, 0, 0], blue])
+  assert.deepEqual(result.switched, [red, 4, 4])
+  assert.equal(result.rejected, true)
+  assert.deepEqual(result.empty, [0, 0])
+  assert.deepEqual(result.repainted, blue)
   assert.equal(result.first.draws, 1)
   assert.equal(result.first.culled, 1)
   assert.equal(result.frozen.cached, 2)

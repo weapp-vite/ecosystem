@@ -1,7 +1,7 @@
 import type { XYZ } from '../../3d/rotationTypes'
 import type { ParticleOptions3D, ParticleSimulation3D } from './step'
 import { add, difference, dot, set } from '../../3d/rigidMath'
-import { buffers, particles } from './step'
+import { buffers, particles, standalone } from './step'
 
 export interface FluidOptions3D extends ParticleOptions3D {
   /** 邻域半径 h，也是空间网格的格宽。 */
@@ -74,20 +74,19 @@ function spatialGrid(positions: XYZ[], h: number) {
   return { rebuild, pairs }
 }
 
-/** 等质量粒子的弱可压缩水体。成对累加压力和黏性冲量，每步位移最多 0.4h。 */
-export function createFluid3D(options: FluidOptions3D): Fluid3D {
+export function fluid(options: FluidOptions3D, dt: number) {
   const { smoothingRadius: h, restDensity = 1.25, stiffness = 600, viscosity = 6 } = options
   if (!(h > 0 && h * h > 0 && restDensity >= 1 && stiffness >= 0 && viscosity >= 0 && Number.isFinite(h * h + restDensity + stiffness + viscosity))) {
     throw new RangeError('Invalid fluid parameters')
   }
-  const { positions, velocities, run } = particles(options)
+  const { positions, velocities, run } = particles(options, dt)
   const count = positions.length
   const grid = spatialGrid(positions, h)
   const densities = new Float64Array(count)
   const pressures = new Float64Array(count)
   const forces = buffers(count)
   const relative: XYZ = [0, 0, 0]
-  const diffusion = Math.min(viscosity, 30)
+  const diffusion = Math.min(viscosity, 0.5 / dt)
 
   function contribute(i: number, j: number, _delta: XYZ, _distance: number, weight: number) {
     densities[i] = densities[i]! + weight * weight
@@ -118,7 +117,7 @@ export function createFluid3D(options: FluidOptions3D): Fluid3D {
     add(forces[i]!, relative, drag)
     add(forces[j]!, relative, -drag)
   }
-  function accelerate(dt: number) {
+  function accelerate() {
     for (let i = 0; i < count; i++) {
       forces[i]!.fill(0)
     }
@@ -127,5 +126,10 @@ export function createFluid3D(options: FluidOptions3D): Fluid3D {
       add(velocities[i]!, forces[i]!, dt)
     }
   }
-  return { ...run({ accelerate, refresh, maxSpeed: 0.4 * h * 60 }), densities, pressures }
+  return run({ accelerate, refresh, maxSpeed: 0.4 * h / dt }, { densities, pressures })
+}
+
+/** 等质量粒子的弱可压缩水体。成对累加压力和黏性冲量，每步位移最多 0.4h。 */
+export function createFluid3D(options: FluidOptions3D): Fluid3D {
+  return standalone(fluid(options, 1 / 60))
 }

@@ -2,10 +2,13 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import process from 'node:process'
 import { chromium } from 'playwright'
+import { verifyAdvanced } from './advancedCheck.mjs'
 import { verifyDataUrlCapture, verifyOffscreenCapture, verifyWebGLDataUrlCapture } from './canvasCaptureCheck.mjs'
+import { verifyComposite } from './compositeCheck.mjs'
 import { verifyContextRecovery } from './contextRecoveryCheck.mjs'
 import { verifyBoundedImageCache, verifyDecodedImageBudget, verifyDownloadedArtwork, verifySharedTextRead } from './downloadCheck.mjs'
 import { verifyEffects } from './effectsCheck.mjs'
+import { verifyGlyphAtlas } from './glyphAtlasCheck.mjs'
 import { verifyAtlasResolution, verifyBlendModes, verifyGameLayout, verifyLayerOrder, verifyPivot, verifyRoundedRects, verifySlicedSprites } from './layoutCheck.mjs'
 import { verifyGpuSkin, verifyMaterials } from './materialCheck.mjs'
 import { verifyGltfAlpha, verifyMeshAlpha, verifySteppedMotion, verifyTransparentSort } from './meshAlphaCheck.mjs'
@@ -18,6 +21,7 @@ import { verifySpriteBatch } from './spriteBatchCheck.mjs'
 import { verifyStudio } from './studioCheck.mjs'
 import { verifyTextNodes } from './textCheck.mjs'
 import { verifyDynamicTexture, verifyLinkedAtlas, verifyMeshTextures, verifyPlane, verifyPlaneAtlas } from './textureCheck.mjs'
+import { verifyVectorScene } from './vectorCheck.mjs'
 
 const fixtures = new Map([['/', '<main><canvas id="flat"></canvas><canvas id="space"></canvas></main>']])
 const dist = new URL('../dist/', import.meta.url)
@@ -326,6 +330,11 @@ try {
   await verifySpriteBatch(page)
   await verifyEffects(page)
   await verifyScenePipeline(page)
+  await verifyVectorScene(page)
+  await verifyGlyphAtlas(page)
+  await verifyComposite(page)
+  await verifyAdvanced(page)
+  console.log('WebGL scene: dirty layers, vectors, glyph atlas, compositing and skinned PBR passed')
   await verifyStudio(page)
   await verifyParticles(page)
   await verifySlicedSprites(page)

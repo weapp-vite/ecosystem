@@ -18,6 +18,7 @@ const budgets = [
   ['mesh3D', 20_000, `export { createMeshRenderer3D } from '@wevu/pixijs/3d'`],
   ['lit3D', 33_500, `export { createRenderer3D, createLitMaterial3D, createMaterial3D, createShader3D } from '@wevu/pixijs/3d'`],
   ['webglStage', 48_000, `export { createWebGLRenderer2D, createShaderFilter2D } from '@wevu/pixijs/effects'`],
+  ['webglFeatures', 70_000, `export { createWebGLRenderer2D, createGlyphAtlas2D, createVectorFeature2D, createVectorPath2D, createMaskFilter2D, createBlendFilter2D } from '@wevu/pixijs/effects'`],
   ['pbrCharacter', 68_000, `export { loadGltfPbrCharacter, createAdvancedPbrRenderer } from '@wevu/pixijs/gltf'`],
   ['geometryLod', 15_000, `export { createGeometryLod, simplifyPbrGeometry } from '@wevu/pixijs/gltf'`],
   ['spriteEffects', 21_000, `export { createSpritePipeline2D } from '@wevu/pixijs/effects'`],

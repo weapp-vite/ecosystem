@@ -1,4 +1,4 @@
-import type { RigidWorldOptions3D, Sweep } from './rigidWorld'
+import type { Coupling3D, RigidWorldOptions3D, Sweep } from './rigidWorld'
 import type { Contact, Rotating, RotatingBody3D, RotatingBodyOptions3D, XYZ } from './rotationTypes'
 import type { SleepOptions3D } from './sleep3D'
 import { createAngularSolver } from './angular'
@@ -17,6 +17,7 @@ export type RotatingWorldOptions3D = RigidWorldOptions3D & {
 }
 
 export interface JointHooks {
+  coupling?: Coupling3D
   solve?: (dt: number, pass: number) => boolean
   disabled: (a: Rotating, b: Rotating) => boolean
   moved?: (body: Rotating) => void
@@ -72,7 +73,7 @@ export function rotatingWorld(options: RotatingWorldOptions3D, constraints?: Joi
     solver.orient(b)
     return b
   }
-  const { world, member, bodies, members } = makeWorld<RotatingBody3D, Rotating, RotatingBodyOptions3D>(
+  const { world, member, bodies, members, resetStats } = makeWorld<RotatingBody3D, Rotating, RotatingBodyOptions3D>(
     sleep ? { ...options, iterations: options.iterations ?? 16 } : options,
     create,
     (a, b) => constraints?.disabled(a, b) ? -1 : detect(a, b, hit),
@@ -86,6 +87,7 @@ export function rotatingWorld(options: RotatingWorldOptions3D, constraints?: Joi
     sleep ? sleep.finish : undefined,
     constraints && ((dt, pass) => constraints.solve!(dt, pass)),
     sweep,
+    constraints?.coupling,
   )
   function wake(b: Rotating) {
     if (!sleep) {
@@ -178,7 +180,7 @@ export function rotatingWorld(options: RotatingWorldOptions3D, constraints?: Joi
       sleep.connect(a, b, bodies)
     }
   }
-  return { api, member, connect, solver }
+  return { api, member, connect, solver, create, detect, hit, resetStats }
 }
 
 /** 启用旋转的离散刚体世界。角速度、冲量和施力点均为世界坐标。 */

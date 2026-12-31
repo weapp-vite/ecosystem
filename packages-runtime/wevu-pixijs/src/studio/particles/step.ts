@@ -48,7 +48,33 @@ interface Solver {
   maxSpeed?: number
 }
 
-export function particles(options: ParticleOptions3D, pinned?: readonly number[]) {
+export interface ParticleState<T extends object = object> {
+  view: T & Omit<ParticleSimulation3D, keyof FixedStep>
+  positions: XYZ[]
+  velocities: XYZ[]
+  weights: Uint8Array
+  step: () => void
+  reset: () => void
+  refresh?: () => void
+  limit?: (index: number) => void
+}
+
+/** 独立运行时才创建时钟，耦合世界直接调度同一个粒子求解器。 */
+export function standalone<T extends object>(state: ParticleState<T>) {
+  const clock = createFixedStep(() => {
+    state.step()
+    state.refresh?.()
+  })
+  return Object.assign(state.view, {
+    advance: clock.advance,
+    reset() {
+      clock.reset()
+      state.reset()
+    },
+  })
+}
+
+export function particles(options: ParticleOptions3D, dt: number, pinned?: readonly number[]) {
   const { restitution = 0, damping = 0.2 } = options
   const count = options.positions.length
   if (!count || !(restitution >= 0 && restitution <= 1 && damping >= 0 && Number.isFinite(damping))) {
@@ -88,11 +114,11 @@ export function particles(options: ParticleOptions3D, pinned?: readonly number[]
     }
   }
 
-  function run({ accelerate, project, iterations = 1, refresh, maxSpeed = Infinity }: Solver): ParticleSimulation3D {
+  function run<T extends object>({ accelerate, project, iterations = 1, refresh, maxSpeed = Infinity }: Solver, fields: T): ParticleState<T> {
     const previous = project && buffers(count)
-    const drag = Math.exp(-damping / 60)
+    const drag = Math.exp(-damping * dt)
     const limit2 = maxSpeed * maxSpeed
-    const clock = createFixedStep((dt) => {
+    function step() {
       accelerate?.(dt)
       for (let i = 0; i < count; i++) {
         if (!weights[i]) {
@@ -142,16 +168,33 @@ export function particles(options: ParticleOptions3D, pinned?: readonly number[]
           }
         }
       }
-      refresh?.()
-    })
+    }
+    // 刚体可能在预测之后再次把粒子推到边界外；只修正涉碰粒子，不重建约束速度。
+    function limit(index: number) {
+      const p = positions[index]!
+      const v = velocities[index]!
+      for (let k = 0; k < 3; k++) {
+        const lo = min![k]!
+        const hi = max![k]!
+        p[k] = Math.max(lo, Math.min(hi, p[k]!))
+        if (lo === hi) {
+          v[k] = 0
+        }
+        else if ((p[k] === lo && v[k]! < 0) || (p[k] === hi && v[k]! > 0)) {
+          v[k] = -v[k]! * restitution
+        }
+      }
+    }
     refresh?.()
     return {
+      view: Object.assign(fields, { positions, velocities, impulse }),
       positions,
       velocities,
-      impulse,
-      advance: clock.advance,
+      weights,
+      step,
+      refresh,
+      limit: min && limit,
       reset() {
-        clock.reset()
         for (let i = 0; i < count; i++) {
           vector(rest[i]!, positions[i]!)
           velocities[i]!.fill(0)

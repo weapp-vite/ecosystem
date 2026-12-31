@@ -1,3 +1,4 @@
+import type { Coupling3D } from './rigidWorld'
 import type { JointHooks, RotatingWorldOptions3D } from './rotatingWorld'
 import type { Rotating, RotatingBody3D, XYZ } from './rotationTypes'
 import { tensor, updateVelocity } from './angular'
@@ -67,14 +68,15 @@ function nonnegative(value: number) {
   return value
 }
 
-/** 关节世界复用旋转刚体的碰撞、固定步长和休眠组。 */
-export function createJointWorld3D(options: RotatingWorldOptions3D = {}) {
+export function jointWorld(options: RotatingWorldOptions3D, coupling?: Coupling3D) {
   const joints: Joint[] = []
   const filters = new Map<Rotating, Map<Rotating, number>>()
   const hooks: JointHooks = {
+    coupling,
     disabled: (a, b) => !!(filters.get(a)?.has(b) || filters.get(b)?.has(a)),
   }
-  const { api, member, solver, connect } = rotatingWorld({ ...options, iterations: options.iterations ?? (options.sleep ? 16 : 10) }, hooks)
+  const state = rotatingWorld({ ...options, iterations: options.iterations ?? (options.sleep ? 16 : 10) }, hooks)
+  const { api, member, solver, connect } = state
   const ra = zero()
   const rb = zero()
   const delta = zero()
@@ -193,7 +195,7 @@ export function createJointWorld3D(options: RotatingWorldOptions3D = {}) {
   }
 
   hooks.solve = (dt, pass) => {
-    let active = false
+    let active = !!coupling && coupling.solve(pass)
     for (let i = 0; i < joints.length; i++) {
       const j = joints[i]!
       const { a, b, type, length } = j
@@ -248,7 +250,7 @@ export function createJointWorld3D(options: RotatingWorldOptions3D = {}) {
     joints.splice(i, 1)
     notify(j)
   }
-  return {
+  const world = {
     ...api,
     get size() { return api.size },
     get jointCount() { return joints.length },
@@ -304,4 +306,10 @@ export function createJointWorld3D(options: RotatingWorldOptions3D = {}) {
       api.clear()
     },
   }
+  return { world, state }
+}
+
+/** 关节世界复用旋转刚体的碰撞、固定步长和休眠组。 */
+export function createJointWorld3D(options: RotatingWorldOptions3D = {}) {
+  return jointWorld(options).world
 }

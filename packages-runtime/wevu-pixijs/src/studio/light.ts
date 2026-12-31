@@ -74,6 +74,12 @@ export interface PbrMaterial {
   clearcoat?: number
   /** 涂层自身的感知粗糙度，范围 0–1，默认 0。 */
   clearcoatRoughness?: number
+  /** 线性 R 和 G 分别乘以涂层强度和粗糙度，可使用同一张贴图。 */
+  clearcoatMap?: PbrMap
+  clearcoatRoughnessMap?: PbrMap
+  /** 涂层独立的切线空间法线；缩放仅作用于 XY，默认 1。 */
+  clearcoatNormalMap?: PbrMap
+  clearcoatNormalScale?: number
 }
 
 /** 高级 PBR 的网格局部蒙皮。每顶点四个骨骼索引和非负权重，可追加第二组；属性更新后须释放几何缓存。 */
@@ -86,11 +92,24 @@ export interface PbrSkin {
   matrices: Float32Array
 }
 
+/** 与原始顶点一一对应的局部 XYZ 增量，至少提供一种属性。 */
+export interface PbrMorphTarget {
+  positions?: Float32Array
+  normals?: Float32Array
+}
+
+/** 目标为静态属性，更新后须释放几何缓存。权重可原地修改，不归一化，先形变再蒙皮。 */
+export interface PbrMorph {
+  targets: readonly PbrMorphTarget[]
+  weights: number[] | Float32Array
+}
+
 /** 变换可原地修改，欧拉角为弧度。缩放不得为零。 */
 export interface PbrMesh extends Pick<Mesh3D, 'position' | 'rotation' | 'scale'> {
   geometry: PbrGeometry
   material: PbrMaterial
   skin?: PbrSkin
+  morph?: PbrMorph
   castShadow?: boolean
   receiveShadow?: boolean
 }
@@ -122,6 +141,11 @@ export type PbrShadow = { bias?: number, filter?: 'hard' | 'pcf' } & (
   | { light: 'spot', near?: number, far?: number }
 )
 
+/** 高级 PBR 的附加灯，每盏可独立投影。提供位置与锥角时为聚光灯。 */
+export type PbrExtraLight
+  = | (PbrDirectionalLight & { position?: never, shadow?: Extract<PbrShadow, { light: 'directional' }> })
+    | (PbrSpotLight & { shadow?: Extract<PbrShadow, { light: 'spot' }> })
+
 export interface PbrScene {
   meshes: readonly PbrMesh[]
   /** 垂直视角 60°，近远平面为 0.1 和 1000。 */
@@ -132,6 +156,8 @@ export interface PbrScene {
   shadow?: PbrShadow
   /** 高级 PBR 可同时为平行光和聚光灯投影；每灯至多一项，与 shadow 互斥。 */
   shadows?: readonly PbrShadow[]
+  /** 不计入主灯的 shadows；超出渲染器 extraLightLimit 时拒绝整帧。 */
+  extraLights?: readonly PbrExtraLight[]
   /** 清屏色用显示空间 RGB，范围 0 到 1。 */
   background?: PbrVector
 }

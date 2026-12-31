@@ -17,9 +17,9 @@ interface MaterialSpec extends GltfMaterial {
     KHR_materials_clearcoat?: {
       clearcoatFactor?: number
       clearcoatRoughnessFactor?: number
-      clearcoatTexture?: unknown
-      clearcoatRoughnessTexture?: unknown
-      clearcoatNormalTexture?: unknown
+      clearcoatTexture?: GltfMaterial['emissiveTexture']
+      clearcoatRoughnessTexture?: GltfMaterial['emissiveTexture']
+      clearcoatNormalTexture?: GltfMaterial['normalTexture']
     }
   }
 }
@@ -68,8 +68,8 @@ function vertexColors(input: GltfInput, index: number | undefined, vertices: num
 }
 
 // glTF 缺失 NORMAL 时使用面法线，不在折痕两侧共享顶点。
-function flatNormals(p: Float32Array) {
-  const normals = new Float32Array(p.length)
+// 整个三角形先读后写，因此形变目标可用同一个缓冲存放临时坐标与最终法线。
+export function flatNormals(p: Float32Array, normals: Float32Array = new Float32Array(p.length)) {
   for (let i = 0; i < p.length; i += 9) {
     const ax = p[i + 3]! - p[i]!
     const ay = p[i + 4]! - p[i + 1]!
@@ -273,11 +273,20 @@ export async function readPbrScene(
       check(coat && typeof coat === 'object' && !Array.isArray(coat), 'PBR clearcoat')
       const { clearcoatFactor = 0, clearcoatRoughnessFactor = 0 } = coat
       check(factor(clearcoatFactor) && factor(clearcoatRoughnessFactor), 'PBR clearcoat factors')
-      if (doc.extensionsRequired?.includes(clearcoatExtension)) {
-        check(coat.clearcoatTexture === undefined && coat.clearcoatRoughnessTexture === undefined && coat.clearcoatNormalTexture === undefined, 'PBR clearcoat texture')
-      }
       result.clearcoat = clearcoatFactor
       result.clearcoatRoughness = clearcoatRoughnessFactor
+      if (coat.clearcoatTexture !== undefined) {
+        result.clearcoatMap = await texture(coat.clearcoatTexture)
+      }
+      if (coat.clearcoatRoughnessTexture !== undefined) {
+        result.clearcoatRoughnessMap = await texture(coat.clearcoatRoughnessTexture)
+      }
+      if (coat.clearcoatNormalTexture !== undefined) {
+        const { scale = 1 } = coat.clearcoatNormalTexture ?? {}
+        check(Number.isFinite(scale), 'clearcoat normal scale')
+        result.clearcoatNormalScale = scale
+        result.clearcoatNormalMap = await texture(coat.clearcoatNormalTexture)
+      }
     }
     if (alphaMode !== 'OPAQUE') {
       result.alphaMode = alphaMode
@@ -334,7 +343,8 @@ export async function readPbrScene(
         parts.set(key + i, shape)
       }
       const mat = materials.get(spec.material) ?? await material(spec.material)
-      check(shape.uvs || !(mat.normalMap || mat.baseColorMap || mat.metallicRoughnessMap || mat.emissiveMap || mat.occlusionMap), 'PBR UVs')
+      check(shape.uvs || !(mat.normalMap || mat.baseColorMap || mat.metallicRoughnessMap || mat.emissiveMap || mat.occlusionMap
+        || mat.clearcoatMap || mat.clearcoatRoughnessMap || mat.clearcoatNormalMap), 'PBR UVs')
       const part = createPbrMesh(shape, mat)
       part.position[0] = m[12]!
       part.position[1] = m[13]!

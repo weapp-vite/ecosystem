@@ -319,7 +319,7 @@ describe('glTF metallic-roughness scene', () => {
     expect(scene.meshes[2]!.material.baseColorMap).toBe(scene.meshes[1]!.material.baseColorMap)
   })
 
-  it('reads scalar clearcoat and rejects required texture channels instead of treating them as constants', async () => {
+  it('loads required clearcoat channels with shared sampler views and independent normal scale', async () => {
     const { gltf, options } = fixture()
     function load(coat: unknown, required = true) {
       return loadGltfPbrScene({
@@ -333,8 +333,20 @@ describe('glTF metallic-roughness scene', () => {
     const factors = { clearcoatFactor: 0.9, clearcoatRoughnessFactor: 0.15 }
     const optional = await load({ ...factors, clearcoatTexture: { index: 0 } }, false)
     expect(optional.meshes[0]!.material).toMatchObject({ clearcoat: 0.9, clearcoatRoughness: 0.15 })
+    const mapped = await load({
+      ...factors,
+      clearcoatTexture: { index: 0 },
+      clearcoatRoughnessTexture: { index: 1 },
+      clearcoatNormalTexture: { index: 2, scale: 0.3 },
+    })
+    const material = mapped.meshes[0]!.material
+    expect(material.clearcoatMap).toMatchObject({ pixels: new Uint8Array([11, 240, 222, 255]) })
+    expect(material.clearcoatRoughnessMap).toMatchObject({ pixels: new Uint8Array([11, 168, 222, 255]) })
+    expect(material.clearcoatNormalMap).toBe(material.clearcoatRoughnessMap)
+    expect(material.clearcoatNormalScale).toBe(0.3)
+    await expect(load({ clearcoatNormalTexture: { index: 2, scale: NaN } })).rejects.toThrow(/clearcoat normal scale/)
     for (const name of ['clearcoatTexture', 'clearcoatRoughnessTexture', 'clearcoatNormalTexture']) {
-      await expect(load({ ...factors, [name]: { index: 0 } })).rejects.toThrow(/clearcoat texture/)
+      await expect(load({ ...factors, [name]: { index: 0, texCoord: 1 } })).rejects.toThrow(/coordinates/)
     }
     for (const invalid of [null, { clearcoatFactor: -1 }, { clearcoatRoughnessFactor: 1.01 }, { clearcoatRoughnessFactor: null }]) {
       await expect(load(invalid)).rejects.toThrow(/clearcoat/)

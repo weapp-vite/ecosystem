@@ -6,6 +6,8 @@ import { resolveSphere3D } from './collision'
 type XYZ = [number, number, number]
 type Vec = Readonly<XYZ>
 
+const finite = Number.isFinite
+
 export type RigidBodyOptions3D = {
   position: Vec
   velocity?: Vec
@@ -42,7 +44,7 @@ export interface RigidWorldOptions3D extends FixedStepOptions {
 }
 
 export function vector(v: Vec, out: XYZ = [0, 0, 0]): XYZ {
-  if (v.length !== 3 || !v.every(Number.isFinite)) {
+  if (v.length !== 3 || !v.every(finite)) {
     throw new RangeError('Expected a finite 3D vector')
   }
   out[0] = v[0]
@@ -55,7 +57,7 @@ export function body(options: RigidBodyOptions3D): Body {
   const { mass = 1, restitution = 0, friction = 0.3, radius = 0, halfSize: dimensions, velocity: initial } = options
   const inverse = mass === 0 ? 0 : 1 / mass
   const halfSize = vector(dimensions ?? [radius, radius, radius])
-  if (!halfSize.every(n => n > 0) || (options.halfSize && options.radius !== undefined) || !Number.isFinite(mass) || mass < 0 || !Number.isFinite(inverse) || !(restitution >= 0 && restitution <= 1) || !Number.isFinite(friction) || friction < 0) {
+  if (!halfSize.every(n => n > 0) || (dimensions && options.radius !== undefined) || !finite(mass) || mass < 0 || !finite(inverse) || !(restitution >= 0 && restitution <= 1) || !finite(friction) || friction < 0) {
     throw new RangeError('Invalid 3D body')
   }
   const velocity: XYZ = initial == null ? [0, 0, 0] : vector(initial)
@@ -133,6 +135,13 @@ function solve(a: Body, b: Body, hit: SphereHit3D, depth: number) {
 
 export type Sweep<B> = (bodies: B[], axis: number, margin: number, visit: (a: B, b: B) => boolean) => void
 
+/** 与刚体共享同一子步；即使全部刚体休眠，外部约束也可能将其唤醒。 */
+export interface Coupling3D {
+  begin: () => boolean
+  solve: (pass: number) => boolean
+  finish: () => void
+}
+
 function scan<B extends Body>(bodies: B[], axis: number, margin: number, visit: (a: B, b: B) => boolean) {
   for (let i = 0; i < bodies.length; i++) {
     const a = bodies[i]!
@@ -157,6 +166,7 @@ export function makeWorld<P extends RigidBody3D, B extends Body & P, O extends R
   finish?: (bodies: B[], dt: number) => void,
   constrain?: (dt: number, pass: number) => boolean,
   sweep: Sweep<B> = scan,
+  coupling?: Coupling3D,
 ) {
   const { gravity: acceleration, iterations = 4 } = options
   const gravity: XYZ = acceleration == null ? [0, 0, 0] : vector(acceleration)
@@ -237,7 +247,7 @@ export function makeWorld<P extends RigidBody3D, B extends Body & P, O extends R
   }
   const clock = createFixedStep((dt) => {
     stats.steps++
-    let active = false
+    let active = coupling && coupling.begin()
     for (let i = 0; i < bodies.length; i++) {
       const b = bodies[i]!
       if (b.inverse && !b.sleeping) {
@@ -263,8 +273,12 @@ export function makeWorld<P extends RigidBody3D, B extends Body & P, O extends R
         break
       }
     }
+    coupling?.finish()
     finish?.(bodies, dt)
   }, options)
+  function resetStats() {
+    stats.steps = stats.candidatePairs = stats.contacts = 0
+  }
   const world = {
     get size() {
       return bodies.length
@@ -293,7 +307,7 @@ export function makeWorld<P extends RigidBody3D, B extends Body & P, O extends R
       members.clear()
       bodies.length = 0
       clock.reset()
-      stats.steps = stats.candidatePairs = stats.contacts = 0
+      resetStats()
     },
     move(value: P, position: Vec) {
       vector(position, member(value, true).position)
@@ -310,7 +324,7 @@ export function makeWorld<P extends RigidBody3D, B extends Body & P, O extends R
     /** 包围盒候选查询，包含边界相切。 */
     query(low: Vec, high: Vec, out: P[] = []) {
       for (let k = 0; k < 3; k++) {
-        if (!Number.isFinite(low[k]) || !Number.isFinite(high[k]) || low[k]! > high[k]!) {
+        if (!finite(low[k]) || !finite(high[k]) || low[k]! > high[k]!) {
           throw new RangeError('Invalid query bounds')
         }
       }
@@ -343,11 +357,11 @@ export function makeWorld<P extends RigidBody3D, B extends Body & P, O extends R
       return out
     },
     advance(seconds: number) {
-      stats.steps = stats.candidatePairs = stats.contacts = 0
+      resetStats()
       return clock.advance(seconds)
     },
   }
-  return { world, member, bodies, members }
+  return { world, member, bodies, members, resetStats }
 }
 
 /** 平动刚体世界。每轮冻结包围盒，以跨度最大的轴排序，修正产生的新接触在下一轮重检。 */

@@ -7,6 +7,7 @@ const studio = process.env.WEVU_STUDIO === '1'
 
 export default defineAppJson(() => ({
   ...(!studio && effects ? {} : { workers: 'workers' }),
+  ...(studio ? { subPackages: [{ root: 'lab', pages: ['index'] }] } : {}),
   pages: studio ? ['studio', 'director', 'spatial', 'effects', 'dense', 'phone'] : effects ? ['effects'] : target === 'diagnostic' ? ['diagnostic'] : target === '1' ? ['phone'] : ['physics', 'run', 'dense', 'gltf', 'robot', 'crowd', 'lod', 'ray', 'phone', 'effects'],
   window: {
     navigationBarTitleText: '完整刚体 · 真机压测',

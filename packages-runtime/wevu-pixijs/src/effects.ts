@@ -13,6 +13,8 @@ import { activeContexts, watchCanvasContext } from './3d/contextRecovery'
 import { resizeCanvas } from './canvas'
 import { sourceImageHeight, sourceImageWidth } from './imageSize'
 
+export { createBlendFilter2D, createMaskFilter2D } from './2d/composite'
+export type { BlendFilterOptions2D, BlendMode2D, CompositeOptions2D, MaskFilterOptions2D } from './2d/composite'
 export { createShaderFilter2D } from './2d/customFilter'
 export type { ShaderFilter2D, ShaderFilterOptions2D, Uniform2D } from './2d/customFilter'
 export type { Filter2D } from './2d/effectFilters'
@@ -21,10 +23,14 @@ export type { FilterScale2D } from './2d/effectQuality'
 export { createEffectRegion2D } from './2d/effectRegion'
 export type { EffectRegion2D, FilterOptions2D } from './2d/effectRegion'
 export type { Pixels2D } from './2d/effectSurface'
+export { createGlyphAtlas2D } from './2d/glyphAtlas'
+export type { GlyphAtlas2D, GlyphAtlasOptions2D, GlyphAtlasStats2D } from './2d/glyphAtlas'
+export type { SceneEmit2D, SceneFeature2D } from './2d/sceneFeature'
 export { createSdfText2D } from './2d/sdfText'
 export type { SdfText2D, SdfTextOptions2D, SdfTextStyle2D } from './2d/sdfText'
+export * from './2d/vector'
 export { createWebGLRenderer2D } from './2d/webglScene'
-export type { WebGLRenderer2D, WebGLRendererOptions2D, WebGLSceneStats2D } from './2d/webglScene'
+export type { SceneImage2D, WebGLRenderer2D, WebGLRendererOptions2D, WebGLSceneStats2D } from './2d/webglScene'
 export type { SdfGlyph2D } from './studio/tiles/sdf'
 
 export interface Texture2D {
@@ -321,7 +327,7 @@ export function createSpritePipeline2D(canvas: CanvasTarget, options: SpritePipe
     /** 按顺序执行滤镜，最后一遍缩放到目标；空数组表示复制。 */
     apply(texture: Texture2D, effects: readonly Filter2D[], target?: RenderTexture2D, options?: FilterOptions2D) {
       current()
-      if (texture === target || (target && effects.some(f => f.type === 'mask' && f.texture === target))) {
+      if (texture === target || (target && effects.some(f => 'texture' in f && f.texture === target))) {
         throw new Error('RenderTexture feedback loop')
       }
       const src = input(texture)

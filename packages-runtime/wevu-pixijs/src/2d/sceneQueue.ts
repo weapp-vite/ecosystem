@@ -17,6 +17,7 @@ export interface SceneQuad {
   dirty: boolean
   start: number
   slot: number
+  extraSlots?: number[]
   frame: number
 }
 
@@ -85,18 +86,20 @@ export function createSceneQueue(gl: WebGLRenderingContext, capacity: number, te
     batch.count++
     const at = count++ * 20
     const points = item.vertices
-    // 裁剪后的多边形可能跨批，每部分槽位不同，只对普通四边形复用。
-    if (points.length === 16) {
-      const unchanged = !item.dirty && item.start === at && item.slot === slot && item.frame === frame - 1
-      item.frame = frame
-      item.start = at
-      item.slot = slot
-      if (unchanged) {
-        return
+    // 同一凸多边形的三角扇可能跨批，重放时每一段都要匹配自己的纹理槽。
+    const part = (vertex - 4) / 8
+    const previous = part ? item.extraSlots?.[part - 1] : item.slot
+    if (previous !== slot) {
+      if (part) {
+        item.extraSlots ??= []
+        item.extraSlots[part - 1] = slot
+      }
+      else {
+        item.slot = slot
       }
     }
-    else {
-      item.frame = -1
+    else if (!item.dirty) {
+      return
     }
     if (at + 20 > data.length) {
       const next = new Float32Array(Math.max(320, data.length * 2))
@@ -126,6 +129,9 @@ export function createSceneQueue(gl: WebGLRenderingContext, capacity: number, te
     },
     push(item: SceneQuad, surface: Surface) {
       const last = item.vertices.length - 4
+      item.dirty ||= item.start !== count || item.frame !== frame - 1
+      item.frame = frame
+      item.start = count
       for (let i = 4; i < last; i += 8) {
         append(item, surface.texture!, i, last)
       }

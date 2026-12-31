@@ -8,13 +8,13 @@ import { createInstancedSpriteBatch2D, createParticleBatch2D, createRasterLayer2
 import { createBoxGeometry, createLitMaterial3D, createMaterial3D, createMeshRenderer3D, createProjection3D, createRenderer3D, createScene3D, createShader3D } from '@wevu/pixijs/3d'
 import { withDracoGltf, withKtx2Gltf, withMeshoptGltf } from '@wevu/pixijs/codecs'
 import { loadDracoDecoder, loadMeshoptDecoder } from '@wevu/pixijs/decoders'
-import { createAdaptiveFilterQuality2D, createEffectRegion2D, createSdfText2D, createShaderFilter2D, createSpritePipeline2D, createWebGLRenderer2D } from '@wevu/pixijs/effects'
+import { createAdaptiveFilterQuality2D, createBlendFilter2D, createEffectRegion2D, createGlyphAtlas2D, createMaskFilter2D, createSdfText2D, createShaderFilter2D, createSpritePipeline2D, createVectorFeature2D, createVectorPath2D, createWebGLRenderer2D } from '@wevu/pixijs/effects'
 import { animateProgress, captureCanvas, createAnimationSlot, createCubicBezierEasing, createDragGesture, createFixedStep, createFlickGesture, createGameAbortController, createKeyframeTrack, createPinchGesture, createStepsEasing, createSwipeGesture, createTapGesture, createVectorKeyframeTrack, getViewportContent, loopProgress, startAlipayGame, startBaiduGame, startContainerGame, startDouyinGame, startJdGame, startMiniGame, startMiniGameLite, startWebGame, startXiaohongshuGame } from '@wevu/pixijs/game'
 import { boneTexture, createAdvancedPbrRenderer, createCrowdLod, createGeometryLod, loadGltfAnimation, loadGltfCrowd, loadGltfPbrCharacter, loadGltfPbrScene, loadGltfScene, simplifyPbrGeometry, wasmAnimation } from '@wevu/pixijs/gltf'
 import { createPbrMesh, createRuntimeSnapshotQueue } from '@wevu/pixijs/studio'
 import { withGltfMorphs, withSparseGltf } from '@wevu/pixijs/studio/character'
 import { createCinemaTarget, createSkyRenderer } from '@wevu/pixijs/studio/graphics'
-import { createContactHeat3D, createPoseStreamDecoder3D, createPoseStreamEncoder3D, poseDeltaBytes3D } from '@wevu/pixijs/studio/simulation'
+import { createContactHeat3D, createCoupledWorld3D, createPoseStreamDecoder3D, createPoseStreamEncoder3D, poseDeltaBytes3D } from '@wevu/pixijs/studio/simulation'
 import { expectAssignable, expectError, expectType } from 'tsd'
 
 const binaryFrame = createPoseStreamEncoder3D(new Float32Array(14)).encode()
@@ -1008,7 +1008,16 @@ expectError(startMiniGame(() => ({
   frame: () => {},
 })))
 
-const gpuTree = createWebGLRenderer2D(canvas, { maxTextures: 4 })
+const glyphs = createGlyphAtlas2D({ createCanvas: (width, height) => wx.createOffscreenCanvas({ type: '2d', width, height }) })
+const gpuTree = createWebGLRenderer2D(canvas, { maxTextures: 4, maxTextureBytes: 2 ** 22, features: [createVectorFeature2D(), glyphs] })
+const outline = createVectorPath2D()
+outline.arc(8, 8, 5, 0, Math.PI * 2)
+gpuTree.markDirty(gpuTree.stage.path(outline, { fill: '#fff' }))
+const maskTex = gpuTree.texture(canvas)
+gpuTree.render([createMaskFilter2D(maskTex, { channel: 'luminance' }), createBlendFilter2D(maskTex, { mode: 'screen' })])
+expectType<number>(gpuTree.stats.textureBytes)
+expectError(createBlendFilter2D(maskTex, { mode: 'unknown' }))
+expectError(createMaskFilter2D(maskTex, { transform: [1, 2] }))
 expectType<Container2D>(gpuTree.stage)
 gpuTree.cache(gpuTree.stage.group())
 gpuTree.render([createShaderFilter2D({ fragment: 'vec4 shadeColor(vec4 src){return src;}', padding: 0 })])
@@ -1025,3 +1034,13 @@ void loadGltfPbrCharacter({}).then((actor) => {
   expectType<number>(lod.stats.triangles)
   expectError(lod.markDirty('0'))
 })
+
+const coupled = createCoupledWorld3D({ step: 1 / 60 })
+const drops = coupled.addFluid({ positions: [[0, 0, 0]], radius: 0.1, smoothingRadius: 0.3 })
+drops.impulse([0, 1, 0])
+expectError(drops.advance(1 / 60))
+expectType<number>(coupled.particleStats.contacts)
+coupled.advance(1 / 60)
+expectType<number>(advanced.morphLimit)
+expectType<number>(advanced.extraLightLimit)
+expectType<boolean>(advanced.clearcoatMaps)
