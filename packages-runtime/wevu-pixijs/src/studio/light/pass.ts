@@ -1,4 +1,4 @@
-import type { PbrGeometry, PbrMesh, PbrScene, PbrShadow, PbrSkin, PbrVector } from '../light'
+import type { PbrMesh, PbrScene, PbrShadow, PbrVector } from '../light'
 import type { DepthPass, ShadowTarget, SkinBinding } from './resources'
 import { writeModel, writeViewProjection } from '../../3d/matrices'
 import { restoreBuffers, savedReadBuffer } from '../cinema/surfaces'
@@ -9,14 +9,13 @@ import { depthFragment, lightVertex } from './shaders'
 const black: PbrVector = [0, 0, 0]
 const white: PbrVector = [1, 1, 1]
 const down: PbrVector = [0, -1, 0]
+const samplers = ['uAlbedoMap', 'uMetalMap', 'uRoughMap', 'uNormalMap', 'uShadowMap'] as const
 
 interface AdvancedPass extends SkinBinding {
   resources: ReturnType<typeof createLightResources>
   color: string
-  center: (geometry: PbrGeometry, skin: PbrSkin) => { x: number, y: number, z: number }
+  center: (mesh: PbrMesh) => { x: number, y: number, z: number }
   shadow?: PbrShadow
-  spot?: PbrShadow
-  spotView: Float32Array
 }
 
 interface Layer {
@@ -92,18 +91,12 @@ export function createLightPass<T extends string>(
     'uEmissiveMap',
     'uOcclusionMap',
     ...names,
-    'uAlbedoMap',
-    'uMetalMap',
-    'uRoughMap',
-    'uNormalMap',
-    'uShadowMap',
+    ...samplers,
   ], advanced?.attributes)
   gl.useProgram(program)
-  gl.uniform1i(u.uAlbedoMap, 0)
-  gl.uniform1i(u.uMetalMap, 1)
-  gl.uniform1i(u.uRoughMap, 2)
-  gl.uniform1i(u.uNormalMap, 3)
-  gl.uniform1i(u.uShadowMap, 4)
+  for (let i = 0; i < samplers.length; i++) {
+    gl.uniform1i(u[samplers[i]!], i)
+  }
   const view = new Float32Array(16)
   const axis = new Float64Array(3)
   const model = new Float32Array(16)
@@ -115,8 +108,13 @@ export function createLightPass<T extends string>(
   let occluding = false
   const layers: Layer[] = []
 
-  function drawShadow(scene: Omit<PbrScene, 'environment'>, viewport: Int32Array, shadow: PbrShadow, projection: Float32Array, unit: number) {
-    writeShadowProjection(projection, scene, shadow)
+  function releaseShadow(unit: number) {
+    targets[unit]?.dispose()
+    delete targets[unit]
+  }
+
+  function drawShadow(scene: Omit<PbrScene, 'environment'>, viewport: Int32Array, shadow: PbrShadow, projection: Float32Array, unit: number, source: Pick<PbrScene, 'directional' | 'spot'> = scene) {
+    writeShadowProjection(projection, source, shadow)
     depth ??= resources.createDepth(depthFragment(), advanced)
     const framebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING)
     const read = savedReadBuffer(gl)
@@ -143,8 +141,8 @@ export function createLightPass<T extends string>(
 
   function draw(mesh: PbrMesh, matrix: Float32Array, shadow?: PbrShadow, select?: (mesh: PbrMesh, model: Float32Array) => void) {
     const { geometry, material, scale } = mesh
-    if (!advanced && (mesh.skin || material.clearcoat)) {
-      invalidPbr('Skin and clearcoat require advanced PBR')
+    if (!advanced && (mesh.skin || mesh.morph || material.clearcoat || material.clearcoatMap || material.clearcoatNormalMap || material.clearcoatRoughnessMap)) {
+      invalidPbr('Skin, morph and clearcoat require advanced PBR')
     }
     const { metallicRoughnessMap: packed, metallicMap, roughnessMap, baseColorMap, normalMap } = material
     const { emissive, emissiveMap, occlusionMap, occlusionStrength = 1 } = material
@@ -194,7 +192,7 @@ export function createLightPass<T extends string>(
     resources.bind(1, packed ?? metallicMap)
     resources.bind(2, packed ? undefined : roughnessMap)
     resources.bind(3, normal ? normalMap : undefined)
-    resources.draw(geometry, false, normal !== 0)
+    resources.draw(geometry, false, normal !== 0 || !!material.clearcoatNormalMap)
   }
 
   function prepare(scene: Omit<PbrScene, 'environment'>) {
@@ -220,8 +218,9 @@ export function createLightPass<T extends string>(
     scene: S,
     lights: (scene: S, view: Float32Array) => void,
     select?: (mesh: PbrMesh, model: Float32Array) => void,
+    project?: (scene: S, viewport: Int32Array) => void,
   ) {
-    if (!advanced && scene.shadows) {
+    if (!advanced && (scene.shadows || scene.extraLights?.length)) {
       invalidPbr('Multiple shadows require advanced PBR')
     }
     const viewport = prepare(scene)
@@ -233,9 +232,7 @@ export function createLightPass<T extends string>(
       else {
         resources.bind(4)
       }
-      if (advanced?.spot) {
-        drawShadow(scene, viewport, advanced.spot, advanced.spotView, 5)
-      }
+      project?.(scene, viewport)
       gl.useProgram(program)
       gl.uniformMatrix4fv(u.uProjection, false, view)
       gl.uniformMatrix4fv(u.uLightProjection, false, lightView)
@@ -263,7 +260,7 @@ export function createLightPass<T extends string>(
         for (const item of layers) {
           const mesh = scene.meshes[item.index]!
           const m = item.matrix
-          const { x, y, z } = advanced && mesh.skin ? advanced.center(mesh.geometry, mesh.skin) : resources.bounds.get(mesh.geometry)
+          const { x, y, z } = advanced && (mesh.skin || mesh.morph) ? advanced.center(mesh) : resources.bounds.get(mesh.geometry)
           // 用未归一化的双精度相机轴和原始平移量，避免投影矩阵舍入翻转共面层次。
           item.depth = axis[0]! * (m[0]! * x + m[4]! * y + m[8]! * z + mesh.position[0])
             + axis[1]! * (m[1]! * x + m[5]! * y + m[9]! * z + mesh.position[1])
@@ -303,5 +300,5 @@ export function createLightPass<T extends string>(
     }
     gl.deleteProgram(program)
   }
-  return { render, resources, dispose, program, uniforms: u, prepare, view }
+  return { render, resources, dispose, program, uniforms: u, prepare, view, drawShadow, releaseShadow }
 }

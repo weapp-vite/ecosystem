@@ -266,6 +266,8 @@ function show({ data, delta }: { data: ArrayBuffer, delta: boolean }) {
 
 ### 扩展物理
 
+`@wevu/pixijs/studio/simulation` 的 `createCoupledWorld3D()` 让刚体、关节、布料、软体及流体共用固定步，粒子命中旋转盒或球后也会反推动态刚体。用 `addFluid`、`addCloth` 或 `addSoftBody` 添加粒子组，传入接触半径 `radius`，只用世界的 `advance(seconds)` 推进。`removeParticles(group)` 移除整组，`reset()` 恢复当前成员初态，`clear()` 清空世界。离散接触不处理不同粒子组之间的碰撞；高速运动请减小步长。
+
 从 `@wevu/pixijs/studio/simulation` 选择以下能力。各求解器独立创建，不改变原有刚体世界的步长和默认后端。
 - `collideConvex2D` 求凸多边形接触；`createCylinder3D` 创建有限圆柱，`createTriangleMesh3D`、`createHeightfield3D` 为静态三角网格建立查询加速结构，`createRaycastWheel3D` 计算车轮的悬挂、驱动、制动和摩擦。见 `surfaces`。
 - `createCloth3D`、`createSoftBody3D` 和 `createFluid3D` 提供固定步长粒子求解。`advance(seconds)` 推进，`impulse(delta, index?)` 施加冲量，`reset()` 恢复初始状态。见 `particles`。
@@ -402,9 +404,41 @@ view.render([fade])
 // 退出当前场景时调用 view.dispose()，可继续使用原来的树。
 ```
 
-- 相邻图元按原顺序复用纹理槽，容量、混合模式或槽数超限时换批。`stats.draws` 不含后处理；`uploadedBytes` 只计本帧顶点数据。冻结后仍重放绘制，不重复上传未改变的几何。`cache(group)` 跳过子树遍历；组本身的变换、增删节点和层级排序自动失效。修改缓存组内部的位置、文字等属性后调用 `invalidate()`；原地更新图像像素后用 `invalidate(image)`。`cache(group, false)` 恢复逐帧遍历。
-- 普通精灵和十六进制颜色矩形直接合批。文字、路径、九宫格、圆角与自定义绘制需要提供 `createCanvas(width, height)`，每次返回独立的离屏 2D 画布。每层使用一张与主画布同尺寸的贴图，`maxRasterPixels` 默认合计上限 4,194,304 物理像素，静态缓存也计入，超限在分配前报错。复杂静态内容优先预合成精灵。支持 source-over、lighter、destination-over、destination-out、source-atop 和 xor。其他混合模式选用 Canvas 2D。源图不用后下一次绘制回收 GPU 纹理。
+- 相邻图元按原顺序复用纹理槽，容量、混合模式或槽数超限时换批。`stats.draws` 不含后处理；`uploadedBytes` 只计本帧顶点数据。冻结后仍重放绘制，不重复上传未改变的几何。`cache(group)` 跳过子树遍历；组本身的变换、增删节点和层级排序自动失效。缓存组内的变换、显示、文字、颜色、裁剪和多边形顶点变化自动更新。原生路径、外部绘制回调等不可观测的变化用 `markDirty(node)`；原地更新图像像素后递增 `image.version` 或用 `invalidate(image)`。`cache(group, false)` 恢复逐帧遍历。
+- 普通精灵和十六进制颜色矩形直接合批。未注册对应 GPU 扩展的文字、路径、九宫格、圆角与自定义绘制需要提供 `createCanvas(width, height)`，每次返回独立的离屏 2D 画布。每层使用一张与主画布同尺寸的贴图，`maxRasterPixels` 默认合计上限 4,194,304 物理像素，静态缓存也计入，超限在分配前报错。复杂静态内容优先预合成精灵。支持 source-over、lighter、destination-over、destination-out、source-atop 和 xor。其他混合模式选用 Canvas 2D。源图不用后下一次绘制回收 GPU 纹理。
 - `shadeColor` 输入、输出均为预乘 RGBA；`vUV` 原点在左上，`tap(uv)` 越界透明，`uInputSize` 和 `uTexel` 分别是输入像素尺寸及倒数。uniform 接受数值、Float32Array 向量、矩阵和数组。只使用可信 GLSL；用 `padding` 声明最大采样偏移，省略时按全图处理。可混用内置滤镜，也能传入 `createSpritePipeline2D().apply` 的滤镜列表。遮罩用同一个渲染器的 `view.texture(image)`。滤镜需要帧缓冲附件或显式允许 `allowReadback`。
+
+### 图形、文字和合成
+
+工作台「联动实验室」位于 `lab/index`。按 `unit=ink`、`lens`、`forge`、`coupling` 选择矢量图版、遮罩与混合、角色材质或耦合物理。`time=1&action=2` 打开指定时刻和模式；点按画面后可播放或单步观察。
+
+```ts
+import { createBlendFilter2D, createGlyphAtlas2D, createMaskFilter2D, createVectorFeature2D, createVectorPath2D, createWebGLRenderer2D } from '@wevu/pixijs/effects'
+
+const atlas = createGlyphAtlas2D({ createCanvas, size: 512, maxPages: 2 })
+const view = createWebGLRenderer2D(canvas, {
+  features: [createVectorFeature2D(), atlas],
+  maxTextureBytes: 16 * 1024 * 1024,
+})
+const panel = view.stage.group()
+const path = createVectorPath2D()
+path.rect(0, 0, 80, 80)
+path.rect(20, 20, 40, 40)
+panel.path(path, { fill: '#85d6e1', fillRule: 'evenodd' })
+const score = panel.text('12', { x: 26, y: 46, font: '18px sans-serif', color: '#fff' })
+view.cache(panel)
+const layer = view.texture(image)
+const mask = createMaskFilter2D(layer, { channel: 'luminance', invert: true })
+const blend = createBlendFilter2D(layer, { mode: 'screen', opacity: 0.4 })
+view.render([mask, blend])
+score.text = '13'
+view.render([mask, blend])
+```
+
+- 矢量扩展接收十六进制纯色、多边形、圆角、九宫格与 `createVectorPath2D()` 记录的路径，局部几何在节点移动时复用。系统 `Path2D` 不公开顶点，仍用离屏画布。复杂路径有 4096 点上限和求交、输出预算，超限抛错。
+- `createCanvas(width, height)` 须提供全新的离屏 2D 画布，例如 `wx.createOffscreenCanvas({ type: '2d', width, height })`。字形缺失时按需栅格化进分页图集，不为每个标签保留全屏纹理。达到页数上限时显式失败；不要在不同场景共用同一个扩展实例。
+- `maxTextureBytes` 统计此场景源图、图集、离屏层和滤镜临时目标的 RGBA8 字节，不是进程总显存；默认不限制。优先回收闲置的纹理，仍超预算时中止该帧。`stats.textureBytes`、`peakTextureBytes`、`bufferBytes` 分别报告当前、峰值纹理和队列缓冲字节。内存告警时调用 `view.trim()` 可保留原节点，下一帧重建资源。退出时调用 `view.dispose()`。
+- 遮罩支持 alpha 或亮度，混合可选 `multiply`、`screen`、`overlay`、`darken`、`lighten`、`difference`。两者都支持目标 `rect`、源图 `frame` 和 Canvas 顺序的二维仿射 `transform`。区域单位是输入像素；第二纹理或变换改变后省略局部 `dirty` 参数，不要把输出目标用作输入。
 
 ## 多纹理与离屏特效
 `@wevu/pixijs/effects` 是同一包的可选入口，独占一块 WebGL 1 画布。单图集、大量运动精灵或粒子继续用 `/2d` 的专用批绘器。要对照多张图片、遮罩和滤镜，运行 `pnpm --filter wevu-graphics-particles build:effects`，用开发者工具预览 `dist/benchmark` 的「行星暗房」。点「切换单纹理对照」只改变纹理槽数量，不改变透明物体的顺序。
@@ -1899,7 +1933,7 @@ actor.release(renderer)
 renderer.dispose()
 ```
 
-蒙皮在颜色、投影及 `renderDepth` 相机深度中使用同一调色板。多个半透明网格渲染时，CPU 按当帧蒙皮姿态计算包围盒中心排序；不透明、透明裁剪和单个混合网格没有此额外遍历。设备的 `jointLimit` 和 `influenceLimit` 决定单网格矩阵数量和每顶点 4 / 8 权重；超限显式失败。角色导入不含 Morph，形变仍使用原动画入口。`clearcoat` 和 `clearcoatRoughness` 支持 0–1 标量，不加载清漆贴图。`shadows` 每种光各一，不能与单灯 `shadow` 混用；每灯可选 `filter: 'hard'` 或默认 PCF。
+蒙皮在颜色、投影及 `renderDepth` 相机深度中使用同一调色板。多个半透明网格渲染时，CPU 按当帧蒙皮姿态计算包围盒中心排序；不透明、透明裁剪和单个混合网格没有此额外遍历。设备的 `jointLimit` 和 `influenceLimit` 决定单网格矩阵数量和每顶点 4 / 8 权重；超限显式失败。角色可读取 POSITION / NORMAL 形变目标和权重动画，或通过 `mesh.morph` 传入目标和可变权重；GPU 先形变再蒙皮。先查 `morphLimit`，超限时可改用原 CPU 动画入口。`clearcoatMap`、`clearcoatRoughnessMap` 和 `clearcoatNormalMap` 分别采样 R、G 和 RGB，需要 UV、至少 11 个片元纹理单元和 20 个片元 uniform 向量，可用 `clearcoatMaps` 检测。`extraLights` 在主灯外添加同类型光源，每灯可传自己的 `shadow`；先查 `extraLightLimit`，最多四盏附加灯。主灯 `shadows` 每种光各一，不能与单灯 `shadow` 混用；每灯可选 `filter: 'hard'` 或默认 PCF。
 
 几何 LOD 按包围盒投影的最长边像素切换真实几何，`below` 按降序，默认滞回 10%。`query` 复用结果；改动物体变换后调用 `markDirty(index)`，换层级时 `rebuild`。蒙皮网格需给覆盖整个动作范围的 `bounds`，更换顶点时同步传权重。视锥外仍影响画面的投影物须另外保留。`stats.triangles` 和 `sourceTriangles` 比较同一可见集。它与 `createCrowdLod` 降低动画求值频率是两种独立优化。
 

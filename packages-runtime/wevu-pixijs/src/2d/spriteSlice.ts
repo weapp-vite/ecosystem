@@ -14,8 +14,14 @@ function edge(index: number, start: number, end: number, extent: number): number
   return index === 0 ? 0 : index === 1 ? start : index === 2 ? end : extent
 }
 
+// 分段、裁边和图集旋转同时供 Canvas 与矢量队列使用。
+interface SliceTarget {
+  transform: CanvasRenderingContext2D['transform']
+  drawImage: (image: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => void
+}
+
 export function drawSlicedSprite(
-  context: CanvasRenderingContext2D,
+  context: SliceTarget,
   image: Image2D,
   frame: SpriteFrame2D | undefined,
   { left: l = 0, top: t = 0, right: r = 0, bottom: b = 0 }: SpriteSlice2D,

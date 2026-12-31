@@ -1,7 +1,7 @@
 import type { XYZ } from '../../3d/rotationTypes'
 import type { ParticleOptions3D, ParticleSimulation3D } from './step'
 import { add, cross, difference, dot, set } from '../../3d/rigidMath'
-import { checkIndex, particles } from './step'
+import { checkIndex, particles, standalone } from './step'
 
 interface SolidOptions extends ParticleOptions3D {
   /** 固定在初始位置的粒子下标。 */
@@ -40,12 +40,12 @@ function stiffness(value: number) {
   return value
 }
 
-function solid(options: SolidOptions) {
+function solid(options: SolidOptions, dt: number) {
   const { iterations = 6 } = options
   if (!Number.isInteger(iterations) || iterations < 1 || iterations > 32) {
     throw new RangeError('Expected 1 to 32 constraint iterations')
   }
-  const { positions, weights, run } = particles(options, options.pinned)
+  const { positions, weights, run } = particles(options, dt, options.pinned)
   const edges: { a: XYZ, b: XYZ, length: number, wa: number, wb: number }[] = []
   const delta: XYZ = [0, 0, 0]
   function edge(i: number, j: number, strength: number) {
@@ -80,8 +80,7 @@ function solid(options: SolidOptions) {
   return { positions, weights, edge, projectEdges, run, iterations }
 }
 
-/** 创建可任意摆放的三维布料，按初始网格约束拉伸、剪切和弯曲。 */
-export function createCloth3D(options: ClothOptions3D): ParticleSimulation3D {
+export function cloth(options: ClothOptions3D, dt: number) {
   const { columns } = options
   const count = options.positions.length
   if (!Number.isInteger(columns) || columns < 2 || count < columns * 2 || count % columns !== 0) {
@@ -89,7 +88,7 @@ export function createCloth3D(options: ClothOptions3D): ParticleSimulation3D {
   }
   const stretch = stiffness(options.stiffness ?? 0.9)
   const bend = stiffness(options.bending ?? 0.08)
-  const { edge, projectEdges, run, iterations } = solid(options)
+  const { edge, projectEdges, run, iterations } = solid(options, dt)
   for (let i = 0; i < count; i++) {
     const column = i % columns
     if (column) {
@@ -109,14 +108,18 @@ export function createCloth3D(options: ClothOptions3D): ParticleSimulation3D {
       edge(i, i - columns * 2, bend)
     }
   }
-  return run({ iterations, project: projectEdges })
+  return run({ iterations, project: projectEdges }, {})
 }
 
-/** 以共享边保持形状，以每个四面体的有向体积抵抗局部压缩和翻转。 */
-export function createSoftBody3D(options: SoftBodyOptions3D): SoftBody3D {
+/** 创建可任意摆放的三维布料，按初始网格约束拉伸、剪切和弯曲。 */
+export function createCloth3D(options: ClothOptions3D): ParticleSimulation3D {
+  return standalone(cloth(options, 1 / 60))
+}
+
+export function softBody(options: SoftBodyOptions3D, dt: number) {
   const stretch = stiffness(options.stiffness ?? 0.15)
   const preserve = stiffness(options.volumeStiffness ?? 1)
-  const { positions, weights, edge, projectEdges, run, iterations } = solid(options)
+  const { positions, weights, edge, projectEdges, run, iterations } = solid(options, dt)
   const count = positions.length
   const pairs = new Set<number>()
   const ab: XYZ = [0, 0, 0]
@@ -184,8 +187,7 @@ export function createSoftBody3D(options: SoftBodyOptions3D): SoftBody3D {
       }
     }
   }
-  return {
-    ...run({ iterations, project: preserve ? project : projectEdges }),
+  return run({ iterations, project: preserve ? project : projectEdges }, {
     restVolume,
     get volume() {
       let total = 0
@@ -195,5 +197,10 @@ export function createSoftBody3D(options: SoftBodyOptions3D): SoftBody3D {
       }
       return total
     },
-  }
+  })
+}
+
+/** 以共享边保持形状，以每个四面体的有向体积抵抗局部压缩和翻转。 */
+export function createSoftBody3D(options: SoftBodyOptions3D): SoftBody3D {
+  return standalone(softBody(options, 1 / 60))
 }

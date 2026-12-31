@@ -94,6 +94,19 @@ function clipEdge(points: number[], scratch: number[], a: number, b: number, c: 
   }
 }
 
+function finish(points: number[], scratch: number[], world: World2D, width: number, height: number, x0: number, x1: number, y0: number, y1: number) {
+  if (!(x1 > 0 && x0 < width && y1 > 0 && y0 < height)) {
+    points.length = 0
+    return
+  }
+  for (let clip = world.clip; clip; clip = clip.parent) {
+    const e = clip.edges
+    for (let i = 0; i < 12 && points.length; i += 3) {
+      clipEdge(points, scratch, e[i]!, e[i + 1]!, e[i + 2]!)
+    }
+  }
+}
+
 export function projectQuad(points: number[], scratch: number[], world: World2D, rect: SpriteRegion, w: number, h: number, ax: number, ay: number, width: number, height: number) {
   const left = (rect.left - ax) * w
   const top = (rect.top - ay) * h
@@ -121,14 +134,27 @@ export function projectQuad(points: number[], scratch: number[], world: World2D,
     y0 = Math.min(y0, y)
     y1 = Math.max(y1, y)
   }
-  if (!(x1 > 0 && x0 < width && y1 > 0 && y0 < height)) {
-    points.length = 0
-    return
+  finish(points, scratch, world, width, height, x0, x1, y0, y1)
+}
+
+export function projectPolygon(points: number[], scratch: number[], world: World2D, local: number[], width: number, height: number) {
+  const { a, b, c, d } = world
+  let x0 = Infinity
+  let x1 = -Infinity
+  let y0 = Infinity
+  let y1 = -Infinity
+  points.length = local.length
+  for (let i = 0; i < local.length; i += 4) {
+    const x = a * local[i]! + c * local[i + 1]! + world.x
+    const y = b * local[i]! + d * local[i + 1]! + world.y
+    points[i] = x
+    points[i + 1] = y
+    points[i + 2] = local[i + 2]!
+    points[i + 3] = local[i + 3]!
+    x0 = Math.min(x0, x)
+    x1 = Math.max(x1, x)
+    y0 = Math.min(y0, y)
+    y1 = Math.max(y1, y)
   }
-  for (let clip = world.clip; clip; clip = clip.parent) {
-    const e = clip.edges
-    for (let i = 0; i < 12 && points.length; i += 3) {
-      clipEdge(points, scratch, e[i]!, e[i + 1]!, e[i + 2]!)
-    }
-  }
+  finish(points, scratch, world, width, height, x0, x1, y0, y1)
 }

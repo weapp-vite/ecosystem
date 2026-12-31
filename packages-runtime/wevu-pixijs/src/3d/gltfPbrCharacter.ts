@@ -1,12 +1,12 @@
 import type { CharacterLayer3D, CharacterOptions3D, GltfCharacter3D } from '../studio/character'
-import type { PbrGeometry, PbrMesh, PbrSkin } from '../studio/light'
+import type { PbrGeometry, PbrMesh, PbrMorphTarget, PbrSkin } from '../studio/light'
 import type { GltfInput } from './gltf'
 import type { Animation } from './gltfAnimation'
 import type { GltfPbrSceneOptions } from './gltfPbr'
 import type { Skin } from './gltfSkin'
 import { createGltfCharacter3D } from '../studio/character'
 import { check, gltfSource, integer } from './gltf'
-import { openPbrScene, readPbrScene } from './gltfPbr'
+import { flatNormals, openPbrScene, readPbrScene } from './gltfPbr'
 import { transform } from './gltfScene'
 import { influences, readBinds } from './gltfSkin'
 import { multiplyLeft } from './matrices'
@@ -50,6 +50,51 @@ function skinAttributes(input: GltfInput, attributes: Record<string, number>, jo
   return { joints, weights, joints1, weights1 }
 }
 
+// 直接按最终顶点顺序读取，不为大索引或平面法线另存一套未展开的增量。
+function morphTargets(input: GltfInput, mesh: number, primitive: number, geometry: PbrGeometry, budget: { remaining: number }, expanded?: Uint16Array | Uint32Array) {
+  const { attributes, targets } = input.doc.meshes[mesh]!.primitives[primitive]!
+  const count = input.doc.accessors[attributes.POSITION!]!.count
+  function delta(index?: number) {
+    if (index === undefined) {
+      return
+    }
+    const length = (expanded?.length ?? count) * 3
+    budget.remaining -= length
+    check(budget.remaining >= 0, 'PBR morph budget')
+    const source = input.accessor(index, 'VEC3', 'float')
+    check(source.count === count, 'PBR morph attribute count')
+    const out = new Float32Array(length)
+    for (let i = 0; i < length; i += 3) {
+      const vertex = expanded ? expanded[i / 3]! : i / 3
+      out[i] = source.read(vertex, 0)
+      out[i + 1] = source.read(vertex, 1)
+      out[i + 2] = source.read(vertex, 2)
+    }
+    return out
+  }
+  return targets!.map((target) => {
+    check(target && (target.POSITION !== undefined || target.NORMAL !== undefined)
+      && Object.keys(target).every(key => key === 'POSITION' || key === 'NORMAL')
+      && (target.NORMAL === undefined || attributes.NORMAL !== undefined), 'PBR morph target')
+    const positions = delta(target.POSITION)
+    let normals = delta(target.NORMAL)
+    if (attributes.NORMAL === undefined && positions) {
+      // glTF 平面着色：以展开后的每个三角形为准，传给 GPU 的是相对基姿的增量。
+      budget.remaining -= positions.length
+      check(budget.remaining >= 0, 'PBR morph budget')
+      normals = new Float32Array(positions.length)
+      for (let i = 0; i < positions.length; i++) {
+        normals[i] = geometry.positions[i]! + positions[i]!
+      }
+      flatNormals(normals, normals)
+      for (let i = 0; i < positions.length; i++) {
+        normals[i] = normals[i]! - geometry.normals[i]!
+      }
+    }
+    return { positions, normals }
+  })
+}
+
 function updatePalette(joints: Joint[]) {
   for (const { bind, world, matrix } of joints) {
     matrix.set(bind)
@@ -74,7 +119,7 @@ function playback(sample: GltfCharacter3D['sample'], joints: Joint[], translatio
 
 /**
  * 加载 glTF 2.0 / GLB 角色。蒙皮矩阵为关节世界矩阵乘逆绑定矩阵；网格 TRS 留给调用方整体摆放。
- * 图元共享材质、贴图和静态顶点；同一 skin 只更新一份调色板。支持每顶点四或八个影响，不支持形变目标。
+ * 图元共享材质、贴图和静态顶点；同一 skin 只更新一份调色板。支持四或八个影响以及 POSITION / NORMAL 形变。
  */
 export async function loadGltfPbrCharacter(source: unknown, options: GltfPbrSceneOptions & CharacterOptions3D = {}) {
   const scene = openPbrScene(source, options, true)
@@ -105,9 +150,9 @@ export async function loadGltfPbrCharacter(source: unknown, options: GltfPbrScen
     if (parent !== null) {
       motion[index] = Math.max(motion[index]!, motion[parent]!)
     }
-    check(!poses[index]!.weights.length, 'PBR morph targets')
     if (skin === undefined) {
-      if (motion[index] === 2) {
+      // 形变必须在节点线性变换之前完成，不能把父级缩放或剪切烘进基准顶点。
+      if (motion[index] === 2 || poses[index]!.weights.length) {
         node.worldMatrix = identity
       }
       continue
@@ -134,10 +179,20 @@ export async function loadGltfPbrCharacter(source: unknown, options: GltfPbrScen
   const influencesByShape = new Map<PbrGeometry, Attributes>()
   const rigidByShape = new Map<PbrGeometry, Attributes>()
   const translations: Translation[] = []
+  const targetsByShape = new Map<PbrGeometry, PbrMorphTarget[]>()
+  const budget = { remaining: 12_000_000 }
   const { meshes, release } = await readPbrScene(scene, options, (part, index, primitive, expanded) => {
     const { mesh, skin } = doc.nodes![index]!
     const { geometry } = part
-    const world = poses[index]!.worldMatrix
+    const { worldMatrix: world, weights } = poses[index]!
+    if (weights.length) {
+      let targets = targetsByShape.get(geometry)
+      if (!targets) {
+        targets = morphTargets(input, mesh!, primitive, geometry, budget, expanded)
+        targetsByShape.set(geometry, targets)
+      }
+      part.morph = { targets, weights }
+    }
     if (skin !== undefined) {
       let data = influencesByShape.get(geometry)
       if (!data) {
@@ -147,7 +202,7 @@ export async function loadGltfPbrCharacter(source: unknown, options: GltfPbrScen
       }
       part.skin = { ...data, matrices: palettes.get(skin)! }
     }
-    else if (motion[index] === 2) {
+    else if (motion[index] === 2 || weights.length) {
       // 旋转或缩放的刚性挂件直接借用节点矩阵，避免分解带父级剪切的世界变换。
       let data = rigidByShape.get(geometry)
       if (!data) {

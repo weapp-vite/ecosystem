@@ -16,7 +16,7 @@ varying PBR_COORD vec3 vMask;
 ${skin}
 void main() {
   vMask = vec3(aUV, aColor.a);
-  gl_Position = uProjection * (${skin ? 'skinModel()' : 'uModel'} * vec4(aPosition, 1.0));
+  gl_Position = uProjection * (${skin ? 'skinModel()' : 'uModel'} * vec4(${skin ? 'localPosition()' : 'aPosition'}, 1.0));
 }`
 }
 
@@ -65,7 +65,7 @@ uniform vec4 uLayer;
 ${varyings}${projection}${skin}
 void main() {
   mat4 transform = ${skin ? 'skinModel()' : 'uModel'};
-  vec4 world = transform * vec4(aPosition, 1.0);
+  vec4 world = transform * vec4(${skin ? 'localPosition()' : 'aPosition'}, 1.0);
   mat3 m = mat3(transform);
   float handed = sign(dot(m[0], cross(m[1], m[2])));
   ${normal}
@@ -215,9 +215,49 @@ ${lighting.coat ?? ''}
 }`
 }
 
-/** 同一局部变形用于颜色、相机深度和两张阴影。静态网格的首权重属性设为负哨兵。 */
-export function advancedShaders(limit: number, eight: boolean) {
+// WebGL 1 采样器数组下标必须是编译期常量。附加灯用片元世界坐标投影，不再占用 varying。
+function extraLighting(count: number) {
+  let body = ''
+  for (let i = 0; i < count; i++) {
+    body += `
+  if (abs(uDetails.w) > ${i}.0) {
+    vec4 axis = uExtraAxis[${i}];
+    vec3 ray = -axis.xyz;
+    vec3 radiance = uExtraColor[${i}];
+    if (axis.w >= 0.0) {
+      vec4 lamp = uExtraLamp[${i}];
+      vec3 delta = lamp.xyz - vWorld;
+      float d2 = max(dot(delta, delta), 0.0001);
+      ray = delta * inversesqrt(d2);
+      radiance *= smoothstep(axis.w, lamp.w, -dot(axis.xyz, ray)) / d2;
+    }
+    if (uDetails.w > 0.0 && uExtraShadow[${i}].y != 0.0) {
+      vec4 clip = uExtraProjection[${i}] * vec4(vWorld, 1.0);
+      radiance *= visibility(n, ray, uExtraMap[${i}], clip, uExtraShadow[${i}]);
+    }
+    color += radiance * direct(n, v, ray, diffuse, f0, rough);
+    if (coat > 0.0) sheen += radiance * direct(coatNormal, v, ray, vec3(0.0), dielectric, glossRough);
+  }`
+  }
+  return body
+}
+
+/** 三种通道使用同一局部形变和蒙皮。静态网格的首权重属性设为负哨兵。 */
+export function advancedShaders(limit: number, eight: boolean, morphs: number, attributes: string[], maps: boolean, extra: number) {
+  let deltas = morphs ? 'uniform vec4 uMorph;' : ''
+  let position = 'aPosition'
+  let normal = 'aNormal'
+  for (let i = 0; i < morphs; i++) {
+    const p = `aMove${i}`
+    const n = `aBend${i}`
+    attributes.push(p, n)
+    deltas += `attribute vec3 ${p}, ${n};`
+    position += `+${p}*uMorph[${i}]`
+    normal += `+${n}*uMorph[${i}]`
+  }
   const vertex = `
+${deltas}
+vec3 localPosition() { return ${position}; }
 attribute vec4 aJoints, aWeights;
 ${eight ? 'attribute vec4 aJoints1, aWeights1;' : ''}
 uniform mat4 uBones[${limit}];
@@ -235,29 +275,59 @@ mat4 skinModel() {
   const spotClip = 'varying PBR_COORD vec4 vSpotClip;'
   const color = lightVertex(vertex, `${spotClip}uniform mat4 uSpotProjection;`, 'vSpotClip = uSpotProjection * world;', `
   mat3 cofactor = mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]));
-  vNormal = normalize(handed == 0.0 ? mat3(uModel) * aNormal : handed * (cofactor * aNormal));`)
-  // 涂层是 F0=0.04 的介质。其高光与基材共用入射辐照度和着色法线，基材透射率随视角衰减。
+  vec3 localNormal = ${normal};
+  vNormal = normalize(handed == 0.0 ? mat3(uModel) * localNormal : handed * (cofactor * localNormal));`)
+  // 涂层法线从几何法线独立构建，不能把它叠加到基材法线贴图上。
   const fragment = lightFragment({
     functions: `${analyticLight.functions}${spotClip}
 uniform sampler2D uSpotMap;
-uniform vec4 uCoat;`,
+uniform vec4 uCoat;
+${maps || extra ? 'uniform vec4 uDetails;' : ''}
+${maps ? 'uniform sampler2D uCoatMap, uGlossMap, uCoatNormal;' : ''}
+${extra
+  ? `
+uniform sampler2D uExtraMap[${extra}];
+uniform vec4 uExtraAxis[${extra}], uExtraLamp[${extra}];
+uniform vec3 uExtraColor[${extra}];
+uniform vec2 uExtraShadow[${extra}];
+uniform mat4 uExtraProjection[${extra}];`
+  : ''}`,
     body: `${spotlight}
   vec3 sunlight = uSun * visibility(n, uToSun.xyz, uShadowMap, vLightClip, uSurface.zw);
   vec3 lamplight = uLamp * (cone / distance2) * visibility(n, spot, uSpotMap, vSpotClip, uCoat.zw);
   vec3 color = sunlight * direct(n, v, uToSun.xyz, diffuse, f0, rough)
     + lamplight * direct(n, v, spot, diffuse, f0, rough);
-${analyticContribution}`,
+${analyticContribution}
+  float coat = uCoat.x;
+  float glossRough = uCoat.y;
+  vec3 dielectric = vec3(0.04);
+  vec3 sheen = vec3(0.0);
+  vec3 coatNormal = normalize(vNormal);
+  if (dot(coatNormal, v) < 0.0) coatNormal = -coatNormal;
+  ${maps
+    ? `
+  if (uDetails.x > 0.0) coat *= texture2D(uCoatMap, vUV).r;
+  if (uDetails.y > 0.0) glossRough *= texture2D(uGlossMap, vUV).g;
+  if (uDetails.z != 0.0) {
+    vec3 t = normalize(vTangent.xyz - coatNormal * dot(coatNormal, vTangent.xyz));
+    vec3 b = cross(coatNormal, t) * sign(vTangent.w);
+    vec3 detail = texture2D(uCoatNormal, vUV).xyz * 2.0 - 1.0;
+    coatNormal = normalize(coatNormal * detail.z + (t * detail.x + b * detail.y) * uDetails.z);
+  }`
+    : ''}
+  if (coat > 0.0) {
+    glossRough = max(0.09, glossRough);
+    sheen = sunlight * direct(coatNormal, v, uToSun.xyz, vec3(0.0), dielectric, glossRough)
+      + lamplight * direct(coatNormal, v, spot, vec3(0.0), dielectric, glossRough);
+  }
+${extraLighting(extra)}`,
     coat: `
-  if (uCoat.x > 0.0) {
-    float glossRough = max(0.09, uCoat.y);
-    vec3 dielectric = vec3(0.04);
-    vec3 sheen = sunlight * direct(n, v, uToSun.xyz, vec3(0.0), dielectric, glossRough)
-      + lamplight * direct(n, v, spot, vec3(0.0), dielectric, glossRough);
-    float reflectance = fresnel(dielectric, dot(n, v)).r;
+  if (coat > 0.0) {
+    float reflectance = fresnel(dielectric, dot(coatNormal, v)).r;
     if (ambient > 0.0) {
-      sheen += ambient * reflectance * environment(reflect(-v, n), glossRough * glossRough) * (1.0 - glossRough * 0.5);
+      sheen += ambient * reflectance * environment(reflect(-v, coatNormal), glossRough * glossRough) * (1.0 - glossRough * 0.5);
     }
-    color = color * (1.0 - uCoat.x * reflectance) + uCoat.x * sheen;
+    color = color * (1.0 - coat * reflectance) + coat * sheen;
   }`,
   })
   return { vertex, color, fragment }

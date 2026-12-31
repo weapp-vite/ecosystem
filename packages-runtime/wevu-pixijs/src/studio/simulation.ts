@@ -1,4 +1,5 @@
 export * from '../3d/denseJointsWasm'
+export * from './coupledWorld'
 export * from './particles'
 export * from './runtime/contactHeat'
 export * from './runtime/poseStream'

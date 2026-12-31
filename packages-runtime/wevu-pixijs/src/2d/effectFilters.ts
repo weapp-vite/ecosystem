@@ -139,6 +139,7 @@ export function createFilters(gl: WebGLRenderingContext, surfaces: ReturnType<ty
   function draw(source: Surface, target?: Surface, effect?: Filter2D, other?: Surface, clip?: Bounds, kind?: Pass, horizontal = false, restore = false) {
     const y = target || restore ? 1 : -1
     if (effect?.type === 'shader') {
+      effect.prepare?.(source.width, source.height, other!.width, other!.height)
       shaders ??= effect.setup(gl, fragment => link(gl, vertex, sampling + fragment))
       shaders.bind(effect, source.width, source.height, y)
     }
@@ -214,8 +215,8 @@ export function createFilters(gl: WebGLRenderingContext, surfaces: ReturnType<ty
         const effect = effects[i]!
         let kind: Pass | undefined
         let second: Surface | undefined
-        if (effect.type === 'mask') {
-          second = resolve(effect.texture)
+        if ('texture' in effect) {
+          second = resolve(effect.texture!)
         }
         else if (effect.type === 'blur' || effect.type === 'glow') {
           const base = source

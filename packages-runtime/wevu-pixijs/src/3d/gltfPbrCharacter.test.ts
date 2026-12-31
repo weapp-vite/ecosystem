@@ -13,6 +13,7 @@ function fixture() {
     offset += Math.ceil(data.byteLength / 4) * 4
     return accessors.length - 1
   }
+  const slope = add('VEC3', 3, new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 1]))
   const POSITION = add('VEC3', 3, new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]))
   const NORMAL = add('VEC3', 3, new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]))
   const TEXCOORD_0 = add('VEC2', 3, new Float32Array([0, 0, 1, 0, 0, 1]))
@@ -81,7 +82,7 @@ function fixture() {
       return { width: 1, height: 1, pixels: new Uint8Array([2, 4, 6, 255]) }
     },
   }
-  return { doc, options, calls }
+  return { doc, options, calls, POSITION, NORMAL, slope }
 }
 
 it('composes joint world × inverse bind, resamples absolute layers and keeps animated and static attachments aligned', async () => {
@@ -124,6 +125,57 @@ it('composes joint world × inverse bind, resamples absolute layers and keeps an
   expect(palette[12]).toBeCloseTo(0)
   expect(sibling.position[0]).toBe(4)
   expect(body.position[0]).toBe(20)
+})
+
+it('shares local deltas, not node weights, and samples morph tracks before the animated palette', async () => {
+  const { doc, options, POSITION, NORMAL, slope } = fixture()
+  const [body, flat] = doc.meshes[0]!.primitives
+  const animation = doc.animations[0]!
+  const time = animation.samplers[0]!.input
+  const character = await loadGltfPbrCharacter({
+    ...doc,
+    nodes: doc.nodes.map((node, i) => i === 0 ? { ...node, weights: [0.75] } : node),
+    meshes: [
+      { weights: [0.25], primitives: [
+        { ...body, targets: [{ POSITION, NORMAL }] },
+        { ...flat, targets: [{ POSITION: slope }] },
+      ] },
+      { primitives: [{ ...doc.meshes[1]!.primitives[0], targets: [{ NORMAL }] }] },
+    ],
+    animations: [{
+      ...animation,
+      channels: [...animation.channels, { sampler: 3, target: { node: 0, path: 'weights' } }],
+      samplers: [...animation.samplers, { input: time, output: time }],
+    }],
+  }, options)
+  const a = character.meshes[0]!
+  const b = character.meshes[1]!
+  const copy = character.meshes[5]!
+  const fixed = character.meshes[4]!
+  const { targets, weights } = a.morph!
+  expect(weights).toEqual([0.75])
+  expect(targets[0]!.normals).toEqual(a.geometry.normals)
+  expect(copy.morph!.targets).toBe(targets)
+  expect(b.morph!.weights).toBe(weights)
+  const tilted = b.morph!.targets[0]!
+  expect(tilted.positions!.slice(0, 3)).toEqual(new Float32Array([0, 0, 1]))
+  for (let i = 0; i < b.geometry.positions.length; i += 3) {
+    expect(tilted.normals![i]).toBeCloseTo(0)
+    expect(tilted.normals![i + 1]).toBeCloseTo(-Math.SQRT1_2)
+    expect(tilted.normals![i + 2]! + b.geometry.normals[i + 2]!).toBeCloseTo(Math.SQRT1_2)
+  }
+  expect(fixed.morph!.targets[0]!.positions).toBeUndefined()
+  expect(fixed.geometry.positions[3]).toBe(1)
+  expect(fixed.skin!.matrices[0]).toBe(-2)
+  character.sample([{ clip: 0, time: 0.5 }])
+  expect(weights).toEqual([0.5])
+  expect(copy.morph!.weights).toEqual([0.25])
+  expect(a.geometry.positions[3]).toBe(1)
+  expect(a.skin!.matrices[1]).toBeCloseTo(Math.SQRT1_2)
+  character.sample([])
+  expect(weights).toEqual([0.75])
+  const invalid = { ...body, targets: [{ POSITION: animation.samplers[0]!.output }] }
+  await expect(loadGltfPbrCharacter({ ...doc, meshes: [{ primitives: [invalid] }, doc.meshes[1]] }, options)).rejects.toThrow(/morph attribute count/)
 })
 
 it('splits eight influences in expanded face order and retires shared geometry and texture views once', async () => {

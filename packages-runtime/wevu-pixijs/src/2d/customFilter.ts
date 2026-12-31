@@ -1,3 +1,5 @@
+import type { Texture2D } from '../effects'
+
 /** float 使用数值；向量、列主序矩阵及其数组使用连续的浮点数据。 */
 export type Uniform2D = number | Float32Array
 
@@ -21,11 +23,15 @@ export interface ShaderFilter2D {
   readonly padding: number
   /** @internal */
   readonly setup: typeof setup
+  /** @internal */
+  readonly texture?: Texture2D
+  /** @internal */
+  readonly prepare?: (width: number, height: number, otherWidth: number, otherHeight: number) => void
 }
 
 interface ShaderPass {
   program: WebGLProgram
-  uploads: ((values: ShaderFilter2D['uniforms']) => void)[]
+  uploads: ((filter: ShaderFilter2D) => void)[]
   y: WebGLUniformLocation | null
   texel: WebGLUniformLocation | null
   size: WebGLUniformLocation | null
@@ -47,14 +53,24 @@ function bindUniforms(gl: WebGLRenderingContext, program: WebGLProgram) {
     }
     const name = key.replace(/\[0\]$/, '')
     const location = gl.getUniformLocation(program, key)
+    if (key === 'uOther' && type === gl.SAMPLER_2D) {
+      gl.useProgram(program)
+      gl.uniform1i(location, 1)
+      uploads.push((filter) => {
+        if (!filter.texture) {
+          throw new TypeError('Missing second filter texture')
+        }
+      })
+      continue
+    }
     const width = type === gl.FLOAT ? 1 : type === gl.FLOAT_VEC2 ? 2 : type === gl.FLOAT_VEC3 ? 3 : type === gl.FLOAT_VEC4 || type === gl.FLOAT_MAT2 ? 4 : type === gl.FLOAT_MAT3 ? 9 : type === gl.FLOAT_MAT4 ? 16 : 0
     if (!width) {
       throw new TypeError(`Unsupported filter uniform: ${name}`)
     }
     const length = width * size
     const array = size > 1 || key !== name
-    uploads.push((values) => {
-      const value = values[name]
+    uploads.push((filter) => {
+      const value = filter.uniforms[name]
       if (typeof value === 'number' && !array && length === 1 && Number.isFinite(value)) {
         gl.uniform1f(location, value)
         return
@@ -149,7 +165,7 @@ void main(){ gl_FragColor = shadeColor(texture2D(uSource, vUV)); }
         gl.uniform2f(pass.texel, 1 / width, 1 / height)
       }
       for (const upload of pass.uploads) {
-        upload(filter.uniforms)
+        upload(filter)
       }
     },
     dispose() {
@@ -157,6 +173,11 @@ void main(){ gl_FragColor = shadeColor(texture2D(uSource, vUV)); }
       programs.clear()
     },
   }
+}
+
+// 双输入合成只读取当前位置的主图，不扩大主图脏区。
+export function createTextureFilter(texture: Texture2D, fragment: string, uniforms: ShaderFilter2D['uniforms'], prepare: NonNullable<ShaderFilter2D['prepare']>): ShaderFilter2D {
+  return Object.freeze({ type: 'shader', texture, fragment, uniforms, prepare, padding: 0, setup })
 }
 
 /** 创建可与内置滤镜混排的单遍滤镜。首次绘制时链接；修改 uniform 后应省略 dirty 全量重绘。 */
