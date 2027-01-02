@@ -1,0 +1,8 @@
+export { createContactMonitor, hitDebugBody, inspectRigidBody } from './devtools/bodies'
+export type { DebugBodyOptions, DebugContact } from './devtools/bodies'
+export { createDebugClock } from './devtools/clock'
+export type { DebugClockOptions } from './devtools/clock'
+export { createSceneInspector } from './devtools/inspector'
+export type { DebugField, DebugNode } from './devtools/inspector'
+export { createResourceMonitor } from './devtools/resources'
+export type { DebugResourceSource } from './devtools/resources'

@@ -70,3 +70,27 @@ export function applyForce(bodies: readonly Body[], input: Force, mask?: Uint8Ar
   }
   return affected
 }
+
+interface MovingBody {
+  position: ArrayLike<number>
+  velocity: ArrayLike<number>
+  angularVelocity: ArrayLike<number>
+}
+
+/** 与万体持续施力相同的滚动校验，每步抽检 100 个刚体。 */
+export function checkMovingBodies(bodies: readonly MovingBody[], seq: number) {
+  if (seq < 32) {
+    return
+  }
+  const count = bodies.length
+  for (let j = 0; j < 100; j++) {
+    const body = bodies[((seq - 32) * 100 + j) % count]!
+    const p = body.position
+    const v = body.velocity
+    const w = body.angularVelocity
+    if (!(p[0]! >= 0 && p[0]! <= 10 && p[1]! >= 0 && p[1]! <= 10 && p[2]! >= 0 && p[2]! <= count / 100)
+      || !Number.isFinite(v[0]! + v[1]! + v[2]! + w[0]! + w[1]! + w[2]!)) {
+      throw new Error('Worker 刚体越界或速度无效')
+    }
+  }
+}

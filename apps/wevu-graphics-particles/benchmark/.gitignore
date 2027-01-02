@@ -1,1 +1,11 @@
 /probe.wasm
+/ordered.wasm
+/sequential.wasm
+/tuned.wasm
+/timed.wasm
+/incremental.wasm
+/voxel.wasm
+/execution/*.wasm
+/execution/plain.mjs
+/execution/sizes.ts
+/tiered.wasm

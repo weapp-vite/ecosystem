@@ -8,7 +8,20 @@ import { brotliCompressSync, brotliDecompressSync } from 'node:zlib'
 
 const animation = process.argv.includes('--animation')
 const diagnostic = process.argv.indexOf('--diagnostic')
-const large = diagnostic >= 0 || process.argv.includes('--large')
+const ordered = process.argv.indexOf('--ordered')
+const sequential = process.argv.indexOf('--sequential')
+const tuned = process.argv.indexOf('--tuned')
+const timed = process.argv.indexOf('--timed')
+const incremental = process.argv.indexOf('--incremental')
+const voxel = process.argv.indexOf('--voxel')
+const tiered = process.argv.indexOf('--tiered')
+const matrix = process.argv.indexOf('--matrix')
+const outline = process.argv.indexOf('--outline')
+const single = process.argv.indexOf('--single')
+const impulse = [voxel, sequential, tuned, timed, incremental, matrix, outline, single, tiered].some(i => i >= 0)
+const experiments = [ordered, diagnostic, sequential, tuned, timed, incremental, voxel, matrix, outline, single, tiered].filter(i => i >= 0)
+assert.ok(experiments.length <= 1, 'Choose a single experiment')
+const large = experiments.length > 0 || process.argv.includes('--large')
 const joints = process.argv.includes('--joints')
 const dense = large || joints || process.argv.includes('--dense3d')
 assert.ok(!joints || (!large && !animation), 'Choose one WASM kernel')
@@ -33,11 +46,13 @@ const flags = [
   `--remap-path-prefix=${sysroot}/lib/rustlib/src/rust=/rustc/${commit}`,
   `--remap-path-prefix=${cwd}=/physics/`,
 ]
-const feature = joints ? 'joints' : diagnostic >= 0 ? 'diagnostic' : large ? 'large' : ''
+const feature = joints ? 'joints' : experiments.length ? process.argv[experiments[0]].slice(2) : large ? 'large' : ''
+const level = process.argv.find(a => a.startsWith('--opt='))?.slice(6)
+assert.ok(level === undefined || (outline >= 0 && ['2', '3', 's'].includes(level)), 'Use --opt=2|3|s with --outline')
 const log = execFileSync('cargo', ['build', '--locked', '--release', ...(feature ? ['--features', feature] : []), '--target', target, '--message-format=json'], {
   cwd,
   encoding: 'utf8',
-  env: { ...process.env, CARGO_ENCODED_RUSTFLAGS: flags.join('\x1F') },
+  env: { ...process.env, ...(impulse && { CARGO_PROFILE_RELEASE_OPT_LEVEL: level ?? '2' }), CARGO_ENCODED_RUSTFLAGS: flags.join('\x1F') },
 })
 const artifact = log.trim().split('\n').map(line => JSON.parse(line)).find(entry => entry.reason === 'compiler-artifact' && entry.target.name === (animation ? 'wevu_animation' : dense ? 'wevu_dense3d' : 'wevu_physics'))
 const raw = readFileSync(artifact.filenames.find(name => name.endsWith('.wasm')))
@@ -45,14 +60,23 @@ assert.ok(!raw.includes(homedir()) && !raw.includes(cwd), 'Local build path in W
 const module = new WebAssembly.Module(raw)
 assert.deepEqual(WebAssembly.Module.imports(module), [])
 assert.ok(WebAssembly.Module.exports(module).every(e => e.kind === 'memory' || e.kind === 'function'))
-const { memory, abi, probeRound } = new WebAssembly.Instance(module).exports
-assert.equal(abi(), joints ? 2 : 1)
+const { memory, abi, probeRound, setSequential, siPhase, setTierFocus } = new WebAssembly.Instance(module).exports
+assert.equal(abi(), single >= 0 ? 3 : joints ? 2 : 1)
 assert.ok(memory.buffer.byteLength <= memoryLimit, 'WASM memory budget exceeded')
-if (diagnostic >= 0) {
-  const output = process.argv[diagnostic + 1]
-  assert.ok(output && !check && !animation && typeof probeRound === 'function')
+assert.equal(typeof setSequential === 'function', impulse)
+assert.equal(typeof setTierFocus === 'function', tiered >= 0)
+assert.equal(typeof siPhase === 'function', timed >= 0)
+if (experiments.length) {
+  const output = process.argv[experiments[0] + 1]
+  assert.ok(output && !check && !animation)
+  assert.equal(typeof probeRound === 'function', diagnostic >= 0)
+  if (ordered >= 0 || (impulse && timed < 0)) {
+    const size = brotliCompressSync(raw).length
+    assert.ok(raw.length <= 100 * 1024 && size <= 24 * 1024, `${feature} kernel over budget: ${raw.length} B / br ${size} B`)
+  }
+  assert.ok(raw.length <= 100 * 1024, 'Experiment exceeds WASM size budget')
   writeFileSync(output, raw)
-  console.log({ version, diagnostic: raw.length, memory: memory.buffer.byteLength })
+  console.log({ version, [feature]: raw.length, memory: memory.buffer.byteLength })
   process.exit(0)
 }
 assert.equal(probeRound, undefined)

@@ -27,6 +27,23 @@ const budgets = [
   ['rotatingCcd', 20_000, `export { createRigidWorld2D, rotatingCcd2D } from '@wevu/pixijs/physics'`],
   ['spriteEffects', 21_000, `export { createSpritePipeline2D } from '@wevu/pixijs/effects'`],
   ['dynamicEffects', 25_000, `export { createSpritePipeline2D, createEffectRegion2D, createAdaptiveFilterQuality2D } from '@wevu/pixijs/effects'`],
+  ['rootCharacter', 76_000, `export { createCharacterWorld3D } from '@wevu/pixijs'`],
+  ['rootVehicle', 72_000, `export { createVehicleWorld3D } from '@wevu/pixijs'`],
+  ['rootAdvanced', 68_000, `export { createAdvancedWorld3D } from '@wevu/pixijs'`],
+  ['rootSpace', 58_000, `export { createExtendedWorld3D } from '@wevu/pixijs'`],
+  ['physicsVehicle', 72_000, `export * from '@wevu/pixijs/physics-ext/vehicle'`],
+  ['physicsAdvanced', 68_000, `export * from '@wevu/pixijs/physics-ext/advanced'`],
+  ['physicsSpace', 58_000, `export * from '@wevu/pixijs/physics-ext/3d'`],
+  ['physicsExt', 25_000, `export * from '@wevu/pixijs/physics-ext'`],
+  ['devtools', 16_000, `export * from '@wevu/pixijs/devtools'`],
+  ['resources', 22_000, `export * from '@wevu/pixijs/resources'`],
+  ['save', 14_000, `export * from '@wevu/pixijs/save'`],
+  ['progression', 16_000, `export * from '@wevu/pixijs/progression'`],
+  ['combat', 18_000, `export * from '@wevu/pixijs/combat'`],
+  ['story', 18_000, `export * from '@wevu/pixijs/story'`],
+  ['ai', 20_000, `export * from '@wevu/pixijs/ai'`],
+  ['net', 18_000, `export * from '@wevu/pixijs/net'`],
+  ['landscape', 36_000, `export * from '@wevu/pixijs/landscape'`],
   ['studio', 74_000, `export * from '@wevu/pixijs/studio'`],
   ['spatial', 24_000, `export * from '@wevu/pixijs/studio/3d'`],
   ['monitor', 12_000, `export * from '@wevu/pixijs/studio/monitor'`],
@@ -48,6 +65,7 @@ const budgets = [
   ['pageLite', 12_500, `export { useGraphicsPageLite } from '@wevu/pixijs'`],
   ['page', 33_500, `export { useGraphicsPage } from '@wevu/pixijs'`],
   ['fixedStep', 720, `export { createFixedStep } from '@wevu/pixijs/game'`],
+  ['rootFixedStep', 720, `export { createFixedStep } from '@wevu/pixijs'`],
   ['physics2D', 4_900, `export { createPhysicsWorld2D } from '@wevu/pixijs/2d'`],
   ['gridPhysics2D', 6_000, `export { createGridPhysicsWorld2D } from '@wevu/pixijs/2d'`],
   ['rigidPhysics2D', 15_500, `export { createRigidWorld2D } from '@wevu/pixijs/physics'`],
@@ -74,8 +92,10 @@ const budgets = [
     export { createRenderer2D, Rect2D } from '@wevu/pixijs/2d'
     export { createScene3D } from '@wevu/pixijs/3d'
   `],
+  // 与原页面、2D、3D、小游戏四组相同的 API 组合，不能把所有新领域都强制保活。
   ['full', 207_000, `
-    export * as page from '@wevu/pixijs'
+    import { animateProgress, createAnimationSlot, createCubicBezierEasing, createGraphicsPage, createGraphicsPageLite, createKeyframeTrack, createStepsEasing, createSwipeGesture, createVectorKeyframeTrack, createWeappOffscreenCanvas, getViewportContent, getWeappCanvas, loopProgress, useGraphicsPage, useGraphicsPageLite } from '@wevu/pixijs'
+    export const page = { animateProgress, createAnimationSlot, createCubicBezierEasing, createGraphicsPage, createGraphicsPageLite, createKeyframeTrack, createStepsEasing, createSwipeGesture, createVectorKeyframeTrack, createWeappOffscreenCanvas, getViewportContent, getWeappCanvas, loopProgress, useGraphicsPage, useGraphicsPageLite }
     export * as canvas from '@wevu/pixijs/2d'
     export * as scene from '@wevu/pixijs/3d'
     export * as game from '@wevu/pixijs/game'
@@ -108,6 +128,9 @@ for (const [name, ceilingBytes, contents] of budgets) {
     failures.push(`${name}: ${bytes} bytes exceeds ${ceilingBytes} bytes`)
   }
   const [bundle] = Object.values(metafile.outputs)
+  if (name.startsWith('root') && bundle.imports.some(item => item.path === 'wevu')) {
+    failures.push(`${name}: non-page imports must not retain Wevu lifecycle hooks`)
+  }
   for (const [path, input] of Object.entries(bundle.inputs)) {
     if (name !== 'wasmWorld' && input.bytesInOutput > 0 && path.includes('physics-wasm')) {
       failures.push(`${name}: unexpected WASM adapter`)

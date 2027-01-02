@@ -80,6 +80,72 @@ export async function verifyGlyphAtlas(page) {
       renderer.dispose()
       return result
     }
+    // 保留真实字体、光栅化和 WebGL，仅约束宿主能给出的文字度量。
+    const frames = []
+    function compactLabels(widthOnly, native) {
+      const atlas = createGlyphAtlas2D({
+        size: 96,
+        maxPages: 3,
+        idleFrames: 24,
+        createCanvas(w, h) {
+          const canvas = new OffscreenCanvas(w, h)
+          const ctx = canvas.getContext('2d')
+          if (widthOnly) {
+            const measure = ctx.measureText.bind(ctx)
+            ctx.measureText = text => ({ width: measure(text).width })
+          }
+          return native ? canvas : Object.freeze({ width: w, height: h, getContext: () => ctx })
+        },
+      })
+      const canvas = document.createElement('canvas')
+      const gl = canvas.getContext('webgl', { antialias: false })
+      const renderer = createWebGLRenderer2D(canvas, { features: [atlas], maxRasterPixels: 0, scaleMode: 'nearest' })
+      renderer.resize(384, 288, 1)
+      const group = renderer.stage.group()
+      group.text('TYPE / 01', { x: 26, y: 39, color: '#91ece0', font: 'bold 16px monospace' })
+      const labels = Array.from({ length: 6 }, (_, i) => group.text('', {
+        x: 77 + (i % 3) * 114,
+        y: 129 + Math.floor(i / 3) * 96,
+        align: 'center',
+        font: 'bold 40px monospace',
+        color: i % 2 ? '#ffd485' : '#c2fff0',
+      }))
+      renderer.cache(group)
+      const pixels = new Uint8Array(384 * 288 * 4)
+      let maxColorError = 0
+      let maxAlphaError = 0
+      let sample = 0
+      for (let tick = 0; tick < 26; tick++) {
+        for (const [i, node] of labels.entries()) {
+          node.text = String.fromCharCode(65 + ((tick * 6 + i) % 26))
+        }
+        renderer.render()
+        if (tick % 5 === 0) {
+          gl.readPixels(0, 0, 384, 288, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+          if (!widthOnly) {
+            if (!pixels.some((value, i) => i % 4 === 3 && value)) {
+              throw new Error('Empty measured glyph reference')
+            }
+            frames.push(pixels.slice())
+          }
+          else {
+            const reference = frames[sample++]
+            for (let i = 0; i < pixels.length; i++) {
+              const delta = Math.abs(reference[i] - pixels[i])
+              if (i % 4 === 3) {
+                maxAlphaError = Math.max(maxAlphaError, delta)
+              }
+              else {
+                maxColorError = Math.max(maxColorError, delta)
+              }
+            }
+          }
+        }
+      }
+      const result = { maxColorError, maxAlphaError, evictions: atlas.stats.evictions, pages: atlas.stats.pages, error: gl.getError() }
+      renderer.dispose()
+      return result
+    }
     // 用同一个真字形的不同颜色制造确定的空间压力，不依赖平台字体的具体墨迹宽度。
     reference.textAlign = 'left'
     const metrics = reference.measureText('H')
@@ -188,8 +254,17 @@ export async function verifyGlyphAtlas(page) {
       checks.error = gl.getError()
       return checks
     }
-    return { layout: [draw(false), draw(true)], separate: rotate(false), shared: rotate(true), shrink: rotate(true, true), pageBytes: cell * cell * 4 }
+    compactLabels(false, false)
+    const packed = [compactLabels(true, false), compactLabels(true, true)]
+    return { packed, layout: [draw(false), draw(true)], separate: rotate(false), shared: rotate(true), shrink: rotate(true, true), pageBytes: cell * cell * 4 }
   })
+  for (const sample of results.packed) {
+    assert.equal(sample.maxAlphaError, 0, 'coverage must match pixel for pixel through atlas turnover')
+    // 抗锯齿边缘在预乘与非预乘 RGBA 之间转换时可能有 1 个量化单位的舍入差。
+    assert.ok(sample.maxColorError <= 1, `glyph color error: ${sample.maxColorError}`)
+    assert.ok(sample.evictions > 0 && sample.pages <= 3)
+    assert.equal(sample.error, 0)
+  }
   for (const result of results.layout) {
     assert.deepEqual(result.first, { pages: 1, pixels: 96 * 96, glyphs: 1, hits: 1, evictions: 0, compactions: 0 })
     assert.equal(result.tile, true, 'atlas ink matches an independent Canvas glyph')

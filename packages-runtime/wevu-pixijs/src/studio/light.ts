@@ -152,6 +152,8 @@ export interface PbrScene {
   meshes: readonly PbrMesh[]
   /** 垂直视角 60°，近远平面为 0.1 和 1000。 */
   camera: Required<Camera3D>
+  /** 可选列主序世界到裁剪矩阵；灯光和透明排序仍使用 camera 的位置和方向。 */
+  viewProjection?: Float32Array
   directional?: PbrDirectionalLight
   spot?: PbrSpotLight
   environment?: PbrEnvironment

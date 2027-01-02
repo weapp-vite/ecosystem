@@ -1,0 +1,125 @@
+{
+  "kind": "wevu-brain",
+  "version": 1,
+  "initial": "watch",
+  "perception": {
+    "range": 5.5,
+    "fov": 120,
+    "memory": 3,
+    "decay": 4,
+    "switchMargin": 6
+  },
+  "states": [
+    {
+      "id": "watch",
+      "root": {
+        "id": "route",
+        "type": "selector",
+        "children": [
+          {
+            "id": "corner",
+            "type": "guard",
+            "test": "arrived",
+            "child": {
+              "id": "pause",
+              "type": "sequence",
+              "children": [
+                {
+                  "id": "linger",
+                  "type": "wait",
+                  "seconds": 0.4
+                },
+                {
+                  "id": "pivot",
+                  "type": "action",
+                  "action": "turn"
+                }
+              ]
+            }
+          },
+          {
+            "id": "loop",
+            "type": "action",
+            "action": "patrol"
+          }
+        ]
+      }
+    },
+    {
+      "id": "alarm",
+      "root": {
+        "id": "priority",
+        "type": "selector",
+        "children": [
+          {
+            "id": "near",
+            "type": "guard",
+            "test": "close",
+            "child": {
+              "id": "lock",
+              "type": "action",
+              "action": "capture"
+            }
+          },
+          {
+            "id": "inSight",
+            "type": "guard",
+            "test": "visible",
+            "child": {
+              "id": "pursue",
+              "type": "action",
+              "action": "chase"
+            }
+          },
+          {
+            "id": "trace",
+            "type": "action",
+            "action": "search"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rest",
+      "root": {
+        "id": "escape",
+        "type": "action",
+        "action": "retreat"
+      }
+    },
+    {
+      "id": "squad",
+      "root": {
+        "id": "form",
+        "type": "action",
+        "action": "assemble"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "*",
+      "when": "hurt",
+      "to": "rest",
+      "after": 0
+    },
+    {
+      "from": "*",
+      "when": "order",
+      "to": "squad",
+      "after": 0
+    },
+    {
+      "from": "*",
+      "when": "contact",
+      "to": "alarm",
+      "after": 0
+    },
+    {
+      "from": "*",
+      "when": "always",
+      "to": "watch",
+      "after": 0
+    }
+  ]
+}

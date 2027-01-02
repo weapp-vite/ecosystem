@@ -1,0 +1,5 @@
+export { createResourceSource } from './resources/http'
+export { createResourceManager } from './resources/manager'
+export type { ResourceLoadOptions, ResourceOptions, ResourceReport, ResourceView } from './resources/manager'
+export { readResourceManifest } from './resources/manifest'
+export type { ResourceEntry, ResourceManifest, ResourceSource } from './resources/manifest'

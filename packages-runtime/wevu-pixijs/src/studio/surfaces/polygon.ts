@@ -1,3 +1,5 @@
+import { planarLength } from './planar'
+
 type Point = readonly [number, number]
 export type Polygon = readonly Point[]
 
@@ -81,7 +83,7 @@ export function scanPolygon(p: Polygon, q?: Polygon, state?: Interval, side = 1)
     const end = p[(i + 1) % p.length]!
     const dx = end[0] - u
     const dy = end[1] - v
-    const length = Math.hypot(dx, dy)
+    const length = planarLength(dx, dy)
     if (!Number.isFinite(length)) {
       throw new RangeError('Expected finite polygon vertices')
     }

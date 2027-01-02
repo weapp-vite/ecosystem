@@ -1,7 +1,7 @@
 import type { Showcase } from '../showcase/contract'
 import { createGlyphAtlas2D, createVectorFeature2D, createWebGLRenderer2D } from '@wevu/pixijs/effects'
 
-export const typecase: Showcase = {
+export const typecase = {
   title: '活字转盘',
   kind: 'webgl',
   actions: ['轮换', '半幅', '低显存', '静帧'],
@@ -24,21 +24,27 @@ export const typecase: Showcase = {
     const area = 384 * 288
     let mode = -1
     let last = -1
+    function draw(time: number, action: number) {
+      if (mode !== action) {
+        mode = action
+        view.setTextureBudget(3 * 96 * 96 * 4 + 512 + area * (action === 1 ? 6 : action === 2 ? 4.5 : 16))
+      }
+      const tick = action === 3 ? 0 : Math.floor(time * 5)
+      if (tick !== last) {
+        last = tick
+        for (let i = 0; i < labels.length; i++) {
+          labels[i]!.text = String.fromCharCode(65 + ((tick * 6 + i) % 26))
+        }
+      }
+      view.render(action === 1 || action === 2 ? blur : undefined)
+    }
     return {
+      stats: view.stats,
+      atlas: atlas.stats,
       pick() { view.memoryPressure() },
+      draw,
       render(time, action) {
-        if (mode !== action) {
-          mode = action
-          view.setTextureBudget(3 * 96 * 96 * 4 + 512 + area * (action === 1 ? 6 : action === 2 ? 4.5 : 16))
-        }
-        const tick = action === 3 ? 0 : Math.floor(time * 5)
-        if (tick !== last) {
-          last = tick
-          for (let i = 0; i < labels.length; i++) {
-            labels[i]!.text = String.fromCharCode(65 + ((tick * 6 + i) % 26))
-          }
-        }
-        view.render(action === 1 || action === 2 ? blur : undefined)
+        draw(time, action)
         const a = atlas.stats
         const s = view.stats
         return `字库 ${a.pages} 页 · 淘汰 ${a.evictions} · 整理 ${a.compactions} · 采样 ${s.filterScale} · ${Math.ceil(s.textureBytes / 1024)} KiB`
@@ -46,4 +52,4 @@ export const typecase: Showcase = {
       dispose: view.dispose,
     }
   },
-}
+} satisfies Showcase

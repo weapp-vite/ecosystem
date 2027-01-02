@@ -204,6 +204,13 @@ export function createLightPass<T extends string>(
     }
     const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array
     writeViewProjection(view, viewport[2]! / viewport[3]!, scene.camera, axis)
+    const matrix = scene.viewProjection
+    if (matrix) {
+      if (matrix.length !== 16) {
+        invalidPbr('Expected mat4')
+      }
+      view.set(matrix)
+    }
     gl.disable(gl.BLEND)
     gl.disable(gl.CULL_FACE)
     gl.disable(gl.SCISSOR_TEST)

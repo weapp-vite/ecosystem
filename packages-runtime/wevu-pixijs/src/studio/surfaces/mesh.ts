@@ -87,18 +87,20 @@ function build(faces: Face[]) {
 }
 
 // 同一索引只保留一个可写三角形窄相代理，避免为每个面常驻三套棱信息。
-function triangle() {
+export function createTriangleProxy() {
   const vertices: XYZ[] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
   const edges = vertices.map((start, i) => ({ start, end: vertices[(i + 1) % 3]!, length: 0, direction: [0, 0, 0] as XYZ }))
   const normals: Vector[] = []
   const low: XYZ = [0, 0, 0]
   const high: XYZ = [0, 0, 0]
   const body: ConvexBody3D = { position: [0, 0, 0], vertices, edges, normals, radius: 0, bounds: [low, high] }
-  return ({ a, b, c, normal }: Face) => {
+  const sides: XYZ[] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+  return ({ a, b, c, normal }: Face, planar: boolean) => {
     set(body.position, ...a)
     difference(vertices[1]!, b, a)
     difference(vertices[2]!, c, a)
     normals[0] = normal
+    normals.length = 1
     for (const edge of edges) {
       difference(edge.direction, edge.end, edge.start)
       edge.length = Math.hypot(...edge.direction)
@@ -108,6 +110,11 @@ function triangle() {
     for (let i = 0; i < 3; i++) {
       low[i] = Math.min(0, vertices[1]![i]!, vertices[2]![i]!)
       high[i] = Math.max(0, vertices[1]![i]!, vertices[2]![i]!)
+      // 两个三角形共面时，棱叉积不能在平面内分离它们；双方都需补测边法线。
+      if (planar) {
+        cross(sides[i]!, normal, edges[i]!.direction)
+        normals.push(sides[i]!)
+      }
     }
     return body
   }
@@ -136,7 +143,7 @@ function glidesAlong(body: ConvexBody3D | Cylinder3D, { a, normal }: Face, delta
 
 function index(faces: Face[]): TriangleMesh3D {
   const { nodes, order } = build(faces)
-  const facet = triangle()
+  const facet = createTriangleProxy()
   const low: XYZ = [0, 0, 0]
   const high: XYZ = [0, 0, 0]
   const d: XYZ = [0, 0, 0]
@@ -173,7 +180,7 @@ function index(faces: Face[]): TriangleMesh3D {
         if (blockingOnly && glidesAlong(body, face, delta, p)) {
           continue
         }
-        const target = facet(face)
+        const target = facet(face, !cylinder && !body.radius && body.vertices.length === 3)
         const hit = cylinder
           ? delta === zero && !turn ? collideCylinder3D(body, target) : castCylinder(body, target, delta, turn)
           : tumble ? sweepSpinning(body, target, delta, tumble) : sweepConvex3D(body, target, delta)

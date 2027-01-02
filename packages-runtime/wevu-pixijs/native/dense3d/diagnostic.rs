@@ -19,6 +19,12 @@ pub(super) struct Probe {
     pub manifolds: u32,
     pub contacts: u32,
     pub rescans: u32,
+    pub words: u32,
+    pub visits: u32,
+    pub candidates: u32,
+    pub points: u32,
+    pub positive: u32,
+    pub changed: u32,
 }
 
 impl Probe {
@@ -56,6 +62,8 @@ impl Probe {
         depth: f64,
     ) {
         self.contacts += 1;
+        self.points += hit.count.max(1) as u32;
+        self.positive += u32::from(depth > 0.);
         if a.radius == 0. && b.radius == 0. {
             self.manifolds += 1;
         }
@@ -70,6 +78,16 @@ impl Probe {
             black_box((&left, &right));
         }
     }
+}
+
+// 只做主轴选择和区间排序。宿主必须恢复本轮输入之后再执行建格或真实扫描。
+#[export_name = "probeSort"]
+pub extern "C" fn probe_sort() -> i32 {
+    let w = unsafe { &mut *core::ptr::addr_of_mut!(WORLD) };
+    if !w.ready {
+        return -1;
+    }
+    black_box(w.index()).0 as i32
 }
 
 #[export_name = "probeStats"]
@@ -97,6 +115,12 @@ pub extern "C" fn probe_round(mode: i32, first: i32) -> i32 {
         manifolds: 0,
         contacts: 0,
         rescans: 0,
+        words: 0,
+        visits: 0,
+        candidates: 0,
+        points: 0,
+        positive: 0,
+        changed: 0,
     };
     let changed = w.sweep(first != 0);
     w.probe.mode = 0;

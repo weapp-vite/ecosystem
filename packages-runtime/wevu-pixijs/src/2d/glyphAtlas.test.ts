@@ -24,8 +24,15 @@ function host(widthOnly = false) {
       getImageData(x: number, y: number, w: number, h: number) {
         reads.push([x, y, w, h])
         const data = new Uint8ClampedArray(w * h * 4)
-        data[0] = painted.length
-        data[data.length - 1] = 255
+        if (widthOnly) {
+          // 左上仅有一个极浅的黑色像素，右下是不透明像素，四周留白。
+          data[(w * 2 + 3) * 4 + 3] = 1
+          data[((h - 3) * w + w - 3) * 4 + 3] = 255
+        }
+        else {
+          data[0] = painted.length
+          data[data.length - 1] = 255
+        }
         return { data }
       },
     }
@@ -168,7 +175,10 @@ it('lays out width-only hosts and keeps font, color and baseline variants distin
   label.font = '12px serif'
   atlas.build(label, emit)
   expect(painted).toEqual(['0', '0', '0', '0'])
-  expect(output.map(({ quad }) => quad[1])).toEqual([-5, -13, -13, -19])
+  expect(output.map(({ quad }) => quad[1])).toEqual([-4, -12, -12, -18])
+  expect(output[0].quad.slice(0, 2)).toEqual([-3, -4])
+  expect(output[0].image.pixels[(64 + 1) * 4 + 3]).toBe(1)
+  expect(output[0].image.pixels[(14 * 64 + 11) * 4 + 3]).toBe(255)
 })
 
 it('declines unsupported nodes and rejects invalid layout or oversize glyphs before painting', () => {

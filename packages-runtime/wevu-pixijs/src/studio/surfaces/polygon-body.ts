@@ -1,4 +1,5 @@
 import type { Polygon, PolygonContact2D } from './polygon'
+import { rotationAxis } from './planar'
 import { scanPolygon } from './polygon'
 
 export interface PolygonBody2D {
@@ -49,8 +50,9 @@ function moments(vertices: Polygon, mass: number) {
   return { x: ox + cx, y: oy + cy, inertia }
 }
 
-/** 用世界顶点创建独立凸多边形薄片；质量为 0 时固定不动，不响应冲量。 */
-export function createPolygonBody2D(points: Polygon, mass = 1): PolygonBody2D {
+function polygonBody(points: Polygon, mass: number, rest: Polygon): PolygonBody2D & { resetPose: () => void }
+function polygonBody(points: Polygon, mass: number): PolygonBody2D
+function polygonBody(points: Polygon, mass: number, rest?: Polygon): PolygonBody2D {
   if (mass !== 0 && !(mass > 0 && Number.isFinite(mass) && Number.isFinite(1 / mass))) {
     throw new RangeError('Invalid polygon mass')
   }
@@ -71,8 +73,9 @@ export function createPolygonBody2D(points: Polygon, mass = 1): PolygonBody2D {
     x += dx
     y += dy
     angle += radians
-    const c = Math.cos(angle)
-    const s = Math.sin(angle)
+    // 第一顶点马上由下方循环覆写，临时复用它，避免逐步分配旋转向量。
+    rotationAxis(angle, vertices[0]!)
+    const [c, s] = vertices[0]!
     for (let i = 0; i < local.length; i++) {
       const [u, v] = local[i]!
       const point = vertices[i]!
@@ -98,7 +101,32 @@ export function createPolygonBody2D(points: Polygon, mass = 1): PolygonBody2D {
       move(body.vx * seconds, body.vy * seconds, body.angularVelocity * seconds)
     },
   }
+  if (rest) {
+    return Object.assign(body, {
+      resetPose() {
+        x = center.x
+        y = center.y
+        angle = 0
+        for (let i = 0; i < rest.length; i++) {
+          const p = vertices[i]!
+          p[0] = rest[i]![0]
+          p[1] = rest[i]![1]
+        }
+      },
+    })
+  }
   return body
+}
+
+/** 用世界顶点创建独立凸多边形薄片；质量为 0 时固定不动，不响应冲量。 */
+export function createPolygonBody2D(points: Polygon, mass = 1): PolygonBody2D {
+  return polygonBody(points, mass)
+}
+
+/** 仅世界中的母体保存原始世界顶点，避免重新合成坐标时的尾数误差改变相切结果。 */
+export function createRestorablePolygon2D(points: Polygon, mass = 1) {
+  const rest = mass ? points.map(([u, v]) => [u, v] as const) : []
+  return polygonBody(points, mass, rest)
 }
 
 /**

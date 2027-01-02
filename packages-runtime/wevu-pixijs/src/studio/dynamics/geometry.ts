@@ -155,7 +155,8 @@ function toggle(edges: Map<number, [number, number]>, a: number, b: number, size
   }
 }
 
-function triangulate(points: Vector[]) {
+/** 对已校验的点云构造凸包；法线朝外，三角形索引本身不保证绕序。 */
+export function triangulate(points: Vector[]) {
   const { indices, tolerance } = seed(points)
   const inside: XYZ = [0, 0, 0]
   for (const i of indices) {

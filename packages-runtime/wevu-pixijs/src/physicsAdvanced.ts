@@ -1,0 +1,6 @@
+export { createAdvancedWorld3D } from './physics-ext/advanced'
+export type { AdvancedWorldOptions3D, CollidingSoftSpec, ContinuousHullSpec, ContinuousMeshSpec } from './physics-ext/advanced'
+export type { ContinuousHit3D } from './physics-ext/continuous'
+export type { SpatialFracture, SpatialImpact, SpatialSoftBody } from './physics-ext/space'
+export type { SpatialBody3D } from './physics-ext/spatialBody'
+export type { SpatialBreak, SpatialJoint, SpatialJointOptions } from './physics-ext/spatialJoints'

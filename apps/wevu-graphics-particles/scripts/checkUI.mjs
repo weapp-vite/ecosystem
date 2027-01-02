@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import { createInventory } from '../benchmark/ui/inventory.ts'
+
+for (const [width, height] of [[280, 410], [360, 564], [480, 680]]) {
+  const sessions = []
+  const bag = createInventory(width, height, { open(session) {
+    sessions.push(session)
+    return () => sessions.splice(sessions.indexOf(session), 1)
+  } })
+  const tap = (x, y) => {
+    bag.pointer('start', x, y)
+    bag.pointer('end', x, y)
+  }
+  const confirm = () => tap(width / 2 + 60, height / 2 + 84)
+  const top = bag.list.scroll.view.y
+  const viewport = bag.list.scroll.surface.height
+  assert.equal(bag.count, 10000)
+  assert.ok(bag.list.poolSize <= Math.ceil(viewport / 64) + 3)
+  tap(36, top + 20)
+  assert.equal(bag.preview, 0)
+  tap(8, 10)
+  assert.equal(bag.preview, -1)
+  assert.equal(bag.equipped[0], -1)
+  tap(36, top + 20)
+  confirm()
+  assert.equal(bag.equipped[0], 0)
+  assert.match(bag.power, /12$/)
+  bag.pointer('start', 44, top + 120)
+  bag.pointer('move', 44, top + 45)
+  bag.pointer('end', 44, top - 8)
+  assert.equal(bag.list.first, 2)
+  assert.equal(bag.preview, -1)
+  tap(width - 30, height - 20)
+  assert.equal(bag.list.last, 9999)
+  tap(80, top + viewport - 22)
+  assert.equal(bag.preview, 9999)
+  confirm()
+  assert.equal(bag.equipped[0], 9999)
+  tap(30, 86)
+  const session = sessions[0]
+  session.change('没有这件')
+  assert.equal(bag.count, 0)
+  session.confirm('长剑')
+  assert.equal(sessions.length, 0)
+  assert.equal(bag.list.first, 0)
+  assert.equal(bag.count, 1111)
+  tap(34, top + 20)
+  assert.equal(bag.preview, 3)
+  confirm()
+  assert.equal(bag.equipped[0], 3)
+  tap(34, top + 20)
+  confirm()
+  assert.equal(bag.equipped[0], -1)
+  tap(width - 34, 86)
+  assert.equal(bag.count, 10000)
+  tap(width * 0.625, 138)
+  assert.equal(bag.category, 2)
+  assert.equal(bag.count, 3333)
+  bag.resize(300, 464)
+  tap(20, bag.list.scroll.view.y + 20)
+  assert.equal(bag.preview, 1)
+  bag.dispose()
+  assert.equal(bag.ui.modalDepth, 0)
+  console.log(`Inventory ${width}×${height}: drag, search, equip, replace, unequip, recycle, resize and dispose OK`)
+}

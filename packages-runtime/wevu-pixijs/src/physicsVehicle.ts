@@ -1,0 +1,5 @@
+export type { AdvancedWorldOptions3D, ContinuousHullSpec, ContinuousMeshSpec } from './physics-ext/advanced'
+export type { SpatialBody3D } from './physics-ext/spatialBody'
+export type { Wheel3D, WheelOptions3D } from './physics-ext/tire'
+export { createVehicleWorld3D } from './physics-ext/vehicle'
+export type { Vehicle3D, VehicleInput3D, VehicleOptions3D } from './physics-ext/vehicle'

@@ -2,21 +2,123 @@
 
 用于制作小游戏和交互图形的独立库。玩法代码对接画布、输入、帧循环和素材服务；启动入口连接小游戏原生宿主或 H5。场景组织参考 [PixiJS](https://pixijs.com/8.x/examples)，不是 PixiJS 的移植或 API 兼容层。
 
-先按宿主选启动入口，再用 `/2d` 或 `/3d` 编写玩法。Wevu 普通小程序页面可单独用 `useGraphicsPage()` 管理动画画布，不等于部署原生小游戏。
+游戏运行时统一从 **`@wevu/pixijs`** 命名导入，无需记忆功能子路径。只需要用到的函数和类型，不要用 `import *` 保留整个命名空间。
 
-| 入口 | 常用 API |
+```ts
+import type { WheelOptions3D } from '@wevu/pixijs'
+import { createCharacterWorld3D, createRenderer2D, createVehicleWorld3D } from '@wevu/pixijs'
+```
+
+| 领域 | 常用 API |
 | --- | --- |
-| `@wevu/pixijs` | `useGraphicsPage()`：在同步 `setup` 中挂载画布，不用手动传入生命周期钩子 |
-| `@wevu/pixijs/2d` | `createRenderer2D`：用 `stage.rect()`、`stage.sprite()`、`stage.group()` 组成场景，用 `hitTest()` 拾取 |
-| `@wevu/pixijs/effects` | `createSpritePipeline2D`：多图页合批、离屏纹理、Alpha 遮罩和滤镜链 |
-| `@wevu/pixijs/3d` | `createScene3D`：用 `scene.box()` 添加立体对象，通过 `pick()` 拾取或用 `project()` 放置屏幕标记 |
-| `@wevu/pixijs/game` | 按宿主命名导入：微信 `startMiniGame`、抖音 `startDouyinGame`、支付宝 `startAlipayGame`、百度 `startBaiduGame`、京东 `startJdGame`、小红书试验入口 `startXiaohongshuGame`、H5 或 App WebView `startWebGame` |
+| 小程序页面 | `useGraphicsPage`、`createGraphicsPage` |
+| 2D 与特效 | `createRenderer2D`、`createSpritePipeline2D` |
+| 3D 与物理 | `createScene3D`、`createExtendedWorld3D`、`createAdvancedWorld3D`、`createVehicleWorld3D` |
+| 场景与玩法 | `createGameLevel`、`createSceneManager`、`createGameUI` |
+| 小游戏启动 | `startMiniGame`、`startDouyinGame`、`startAlipayGame`、`startBaiduGame`、`startJdGame`、`startXiaohongshuGame`、`startWebGame` |
+
+根入口使用项目的 `wevu` 运行时。ESM 构建支持按需裁剪；无 `wevu` 的独立宿主和 Worker 仍可选择已有的专用入口。`.wasm?init` 等资源和构建期 CLI 仍按原路径加载。同名类型中，`WheelOptions3D` 用于车辆，`RaycastWheelOptions3D` 用于独立射线轮；`CharacterOptions3D` 用于运动控制，`GltfCharacterOptions3D` 用于模型动画；`SpatialMaterial` 与 `SceneSpatialMaterial` 分别为物理和场景材质，`PbrPointLight` 与 `StudioPbrPointLight` 分别用于 glTF 和工作台。
+
+## 关卡工坊、场景栈与地图寻路
+
+从 `@wevu/pixijs` 按需导入，不要求使用编辑器或 WebGL。构建 `@wevu/pixijs` 后，在 `apps/wevu-graphics-particles` 执行 `pnpm build:world`，用微信开发者工具打开 `dist/benchmark`。完整工作台的「关卡工坊」也可以进入。
+
+在画布上拖动模型，松手吸附到格心。用「模型 → 存为预制件」保存当前实例的模型、碰撞、动画和事件默认值，再点模板、点地图放置副本。编辑实例不会同步修改其他副本。「项目」可以导入关卡 JSON、导入地图的可走区域、或把三维场景编辑器导出的 `SpatialScene` 作为模型，替换选中项。模型的 Y 轴朝上，原点是格心地面，1 单位等于 1 格。地形画笔的一次连续笔划可以整笔撤销。
+
+点「试玩」会加载独立副本。在示例中，点木闸开路，点右上角驿站自动寻路，途经星晶会触发收集。试完返回，地图和物件不变。点「项目 → 导出 JSON」，将复制的内容保存为 `level.json`，使用和 `benchmark/world/play.vue` 相同的入口：
+
+```ts
+import { createPbrRenderer, createGameLevel, createLevelView, createSceneManager } from '@wevu/pixijs'
+import level from './level.json'
+
+const scenes = createSceneManager()
+const game = createGameLevel(level, ({ name, id }) => console.log(name, id))
+const view = createLevelView(gl.drawingBufferWidth, gl.drawingBufferHeight)
+const renderer = createPbrRenderer(gl)
+scenes.push(game)
+game.tap('lock') // 示例关卡中的闸门
+game.moveTo({ x: 9, y: 1 })
+// 放在项目已有帧循环内，deltaSeconds 的单位是秒。
+scenes.update(deltaSeconds)
+renderer.render(view.sample(game))
+// 离开页面时依次调用 scenes.dispose()、renderer.dispose()。
+```
+
+- 场景栈只更新栈顶；`push` 暂停下层，`pop` 退出销毁顶层并恢复下层，`replace` 切换当前场景。`createEntityWorld<C>()` 可单独用于任意组件表；`createPrefab<C>(() => ({ ... }))` 每次生成新组件，覆盖按组件整项替换，需共享的只读资源可以放在工厂外。用 `world.addSystem((world, seconds) => { ... })` 注册系统，`world.query('position', 'speed')` 只遍历含指定组件的实体。
+- `readTiledMap(json)` 支持未翻转的有限正交或等距 JSON 数组瓦片层，`collision` / `碰撞` 层用于阻挡；`readLdtkMap(json, levelId)` 读取内嵌关卡，IntGrid 非零格为阻挡。不读取外部图集、外置关卡或压缩块。`layers` 保留绘制顺序，空格索引为 -1；`projectTile` / `unprojectTile` 转换格坐标与像素。工坊保留图层顺序、格子、图集标识、显隐、透明度和通行代价，外部贴图需要项目自行提供。
+- 在「项目」切换 Tiled 港湾或 LDtk 礁岛。粘贴地图后默认保留原场景的实例；地图太小时可选「仅保留主角」，主角将放到首个可走格。「地图」用上一层、下一层切换通行和可见层。画笔、擦除、显隐、新建图层和视图切换都支持撤销。红叉标记通行层中的障碍，隐藏美术不会移除障碍。导出后试玩沿用相同的投影与图层。未包含 `map` 的旧关卡保留原透视视图。
+- `editor.importMap(readTiledMap(data))` 或 `editor.importMap(readLdtkMap(data, 'Reef'))` 导入地图，`editor.paintTiles(index, cells, id)` 修改指定层（-1 为擦除），`editor.paint(cells, cost)` 单独设置通行。`editor.setLayerVisible(index, false)` 隐藏图层。工坊最多 16 个可见层，图层网格与关卡同尺寸。示例图集按编号循环显示八款瓦片，不会下载外部图片。
+- 可给 `createLevelView(width, height, resolveTile)` 传 `(id, layer, index) => ({ material, uv })`，`material` 是 PBR 材质，`uv` 是归一化的 `[左, 上, 右, 下]`。Tiled 使用 `gid - 1`，LDtk 使用 `layer.tilesetUid` 和 `t`。等距图取贴图区域四边中点组成的菱形。图集由项目持有，使用示例见 `benchmark/world/islands.ts`。`view.sample(game)` 后，`view.ground(x, y)` 返回以格心为整数的连续坐标，两个轴分别取整后检查边界。
+- `createNavigationGrid(columns, rows, costs)` 使用行优先代价，0 阻挡，正数为进入代价。`grid.findPath(start, goal, { diagonal: true })` 允许斜行但不穿墙角。`createPathAgent(grid, start, speed)` 按每秒格数四向移动，`moveTo` 选目标，`advance(seconds)` 推进；`grid.setCost` 后下次推进重算，包括不可达的目标。代价只影响选路，不改变速度。
+- `wevu-level` v1 工坊关卡每轴最多 64 格，最多 64 个预制件、256 个实例，JSON 最多 1 Mi 个 UTF-16 码元。角色按格心判定，盒体用奇数格宽高，圆形按半径覆盖格心；这是导航阻挡与触发区，不是连续刚体模拟。事件为点击、进入或抵达，可通知项目、播放所选动画、收集实例或打开障碍。`name` 只是业务标识，不执行代码。
+
+## 游戏 UI 与虚拟背包
+
+`@wevu/pixijs/ui` 复用 `@wevu/pixijs/2d` 的容器、裁剪和拾取，不需要 DOM 或独立 npm 包。构建本包后，在 `apps/wevu-graphics-particles` 执行 `pnpm build:ui`，微信开发者工具导入 `dist/benchmark`，也可以从工作台点「游戏背包」。
+
+```ts
+import { createGameUI, createVirtualList } from '@wevu/pixijs'
+
+const ui = createGameUI({ width: 360, height: 560 })
+renderer.stage.addChild(ui.root)
+const list = createVirtualList(ui.content, { x: 0, y: 64, width: 360, height: 360 }, {
+  count: 10000,
+  rowHeight: 48,
+  create(parent, scroll) {
+    let current = 0
+    const row = ui.button(parent, { x: 0, y: 0, width: 360, height: 44 }, {
+      scroll, onPress: () => console.log('选择', current),
+    })
+    return {
+      bind(index, width) {
+        current = index
+        row.label.text = `道具 ${index + 1}`
+        row.setFrame({ x: 0, y: 0, width, height: 44 })
+      },
+      dispose: row.dispose,
+    }
+  },
+})
+const detach = ui.attachScroll(list.scroll)
+// 将触摸序列转为画布逻辑坐标，不要乘 DPR。处理后调用 renderer.render()。
+ui.pointer('start', 80, 90, 1)
+ui.pointer('end', 80, 90, 1)
+// 场景卸载时依次调用 detach()、list.dispose()、ui.dispose()，再移除 ui.root。
+```
+
+- `layoutUI(frame, tree)` 按行列、间距、内边距、对齐和 `grow` 分配空间。`apply` 回调收到同一图层的绝对逻辑坐标，可直接传控件的 `setFrame`。调整窗口时重新布局并调用 `ui.resize`。`ui.button` 可修改 `label`，通过 `setDisabled` 禁止点击。
+- `createScrollView` 创建纵向裁剪容器。使用 `ui.attachScroll(scroll)` 注册空白区域，子按钮传入 `scroll`。滑动越过阈值会取消点击；`ui.cancel()` 释放捕获。`ui.wheel` 支持滚轮。定高列表用 `list.scrollToIndex(i, 'center')` 定位；数据变化时用 `setCount` 更新数量、`refresh()` 重新绑定。`bind` 应覆盖旧内容和操作目标，不能把首次索引捕获进回调。
+- `ui.input` 提供单行输入；`input.focus()` 打开 `createGameUI({ width, height, keyboard })` 传入的宿主。微信小游戏使用 `createWeChatKeyboard(wx)`；普通小程序用原生 `<input>` 将整段文本转给 `session.change`、`confirm` 和 `close`，例见 `benchmark/ui/index.vue`。不接宿主可用 `input.field.insert`、`backspace` 和 `submit` 自建键盘。按 Unicode 码点计数，光标选区与输入法由宿主处理。
+- `ui.modal(frame, { dismissOnBackdrop: true })` 返回带遮罩的栈顶弹窗，内容挂到 `dialog.content`。仅顶层响应交互，关闭时恢复仍可用的上一输入焦点。暂停或隐藏页面时调用 `ui.cancel()` 和 `ui.blur()`，避免后台继续接收手势和输入。
+
+## 行为树、导航网格与巡逻守卫
+在 `apps/wevu-graphics-particles` 执行 `pnpm build:patrol`，用开发者工具导入 `dist/benchmark`。或在关卡工坊点「AI 巡逻」。灯塔夜巡中，点地面行走，点驿站自动前往。点「现身」让附近守卫追击，隐身后它们只会前往最后目击点，然后回到离队位置继续巡逻。「投放信标」后点可走格，可吸引视线内尚未锁定目标的守卫 4 秒。点「导航网格」查看可走区域，再开闸观察变化。
+
+```ts
+import { createNavMesh, createPatrolSystem } from '@wevu/pixijs'
+
+const mesh = createNavMesh(8, 6) // 格心用整数表示，角色可以停在连续坐标
+const guards = createPatrolSystem(mesh, [{
+  id: 'A', team: 'watch', speed: 1, chaseSpeed: 2, sight: 3,
+  waypoints: [{ x: 1, y: 1 }, { x: 6, y: 1 }],
+}])
+const player = { id: 'hero', team: 'courier', position: { x: 2, y: 3 }, active: true }
+mesh.setBlocked(3, 1, true) // 切换通行状态后自动重算路线
+// 每次更新传入当前目标；用 guards.units 读取位置、速度、状态和锁定目标。
+guards.update(1 / 30, [player])
+// 页面卸载时调用 guards.dispose()。
+```
+
+- `createNavMesh(columns, rows, costs)` 将可走格合并为矩形，通过共享边连接区域。`findPath(from, to, radius)` 按区域跳数寻找通路并简化可直达线段，不保证几何最短路。`lineClear` 检测整段扫掠圆盘，接触墙角或边界也视为阻挡。0 表示墙，正数都可通行；要优先走低代价地形，继续用 `createNavigationGrid`。这是网格生成的平面导航网格，不是任意三维模型烘焙。
+- `createBehaviorTree<C>(definition)` 支持条件、动作、等待、带进度的顺序、优先选择和逐帧守卫。动作返回 `running`、`success` 或 `failure`。每个角色创建独立树，可共享定义；守卫失效、上层抢占或 `reset()` 时会中断仍在运行的动作，调用其 `abort`。
+- `selectTarget(self, candidates, { range, visible, currentId, retainRange })` 排除自身、队友和非活跃对象。先保留仍在视野内且未超过保持半径的目标，否则取最近可见目标，等距按 ID 排序。`createPatrolSystem` 使用全向视线和障碍遮挡，移动速度单位为格/秒，守卫半径应大于 0 且不超过 0.4。每次更新接收 0–1 秒；请在切后台时暂停时钟。动态关门前先确保门内无人。
+- `createCrowd({ lineClear: mesh.lineClear })` 可单独使用。每步填写每个角色的 `preferred` 期望速度，`step(agents, seconds)` 同步更新 `position` 和 `velocity`，单步最多 0.1 秒。固定障碍设 `maxSpeed: 0`。局部避让不会传送或穿墙，狭窄通道拥堵可能停下，不保证任意人群都能解堵。
 
 ## 可选的 WASM 刚体世界
 
 在微信独立分包内引入初始化器和物理入口。普通 JS 入口不会加载二进制，使用预编译包无需安装 Rust。
 ```ts
-import { createPhysicsWasmLoader, createWasmRigidWorld2D } from '@wevu/pixijs/physics-wasm'
+import { createPhysicsWasmLoader, createWasmRigidWorld2D } from '@wevu/pixijs'
 import init from '@wevu/pixijs/physics.wasm?init'
 
 // 将 .wasm.br 复制到独立分包的实际路径；没有压缩包时仅传 () => init({})。
@@ -64,7 +166,7 @@ pnpm --filter wevu-graphics-particles build:wasm
 诊断时单独使用 `createProfiledRigidWorld2D({ cellSize: 9, now: Date.now })`。普通 `advance()` 不采样；每次 `profileStep()` **会推进一个固定步**，随后用副本回放各轮离散接触。`passes` 按轮次累计执行次数、候选、接触、位置修正、冲量和大物体数。`gridMs` 含候选遍历与修正重放，`narrowMs` 是加入窄阶段后的耗时差，`responseMs` 是接触响应回放耗时。用各轮 `runs` 求平均；毫秒时钟下差分可能为负，三项不能直接相加当作实际帧耗时。`clear()` 清空统计和场景。
 
 ```ts
-import { createRigidWorld2D } from '@wevu/pixijs/physics'
+import { createRigidWorld2D } from '@wevu/pixijs'
 
 const world = createRigidWorld2D({
   gravityY: 460,
@@ -103,7 +205,7 @@ world.advance(1 / 60)
 | `unit=rig` | `/studio/character` 的 `createFullBodyIK3D`、`createRetarget3D`、`createGarment3D` 按绑定姿态创建，依次采样、`solve(goals)`、`apply()` 与 `advance(seconds)`。骨架要求单位缩放 TRS；服装与身体胶囊碰撞，不含自碰撞。 |
 
 ```ts
-import { createShadowPbrRenderer } from '@wevu/pixijs/gltf'
+import { createShadowPbrRenderer } from '@wevu/pixijs'
 
 const renderer = createShadowPbrRenderer(gl, 256)
 renderer.render({
@@ -205,8 +307,7 @@ batch.render(actors, 384, 288)
 `dragonBonesBlendSpace2D` 可播放普通、一维混合和 **wevu 扩展** `blendType: '2d'`（或 `2`）。二维片段用 40 号进度轨的 `x`、`y` 定位，用 41 号轨调整权重，42 号轨控制嵌套片段的双轴参数。平面按三角形重心插值，超出凸包投影到最近边；共线片段沿线插值，重复位置会报错。二维权重规则是本库扩展，不是官方编辑器兼容性承诺。
 
 ```ts
-import { dragonBonesBlendSpace2D, dragonBonesSurface2D } from '@wevu/pixijs/studio/dragon'
-import { createDragonBones2D } from '@wevu/pixijs/studio/graphics'
+import { dragonBonesBlendSpace2D, dragonBonesSurface2D, createDragonBones2D } from '@wevu/pixijs'
 
 const axes: [number, number] = [0, 0]
 const rig = createDragonBones2D(data, regions, {
@@ -321,8 +422,7 @@ wevu-assets atlas icons.json sun.png moon.png --padding 1
 
 ```ts
 import basis from '@wevu/pixijs/basis.wasm?init'
-import { readDracoGltfMesh, readGltfKtx2 } from '@wevu/pixijs/codecs'
-import { loadBasisTranscoder, loadDracoDecoder } from '@wevu/pixijs/decoders'
+import { readDracoGltfMesh, readGltfKtx2, loadBasisTranscoder, loadDracoDecoder } from '@wevu/pixijs'
 import draco from '@wevu/pixijs/draco.wasm?init'
 
 const decoder = await loadDracoDecoder(draco)
@@ -340,9 +440,7 @@ const image = readGltfKtx2(model, { texture: 0, level: 0, basis: await loadBasis
 `withMeshoptGltf` 和 `withDracoGltf` 返回供 `loadGltfScene`、`loadGltfAnimation`、`loadGltfCrowd`、`createGltfCharacter3D` 等加载器使用的模型来源。无需先另存未压缩模型。`withSparseGltf` 可以包在两者的内层或外层。外部缓冲仍由最终加载器的 `resolveBuffer` 提供，纹理与材质仍由各加载器按其支持范围处理。
 
 ```ts
-import { withMeshoptGltf } from '@wevu/pixijs/codecs'
-import { loadMeshoptDecoder } from '@wevu/pixijs/decoders'
-import { loadGltfAnimation } from '@wevu/pixijs/gltf'
+import { withMeshoptGltf, loadMeshoptDecoder, loadGltfAnimation } from '@wevu/pixijs'
 import initMeshopt from '@wevu/pixijs/meshopt.wasm?init'
 
 const decoder = await loadMeshoptDecoder(initMeshopt)
@@ -376,7 +474,7 @@ actor.play(0)
 编辑器中点选或拖动图形，拖动底部时间尺定位；变换只写入当前帧。图层支持新增、隐藏、置顶、置底、删除；关键帧可改变缓动、移动或删除。第 0 帧保留作起始姿态。项目支持本机存档和 JSON 交换；新建或导入后仍可撤销。绘制坐标使用 384×240 场景像素，时间尺不写入项目。最多 64 层，每层最多 64 个关键帧，撤销保留 40 次编辑。
 
 ```ts
-import { createSceneEditor, drawStudioLayer, sampleStudioLayer } from '@wevu/pixijs/studio'
+import { createSceneEditor, drawStudioLayer, sampleStudioLayer } from '@wevu/pixijs'
 
 const editor = createSceneEditor()
 editor.add('星光', 'star', '#ffcc80', [48, 96, 0, 1, 1])
@@ -394,7 +492,7 @@ drawStudioLayer(ctx, layer, sampleStudioLayer(layer, 30, [0, 0, 0, 1, 1]))
 `createSdfText2D` 从折线字形生成一次距离场图集，不同字号共用。可叠绘到当前帧缓冲，包括离屏目标；位置以当前视口左上角为原点，`scale` 为每字形单位的像素数。`radius`、`spread` 和 `outline` 用字形单位，描边宽度必须小于 `spread`。见工作台「星环资源仪 → SDF 字体」。
 
 ```ts
-import { createSdfText2D } from '@wevu/pixijs/effects'
+import { createSdfText2D } from '@wevu/pixijs'
 
 const font = createSdfText2D(gl, {
   V: { advance: 8, strokes: [[0, 0, 3, 7, 6, 0]] },
@@ -411,7 +509,7 @@ font.dispose()
 `/effects` 的 `createWebGLRenderer2D` 接受已有 `Container2D`，保留父子变换、锚点、透明度、同级排序、旋转矩形裁剪和 `stage.hitTest()` 的逻辑坐标。传入单独的 WebGL 画布；已经取得 2D 上下文的画布不能改用 WebGL。工作台 `studio?unit=swarm` 可切换轨道、冻结、偏色和裁剪；点行星放大，再点空白还原。
 
 ```ts
-import { createShaderFilter2D, createWebGLRenderer2D } from '@wevu/pixijs/effects'
+import { createShaderFilter2D, createWebGLRenderer2D } from '@wevu/pixijs'
 
 const view = createWebGLRenderer2D(canvas, { capacity: 1024, maxTextures: 4 })
 view.resize(384, 288, 2)
@@ -440,7 +538,7 @@ view.render([fade])
 工作台「联动实验室」位于 `lab/index`。按 `unit=ink`、`lens`、`forge`、`coupling` 选择矢量图版、遮罩与混合、角色材质或耦合物理。`time=1&action=2` 打开指定时刻和模式；点按画面后可播放或单步观察。
 
 ```ts
-import { createBlendFilter2D, createGlyphAtlas2D, createMaskFilter2D, createVectorFeature2D, createVectorPath2D, createWebGLRenderer2D } from '@wevu/pixijs/effects'
+import { createBlendFilter2D, createGlyphAtlas2D, createMaskFilter2D, createVectorFeature2D, createVectorPath2D, createWebGLRenderer2D } from '@wevu/pixijs'
 
 const atlas = createGlyphAtlas2D({ createCanvas, size: 512, maxPages: 2 })
 const view = createWebGLRenderer2D(canvas, {
@@ -463,10 +561,9 @@ view.render([mask, blend])
 ```
 
 - 矢量扩展接收十六进制纯色、多边形、圆角、九宫格与 `createVectorPath2D()` 记录的路径，局部几何在节点移动时复用。系统 `Path2D` 不公开顶点，仍用离屏画布。复杂路径有 4096 点上限和求交、输出预算，超限抛错。
-- `createCanvas(width, height)` 须提供全新的离屏 2D 画布，例如 `wx.createOffscreenCanvas({ type: '2d', width, height })`。字形缺失时按需栅格化进分页图集，不为每个标签保留全屏纹理。达到页数上限时优先复用闲置页，必要时重排仍需的字形。`idleFrames` 默认 120，`atlas.stats.evictions`、`compactions` 分别记录淘汰和整理。当前可见内容超限时仍会报错，不要在不同场景共用同一个扩展实例。
+- `createCanvas(width, height)` 须提供全新的离屏 2D 画布，例如 `wx.createOffscreenCanvas({ type: '2d', width, height })`。字形缺失时按需栅格化进分页图集，不为每个标签保留全屏纹理。宿主只返回文字宽度时，若支持 `getImageData`，按实际非透明像素和一像素边距排入图集，保留原有字距和基线。达到页数上限时优先复用闲置页，必要时重排仍需的字形。`idleFrames` 默认 120，`atlas.stats.evictions`、`compactions` 分别记录淘汰和整理。当前可见内容超限时仍会报错，不要在不同场景共用同一个扩展实例。
 - `maxTextureBytes` 统计此场景源图、图集、离屏层和滤镜临时目标的 RGBA8 字节，不是进程总显存；默认不限制。`setTextureBudget(bytes)` 可在运行中调整上限。内存告警时先用 `memoryPressure()` 释放闲置资源；模糊和辉光在空间不足时可降到半幅或四分之一幅，检查 `stats.filterScale` 确认实际比例。源图或最低档仍不可容纳时中止该帧。`stats.textureBytes`、`peakTextureBytes`、`bufferBytes` 分别报告当前、峰值纹理和队列缓冲字节。内存告警时调用 `view.trim()` 可保留原节点，下一帧重建资源。退出时调用 `view.dispose()`。
 - 遮罩支持 alpha 或亮度，混合可选 `multiply`、`screen`、`overlay`、`darken`、`lighten`、`difference`。两者都支持目标 `rect`、源图 `frame` 和 Canvas 顺序的二维仿射 `transform`。区域单位是输入像素；第二纹理或变换改变后省略局部 `dirty` 参数，不要把输出目标用作输入。
-
 ## 多纹理与离屏特效
 `@wevu/pixijs/effects` 是同一包的可选入口，独占一块 WebGL 1 画布。单图集、大量运动精灵或粒子继续用 `/2d` 的专用批绘器。要对照多张图片、遮罩和滤镜，运行 `pnpm --filter wevu-graphics-particles build:effects`，用开发者工具预览 `dist/benchmark` 的「行星暗房」。点「切换单纹理对照」只改变纹理槽数量，不改变透明物体的顺序。
 
@@ -477,7 +574,7 @@ view.render([mask, blend])
 提交率、P50/P95/P99 和自动画质优先使用相邻的 RAF 时间戳（帧时钟）。宿主不提供有效时间戳时，改用相邻 WebGL 提交结束时刻（本地时钟）；两者均使用时标记为混合时钟。慢帧指间隔大于 33.3 ms。CPU 始终按本地实际耗时统计，包含更新和提交。脚本回放的帧节奏由宿主推进，不等于 GPU 耗时或实际屏幕刷新率。原始像素和帧间隔缓冲留在页面私有闭包中，采样期间不逐帧更新视图。
 
 ```ts
-import { createSpritePipeline2D } from '@wevu/pixijs/effects'
+import { createSpritePipeline2D } from '@wevu/pixijs'
 
 const pipeline = createSpritePipeline2D(canvas, { maxTextures: 4, capacity: 512 })
 pipeline.resize(320, 240, 2)
@@ -507,7 +604,7 @@ pipeline.apply(layer, [
 大量精灵共用一个图页时，可从 `/2d` 具名导入 `createSpriteBatch2D`，绑定单独的 WebGL 1 画布。微信示例：「重力反弹」→「体验 WebGL 图集星轨」。只用 `createRenderer2D` 的页面仍走 Canvas 2D，不会自动获取 WebGL 上下文。
 
 ```ts
-import { createSpriteBatch2D, sliceSpriteSheet } from '@wevu/pixijs/2d'
+import { createSpriteBatch2D, sliceSpriteSheet } from '@wevu/pixijs'
 
 const frames = sliceSpriteSheet(sheet, 4)
 const batch = createSpriteBatch2D(canvas, sheet, { capacity: 1000 })
@@ -535,7 +632,7 @@ batch.render()
 `createParticleBatch2D` 面向固定槽位、同图页、频繁移动的粒子。与对象批绘不同，它不压紧或重排槽位；`count` 指定从槽 0 开始的活跃数量，初始为 0。`alpha` 默认为 1，设为 0 隐藏。缩减 `count` 保留数据，重新启用的槽位会自动同步。
 
 ```ts
-import { createParticleBatch2D } from '@wevu/pixijs/2d'
+import { createParticleBatch2D } from '@wevu/pixijs'
 
 const particles = createParticleBatch2D(canvas, sheet, { capacity: 1000 })
 particles.resize(320, 320, 1.5)
@@ -575,7 +672,7 @@ particles.render()
 
 ```ts
 // 微信小游戏的 game.js 入口
-import { startMiniGame } from '@wevu/pixijs/game'
+import { startMiniGame } from '@wevu/pixijs'
 import { createGame } from './game'
 
 startMiniGame(createGame)
@@ -583,7 +680,7 @@ startMiniGame(createGame)
 
 ```ts
 // H5：HTML 提供 <canvas id="game">，并用 CSS 设置实际宽高。
-import { startWebGame } from '@wevu/pixijs/game'
+import { startWebGame } from '@wevu/pixijs'
 import { createGame } from './game'
 
 const stop = startWebGame(createGame, { canvas: document.querySelector<HTMLCanvasElement>('#game')! })
@@ -672,7 +769,7 @@ H5 和 App WebView 的挑战链接也使用 `enter(entry, reason)`：例如打�
 ## 在抖音小游戏中使用
 
 ```ts
-import { startDouyinGame } from '@wevu/pixijs/game'
+import { startDouyinGame } from '@wevu/pixijs'
 import { createGame } from './game'
 
 startDouyinGame(createGame)
@@ -691,7 +788,7 @@ startDouyinGame(createGame)
 ## 在支付宝小游戏中使用
 
 ```ts
-import { startAlipayGame } from '@wevu/pixijs/game'
+import { startAlipayGame } from '@wevu/pixijs'
 import { createGame } from './game'
 
 startAlipayGame(createGame)
@@ -710,7 +807,7 @@ startAlipayGame(createGame)
 ## 在百度小游戏中使用
 
 ```ts
-import { startBaiduGame } from '@wevu/pixijs/game'
+import { startBaiduGame } from '@wevu/pixijs'
 import { createGame } from './game'
 
 startBaiduGame(createGame)
@@ -723,7 +820,7 @@ startBaiduGame(createGame)
 ## 在京东小游戏中使用
 
 ```ts
-import { startJdGame } from '@wevu/pixijs/game'
+import { startJdGame } from '@wevu/pixijs'
 import { createGame } from './game'
 
 startJdGame(createGame)
@@ -736,7 +833,7 @@ startJdGame(createGame)
 ## 在已有的小红书小游戏工程中试用
 
 ```ts
-import { startXiaohongshuGame } from '@wevu/pixijs/game'
+import { startXiaohongshuGame } from '@wevu/pixijs'
 import { createGame } from './game'
 
 const stop = startXiaohongshuGame(createGame)
@@ -753,9 +850,7 @@ const stop = startXiaohongshuGame(createGame)
 在模板中声明 `<canvas id="scene-2d" type="2d" />`，用 CSS 设置展开时的宽高。只有目标宿主支持 WebGL 时才声明 `<canvas id="scene-3d" type="webgl" />` 并注册下方 3D 场景。在同步 setup 中注册：
 
 ```ts
-import { useGraphicsPage } from '@wevu/pixijs'
-import { createRenderer2D } from '@wevu/pixijs/2d'
-import { createScene3D } from '@wevu/pixijs/3d'
+import { useGraphicsPage, createRenderer2D, createScene3D } from '@wevu/pixijs'
 
 const graphics = useGraphicsPage()
 graphics.mount('#scene-2d', createRenderer2D, ({ stage }) => {
@@ -821,7 +916,7 @@ graphics.mount('#scene-2d', createRenderer2D, ({ stage }, assets) => {
 普通页面也可直接把场景的 `assets` 交给 `loadSpriteAtlas()`，不用自己请求 JSON、解析 `meta.image` 或处理候选回退：
 
 ```ts
-import { createRenderer2D, createSpriteAnimation, loadSpriteAtlas } from '@wevu/pixijs/2d'
+import { createRenderer2D, createSpriteAnimation, loadSpriteAtlas } from '@wevu/pixijs'
 
 graphics.mount('#scene-2d', createRenderer2D, ({ stage }, assets) => {
   void loadSpriteAtlas(['assets/torch.webp.json', 'assets/torch.json'], assets).then((atlas) => {
@@ -865,7 +960,7 @@ const { actors, level } = await assets.loadBundle({
 需要完整手势时，使用 `surface.bindTouch({ input, touchInput, multiTouch })`。`input` 逐指接收逻辑坐标、ID 和位移，`touchInput` 一次接收整批触点；签名与小游戏相同，可直接复用 `createDragGesture()` 或 `createPinchGesture()`。默认跟踪首指；双指手势传 `multiTouch: true`。参考 [PixiJS EventSystem](https://github.com/pixijs/pixijs/blob/v8.16.0/src/events/EventSystem.ts)，但这里由应用显式绑定宿主事件，不在 Canvas 上添加 DOM 监听器。
 
 ```ts
-import { createPinchGesture } from '@wevu/pixijs/game'
+import { createPinchGesture } from '@wevu/pixijs'
 
 const touch = surface.bindTouch({
   multiTouch: true,
@@ -1037,7 +1132,7 @@ const stop = animateProgress(assets, 0.8, (t) => {
 [《火把地牢》](../../apps/wevu-graphics-games/src/games/dungeon.ts)按名称选择图集动画，不再按列数切分：
 
 ```ts
-import { createSpriteAnimation, loadSpriteAtlas } from '@wevu/pixijs/2d'
+import { createSpriteAnimation, loadSpriteAtlas } from '@wevu/pixijs'
 
 // assets 是普通页面 mount() 或小游戏启动回调的第二个参数。
 const atlas = await loadSpriteAtlas('assets/torch.json', assets)
@@ -1291,7 +1386,7 @@ const cancel = context.onFrame((seconds) => {
 从 `@wevu/pixijs/physics` 按需引入 `createJointWorld3D`。它在旋转世界之上增加 `addJoint`、`removeJoint` 和 `jointCount`。微信示例「关节实验室」位于 `engines/flight/joints`。
 
 ```ts
-import { createJointWorld3D } from '@wevu/pixijs/physics'
+import { createJointWorld3D } from '@wevu/pixijs'
 
 const world = createJointWorld3D({ gravity: [0, -9.8, 0], step: 1 / 120 })
 const pin = world.add({ position: [0, 1, 0], radius: 0.1, mass: 0 })
@@ -1418,7 +1513,7 @@ Worker 端先调用 `world.instanceStream(skip, 'pose')` 取得连续位姿流�
 
 `@wevu/pixijs/physics` 的 `createRotatingWorld3D` 支持球体和有向盒体（OBB），复用平动世界的固定步长、查询和迭代参数。`rotation` 为绕 X、Y、Z 依次旋转的欧拉角（弧度），与 `Mesh3D` 一致；`angularVelocity` 是世界坐标角速度（弧度/秒）。`inertia` 为均质物体的局部主惯量，固定体以零表示。通过 `setRotation` 修改姿态会保留世界角速度并重算角动量。
 ```ts
-import { createRotatingWorld3D } from '@wevu/pixijs/physics'
+import { createRotatingWorld3D } from '@wevu/pixijs'
 
 const world = createRotatingWorld3D({ step: 1 / 120 })
 const shard = world.add({ position: [0, 0, 0], halfSize: [1, 0.5, 0.3], mass: 2 })
@@ -1434,7 +1529,7 @@ world.advance(1 / 60)
 从 `@wevu/pixijs/physics` 按需导入 `createRigidWorld3D`。`world.add` 传 `radius` 或三轴半尺寸 `halfSize`，质量 0 表示固定体。`advance(seconds)` 默认按 1/60 秒推进，每步最多四轮接触求解；`iterations` 可设 1–64。相碰时采用较小恢复系数与几何平均摩擦系数。只求平动，不处理旋转、关节或连续扫掠。高速弹体另用 `sweepSphere3D`，不要依赖离散步防穿透。
 
 ```ts
-import { createRigidWorld3D } from '@wevu/pixijs/physics'
+import { createRigidWorld3D } from '@wevu/pixijs'
 
 const world = createRigidWorld3D({ gravity: [0, -9.8, 0], iterations: 6 })
 world.add({ position: [0, -0.5, 0], halfSize: [5, 0.5, 5], mass: 0 })
@@ -1450,7 +1545,7 @@ mesh.position[1] = ball.position[1]
 从 `/2d` 按需导入 `createPhysicsWorld2D`。世界自带固定步长，直接传每帧经过的秒数，不要再套一层时钟：
 
 ```ts
-import { createPhysicsWorld2D } from '@wevu/pixijs/2d'
+import { createPhysicsWorld2D } from '@wevu/pixijs'
 
 const world = createPhysicsWorld2D({ gravityY: 460, bounceThreshold: 24 })
 world.add({ shape: 'box', x: 160, y: 330, width: 320, height: 20, mass: 0 })
@@ -1474,7 +1569,7 @@ function frame(seconds: number) {
 自行实现更新逻辑时，可在现有 `frame(seconds)` 内用 `createFixedStep()`，不另起定时器：
 
 ```ts
-import { createFixedStep } from '@wevu/pixijs/game'
+import { createFixedStep } from '@wevu/pixijs'
 
 const physics = createFixedStep(updatePhysics, { step: 1 / 60, maxSteps: 5 })
 return {
@@ -1602,16 +1697,439 @@ const header = await context.loadBytes({ url: 'https://assets.example/level.bin'
 
 手动清理不取消进行中的加载，也不影响已交付的图片或宿主的网络缓存。要释放 GPU 纹理，仍由玩法清除 `mesh.texture` 或销毁对应网格。《榫卯营造》收到告警后换用纯色屋顶，保留进度，不再手动清图片缓存。
 
-## 跨端短音效
+## 角色控制器：云脊步道
 
+在 `apps/wevu-graphics-particles` 执行 `pnpm build:trail`，或在工作台选择「云脊步道」。点「＋1 秒」观察台阶、缓坡与陡坡；在跳跃场景停步起跳，再走进低顶下比较最高点。浮台会平移和旋转，拖动画面可环视；在阶梯起点点「侧视」可观察墙面避让。
+
+```ts
+import { createCharacterWorld3D } from '@wevu/pixijs'
+
+const world = createCharacterWorld3D({ step: 1 / 120 })
+world.addMesh({ positions: [-5, 0, -5, 5, 0, -5, -5, 0, 5, 5, 0, 5], indices: [0, 2, 1, 1, 2, 3] })
+const actor = world.addCharacter({ position: [0, 0.9, 0], radius: 0.32, halfLength: 0.58, stepHeight: 0.32 })
+const camera = world.createCamera(actor, { distance: 4.4, pitch: 0.34 })
+actor.setInput({ z: 3 })
+world.advance(1 / 60)
+actor.jump()
+world.advance(1 / 60)
+console.log(actor.position, actor.grounded, camera.position, camera.target)
+```
+
+- `position` 是胶囊中心，总高为 `2 × (radius + halfLength)`。`setInput` 设定世界 XZ 速度（米/秒），持续到下次输入；`jump()` 或 `jump: true` 在下一个实际子步消费一次，仅在地面生效。`maxSlope` 用弧度，`stepHeight` 是主动抬脚上限，`groundSnap` 是下坡吸附距离。
+- 支点跟随运动平台的平移和转动，设置 `inheritVelocity: false` 可关闭离台惯性。角色为运动学胶囊，不向刚体施加冲量，也不与软体或其他角色互推；在每个固定子步按刚体解算后的姿态检测，不是动态障碍的双向连续求解。
+- 世界自动更新镜头。`orbit`、`zoom` 修改目标角度和距离；暂停时可调用 `camera.update(0)` 检查遮挡，传正秒数以平滑恢复镜头。`reset()` 恢复角色初态、清除输入和镜头角度；移除角色同时解绑镜头。仅需要静态地形滑动时可直接用 `createCharacterController3D`。
+
+## 车辆与独立悬挂：山脊试车场
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:vehicle`，或在工作台进入「山脊试车场」。选择路面，点击「行驶」或「＋1 秒」；方向与踏板点按后保持。波浪路可观察左右悬挂行程差，跳台可看离地与着地。柏油和冰面可点击「测刹距」，从静止自动加速到 8 m/s 后制动，沿车道测量最远刹车距离，车速连续 0.1 秒低于 0.01 m/s 时结束。测试中可手动接管。
+
+```ts
+import { createVehicleWorld3D } from '@wevu/pixijs'
+
+const world = createVehicleWorld3D({ step: 1 / 120 })
+world.addMesh({
+  positions: [-6, 0, -20, 6, 0, -20, 6, 0, 200, -6, 0, 200],
+  indices: [0, 2, 1, 0, 3, 2], friction: 1,
+})
+const chassis = world.addHull({
+  points: Array.from({ length: 8 }, (_, i) => [i & 1 ? 0.82 : -0.82, i & 2 ? 0.22 : -0.22, i & 4 ? 1.7 : -1.7] as const),
+  mass: 1100, position: [0, 0.73, 0],
+})
+const car = world.addVehicle(chassis, {
+  wheels: [
+    { mount: [-0.89, 0, 1.17], steer: 1 }, { mount: [0.89, 0, 1.17], steer: 1 },
+    { mount: [-0.89, 0, -1.17], handbrake: true }, { mount: [0.89, 0, -1.17], handbrake: true },
+  ],
+})
+car.setInput({ throttle: 0.75, steering: 0.2 })
+world.advance(1 / 60)
+for (const wheel of car.wheels) console.log(wheel.center, wheel.grounded, wheel.normalForce)
+```
+
+- **坐标与驱动**：米、秒、千克，车头朝局部 +Z，+X 为右侧，+Y 为上方。`mount` 是相对底盘质心的安装点。可自行配置轮数，`powered: false` 为从动轮；`steer` 为转向比例，负值可用于反向转向。`engineTorque` 和 `brakeTorque` 按每个车轮计算，`maxSpeed` 控制驱动衰减，不硬截断车速。
+- **输入**：`setInput` 替换整组输入，未提供的值归零。`throttle`、`steering` 在 −1 到 1 之间，负油门倒车；`brake`、`handbrake` 在 0 到 1 之间，手刹只作用于已标记的轮。`setInput({})` 滑行并回正。使用世界的 `step` 或 `advance`，无需单独更新车辆。
+- **接触与悬挂**：沿底盘 −Y 对凸体和三角网格取最近命中，忽略自身及关节禁碰对。独立弹簧与阻尼产生支撑力，纵横向摩擦合力上限为法向力 × `grip` × 地面 `friction`。运动平台速度计入相对速度，动态平台承受反向冲量。`compression` 是实际压缩米数；`point`、`normal` 和载荷来自最近一次子步受力时刻，`mount` 和 `center` 跟随步末底盘姿态。离地不产生驱动力，但轮胎可空转。
+- **边界**：这是单射线轮式车辆，轮胎不是独立碰撞刚体；侧壁、极窄台阶和软体路面不适用，底盘的连续检测不会把车轮变为扫掠球。建议用 1/120 秒步长，按载重调节刚度、阻尼和行程。`removeVehicle` 只卸载控制器；重置会清零输入、轮速和悬挂状态，恢复尚未移除的破碎底盘，不复活已删除车辆。
+
+## 连续碰撞与约束：临界速度
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:constraints`，或从工作台进入「临界速度」。点击「发射」观察同速弹体穿过薄墙与反弹的区别。切换开关会重置场景；折翼、双软体对撞和悬索过载也可按同一初态重复对照。
+
+```ts
+import { createAdvancedWorld3D } from '@wevu/pixijs'
+
+const world = createAdvancedWorld3D({ step: 1 / 120, gravity: [0, 0, 0] })
+const wall = world.addMesh({
+  positions: [0, -4, -4, 0, 4, -4, 0, 0, 5], indices: [0, 1, 2], restitution: 0.8,
+})
+const dart = world.addHull({
+  points: [[0.2, 0, 0], [-0.1, 0.1, 0.1], [-0.1, -0.1, 0.1], [-0.1, 0, -0.2]],
+  position: [-2, 0, 0], velocity: [480, 0, 0], continuous: true, restitution: 0.8,
+})
+const cable = world.addJoint(wall, dart, {
+  type: 'rope', length: 2, breakImpulse: 3, collideConnected: true,
+})
+world.step()
+for (const hit of world.impacts) console.log(hit.tick, hit.fraction, hit.point, hit.normal)
+for (const e of world.jointBreaks) console.log(e.joint === cable, e.impulse, e.angularImpulse)
+world.reset()
+```
+
+- **扫掠**：`continuous: true` 可指定单个凸体、三角网格或整个世界。按最早接触时刻推进和反弹，再求剩余时间；`fraction` 是当前子步中的时间比例，法线从 `b` 指向 `a`。每段采用匀速平移和定轴旋转，不扫掠步间顶点编辑、约束位置修正或软体。按三角面检测有额外成本，建议优先标记高速物体。`maxImpacts` 默认 12（1–256），达到上限且仍有未解撞击时停止本步剩余刚体运动，`constraints.limited` 记一次。
+- **软体**：不同组默认交互，可用 `softCollisions: false` 关闭。单组需在 `addSoftBody` 指定 `selfCollision: true`。共用四面体的邻点不互斥。顶点与顶点、顶点与外表面离散接触，按重心权重传递反作用和摩擦；不覆盖纯棱对棱交叉、深埋内部单元或高速穿越。`constraints.selfContacts`、`betweenContacts` 统计每个子步首轮接触，`softImpulse` 记录峰值。
+- **关节**：`distance`、`rope`、`spring`、`hinge` 采用局部锚点，默认不碰撞相连两体。子步累计线冲量或角冲量达到 `breakImpulse` 或 `breakAngularImpulse` 时断裂，解除过滤。省略阈值即不按该项断裂。断裂的关节保留触发值，每次断裂只记一次。`impacts` 和 `jointBreaks` 在下次 `step`、`advance` 或重置时清空；跨帧留存需复制。`reset()` 恢复未删除的原始关节，不恢复碎片关节。
+
+## 高级三维物理：星核实验室
+
+运行 `apps/wevu-graphics-particles` 的 `pnpm build:physics-space`，或在工作台进入「星核 · 三维物理」。拖动画面绕场观察，切换正视或俯视对照 Z 轴位移；开启线框后，红点和黄线标出峰值冲量的接触点与分离法线。场景按 1/120 秒步长运行，支持暂停、单步与重置。
+
+```ts
+import { createExtendedWorld3D } from '@wevu/pixijs'
+
+const world = createExtendedWorld3D({ gravity: [0, -9.81, 0], fragmentLifetime: 3 })
+const core = world.addHull({
+  points: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
+  position: [0, 3, 0], angularVelocity: [0, 1, 0.2], mass: 2,
+  restitution: 0.45, breakImpulse: 3, separationSpeed: 2,
+})
+world.addMesh({
+  positions: [-4, 0, -3, 4, 0, -3, 4, 0, 3, -4, 0, 3],
+  indices: [0, 2, 1, 0, 3, 2], angularVelocity: [0, 0.5, 0], restitution: 0.4,
+})
+world.impulse(core, [0, 0, 1], [0.3, 3, 0])
+world.advance(1 / 60)
+for (const body of world.bodies()) drawTriangles(body.vertices, body.indices)
+```
+
+- **凸包**：传入局部点云，构造均匀实体，按质心计算完整惯性张量。`position` 指世界质心，不给时保留点云质心。`rotation` 使用 XYZ 欧拉角（弧度），`axes` 是当前局部到世界的三个基向量。速度、角速度、施力点均使用世界坐标。`mass: 0` 的凸包固定。
+- **动态网格**：`addMesh` 为双面三角薄壳，使用本地索引查询，不填平凹口。默认按给定速度绕本地原点运动，不受外力。指定正质量时需以质心为原点，并提供三个局部主轴惯量 `inertia`。`updateMesh` 只允许同拓扑顶点替换，重建局部索引；变形为步间编辑，不推导顶点速度或重算惯量。非刚体连续变形请使用软体。
+- **软体**：`addSoftBody` 接收 `positions`、`tetrahedra`、顶点球 `radius` 和可选固定点。除顶点外也检测变形四面体内部接触，按重心权重分配位置修正和反向冲量，固定点不移动。软体之间不直接碰撞。接触是离散检测，高速运动须缩小步长；不保证连续扫掠或无限薄表面的防穿透。
+- **破碎**：单步最大法向冲量达到阈值后拆分，也可调用 `world.shatter(core, point, speed)`。每个外表面三角形对应一个实心四面体；按体积分质量、继承局部速度场和自旋，径向分离会额外引入动能。碎片继续模拟，不递归破碎。超出预算时保留母体，碎片按模拟时间回收。`reset()` 原位恢复未移除的母体、网格和软体；`dispose()` 释放成员。
+- **读数**：`stats` 在每次 `advance()` 或 `step()` 开始时清零，接触按子步首轮计，网格接触和单元接触是子集；`strongest` 为本次所有迭代中最强接触。示例累加这些读数，展示的不是设备帧率。
+
+## 物理扩展：棱镜工坊
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:physics-ext`，导入微信工程或从工作台进入「棱镜工坊」。切换多边形、软体、布料、流体和破碎五个场景。点击画面局部施力或使用下方操作；暂停时一次施力推进 12 步。可单步、连续运行、观察线框和重置。
+
+```ts
+import { createExtendedWorld } from '@wevu/pixijs'
+
+const world = createExtendedWorld({ step: 1 / 120, gravity: [0, 510, 0], fragmentLifetime: 4 })
+const crystal = world.addPolygon({
+  vertices: [[132, 60], [180, 22], [228, 60], [180, 98]],
+  mass: 4, restitution: 0.4, breakImpulse: 95, separationSpeed: 150,
+})
+world.addPolygon({ vertices: [[0, 210], [360, 210], [360, 224], [0, 224]], mass: 0 })
+const water = world.addFluid({ positions: [[60, 120, 0], [68, 120, 0]], radius: 4, smoothingRadius: 16 })
+water.impulse([50, 0, 0])
+world.advance(1 / 60)
+for (const body of world.polygons()) draw(body.vertices, world.isFragment(body))
+// 也可以主动调用 world.shatter(crystal, [172, 65])，无需等待撞击。
+```
+
+- **坐标与接触**：凸多边形使用世界 XY 顶点，`mass: 0` 为静态。`addCloth`、`addSoftBody`、`addFluid` 共用世界时钟，保留三维位置、速度和局部冲量；按指定 `radius` 检测粒子球与沿 Z 无限延伸的多边形，双向传递 XY 冲量。不是完整三维网格面碰撞，各粒子组之间不直接碰撞。需要三维盒、球、关节或跨组粒子接触时使用 `@wevu/pixijs/studio/simulation` 的 `createCoupledWorld3D`。世界使用离散接触，高速运动应减小步长；可单独用 `sweepConvex2D` 做固定朝向平移扫掠。
+- **破碎**：动态母体按单个接触法向冲量阈值触发，取该步最强撞击，每步结束后再替换。碎片按面积分配质量、继承自旋和各自质心速度；额外分离速度引入动能，不作为能量守恒模型。达到碎片上限时保留完整母体。`fractures` 记录最近一轮推进及随后主动破碎的事件；碎片按模拟时间回收，不递归分裂。
+- **控制**：`advance(seconds)` 返回不足一步的余量比例；`step()` 丢弃余量并精确推进一步。`stats` 为本次调用计数；`reset()` 恢复初始位置和速度，包括碎片对应的母体。移除母体时连同碎片删除，不再被重置恢复。`clear()` 清空现有成员，`dispose()` 后不再允许新增或推进。
+
+## 游戏开发与调试：星港弹珠
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:devtools`，用微信开发者工具导入 `dist/benchmark`，或在完整工作台点击「星港弹珠 · 调试台」。三次发射分别点亮三个环。点球台或场景树选择刚体，在「属性」中微调、输入数值或撤销；在「碰撞」中给弹珠设置断点，直射后会停在与太阳环接触的物理步。可继续、单步或在性能面板复制帧记录。
+
+```ts
+import { createContactMonitor, createDebugClock, createSceneInspector, inspectRigidBody, createRigidWorld2D } from '@wevu/pixijs'
+
+const contacts = createContactMonitor({ onBreak: () => clock.pause() })
+const world = createRigidWorld2D({ onContact: contacts.onContact })
+const ball = world.add({ shape: 'circle', radius: 9, x: 180, y: 168 })
+const ring = world.add({ shape: 'circle', radius: 21, mass: 0, x: 180, y: 62 })
+contacts.register('ball', ball)
+contacts.register('sun', ring)
+contacts.breakOn('ball')
+const inspector = createSceneInspector([
+  inspectRigidBody(world, ball, { id: 'ball', label: '弹珠' }),
+  inspectRigidBody(world, ring, { id: 'sun', label: '太阳环' }),
+])
+inspector.select('ball')
+inspector.set('vy', -240)
+let step = 0
+const clock = createDebugClock({
+  update(dt) { contacts.beginStep(++step); world.advance(dt) },
+  draw: renderScene,
+})
+clock.play()
+// 在宿主回调中调用 clock.frame(elapsedMs)，恢复时不计后台暂停时间。
+```
+
+- **检查与编辑**：按绘制顺序注册 `DebugNode`，`parent` 只影响层级，`pick` 使用世界坐标从顶层拾取。只公开指定字段，未提供 `write` 的字段只读。`replace()` 更换场景时按 ID 保留选择，但不把历史写回同名的新对象。`undo()` / `redo()` 仅恢复该次字段编辑，不倒退整个模拟。
+- **物理调试**：`onContact` 读取已求解的接触对，不推测接触点或法线。断点只对新接触生效。移除刚体时同步 `remove(id)`，更换世界时清空监听记录。示例的青色线为碰撞边界、红色为接触对、黄色箭头为速度。
+- **资源监控**：`createResourceMonitor().attach({ id, label, read, trim })` 接受缓存快照与可选回收函数，返回解绑函数。使用 `sample()` 读取分池、总量与已采样峰值；`collect(id)` 按回收前后的差额报告释放量。星尘案例显示点阵的实际逻辑字节，不代表进程内存或设备显存。
+- **性能窗口**：默认保留最近 120 个运行帧，按回调间隔计算 FPS、P95、P99 和慢帧，按同步时钟记录更新与绘制耗时，不代表屏幕刷新率或 GPU 时间。手动单步不纳入采样。`exportTrace()` 结果可由 `@wevu/pixijs/studio` 的 `importRuntimeTrace()` 读取。仅开发入口引入调试模块，退出时注销帧驱动并清理调试会话。
+
+## 游戏资源与热更新：灯塔邮航
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:resources` 后用微信开发者工具打开示例，也可从工作台进入「灯塔邮航」。选择发光的信标投递，预载后点击「应用更新」可在保留积分的同时替换色板与航线。前三版使用随包数据；「验证坏包」读取一份摘要不匹配的航线，当前画面不应改变。
+
+```ts
+import { createResourceManager, createResourceSource } from '@wevu/pixijs'
+
+const manager = createResourceManager({
+  namespace: 'mail', maxBytes: 2 * 1024 * 1024,
+  storage: {
+    get: key => wx.getStorageSync(key),
+    set: (key, value) => wx.setStorageSync(key, value),
+    remove: key => wx.removeStorageSync(key),
+  },
+  decode(view) {
+    // 在发布前验证业务结构，非法数据抛错；不要在解码中改动画面。
+    return { sky: parseSky(view.json('sky')), ship: view.bytes('ship') }
+  },
+})
+const source = createResourceSource({ origin, channel: 'beacon', request: wx.request.bind(wx) })
+if (manager.restore()) draw(manager.current)
+await manager.preload(source, ['sky']) // 预载不切换，按内容摘要复用
+const result = await manager.update(source)
+draw(manager.current)
+```
+
+- **清单与预载**：`readResourceManifest` 校验 `format: 'wevu-pack-v1'`、正整数 `version` 与 `entries: [{id, kind, bytes, sha256}]`。标识和频道是最多 48 位的小写字母、数字、短横线或下划线，以字母开头。每版 1–512 个资源，单项 1 B–16 MiB。可选 `expected` 固定已预览清单。预载省略 ID 列表即加载整包；`onProgress(loaded, total)` 与结果按不同内容计数，`bytes` 为本次新装入的原始字节，不含清单和网络协议。相同内容跨名称、跨版本仅获取一次。
+- **切换与恢复**：更新失败保留运行版本。`restore()` 离线读取当前版，损坏时尝试上一个完整版本；无本地版返回 `false`。旧版本不自动覆盖新版，手动 `rollback()` 可交换运行版与备份。`trim()` 清除未引用文件（含预载）；`trim({ releasePrevious: true })` 还会放弃回滚。预算按原始字节计，包括当前、备份与暂存资源；实际宿主配额还需留出编码、索引和其他存储的空间。按命名空间单写，操作期间再次写入会拒绝；换实例后先恢复，不要共享并发写入器。离开场景调用 `dispose()`，已发出的请求可能继续，但不会发布结果。
+- **远程服务**：`pnpm resources:serve` 在回环端口 8788 提供第 4 版。仅在开发者工具隔离项目调试时关闭域名校验并输入 `http://127.0.0.1:8788`；真机须部署可信 HTTPS 服务并配置 request 合法域名。`node scripts/supply.mjs <目录> <版本>` 可从单层目录生成只读 `beacon` 快照；支持 JSON、PNG、JPG、WebP、GLB、MP3、WAV、OGG 和 BIN。网页与 Node 省略 `request` 使用 fetch。资源源需提供 `/packs/<频道>.json` 及 `/blobs/<SHA-256>.bin`。SHA-256 校验内容是否与清单一致，不证明清单发行方身份；只连接可信来源，不执行远程脚本、WASM 或其他代码。资源系统不改小程序代码版本，也不替代 `loadBundle` 的场景解码管理。
+
+## 多槽存档与云同步：旅途存档
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:progression`，用微信开发者工具打开「焰潮远征 → 存档」。自动续玩上次选中的槽，首次从旧版迁入 01 并保留旧档。领取、交易、学习或强化成功后自动保存；不记录未结算战斗。三个槽位各自保存角色和自动战斗偏好。可在「管理存档」中复制、导入或清空。写入失败先不要退出，释放空间并重试保存。
+
+```ts
+import { connectSaveCloud, createSaveSlots } from '@wevu/pixijs'
+
+// storage 提供同步 get/set/remove；在共享设备上按本机用户划分 namespace。
+const slots = createSaveSlots({ storage, namespace: 'player1', slots: ['main', 'backup'], version: 2,
+  migrate: (from, text) => upgradeGame(from, text),
+  validate: text => validateGame(text), // 非法数据抛异常，不修改游戏现场
+})
+slots.save('main', serializeGame())
+const cloud = await connectSaveCloud({ endpoint, token, request: wx.request.bind(wx) })
+const result = await slots.sync('main', cloud)
+if (result.status === 'conflict') {
+  // 比较 result.local 与 result.remote 后由用户选择；若返回新的冲突，必须再次确认。
+  const resolution = await result.resolve({ copyTo: 'backup' })
+  showResult(resolution)
+}
+```
+
+- 本地交替保留两个副本，校验并读回后才认为保存成功。损坏时优先读可用副本，无法读取时报错；未来版本不能被旧程序覆盖。`read()` 会将旧版迁移并标记待同步。`remove()` 写入删除标记，不是安全擦除。单份 `data` 限 120000 个 UTF-16 码元，还受宿主缓存配额限制。
+- 服务端按账号与槽名比较修订号，不比较设备时间。离线时先本地保存。在同一会话连接后，新结算触发同步，连接异常可在网络恢复后重试或手动同步。切换槽位后需点「同步当前档」。无云端配置时仍可离线玩。发生分叉可以保留本机、采用云端，或在全新空槽另存本地再采用云端；不会叠加金币。清空后须同步才影响其他设备。
+- 在示例项目下使用 Node 26，设置 `WEVU_SAVE_FILE` 为独立的 SQLite 文件路径，`WEVU_SAVE_ACCOUNTS` 为从稳定账号 ID 到唯一高熵令牌的 JSON 对象（令牌 24–128 位英数字、下划线或短横线），再运行 `pnpm save:serve`。只监听回环地址，端口默认 8787。微信开发者工具本地联调时，仅在隔离调试项目中关闭合法域名校验，使用 `http://127.0.0.1:8787`；真机须配置 HTTPS 反向代理和微信 request 合法域名。不要把令牌编进小程序或链接，也不要连接不可信服务。登录凭据仅在会话中使用，账号绑定的本机槽不能直接同步到其他服务或账号。使用 `pnpm test:save` 验证双客户端交错读写。
+- `connectSaveCloud` 在网页/Node 默认使用 fetch；在微信注入 `wx.request`。服务需保持账号映射稳定，GET `/saves/session` 返回账号，GET `/saves/:slot` 返回 `{ revision, value }`，PUT 传 `{ expected, value }`，成功返回下一版，冲突返回 HTTP 409 与当前版。全部请求使用 Bearer 凭据，`session` 不能作为槽名。示例服务是存档同步而非反作弊服务，不能作为交易或支付的权威数据源。
+
+## 角色成长与经济：焰潮远征
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:progression`，用微信开发者工具导入 `dist/benchmark`，或从完整工作台打开「成长与存档」。浅滩远征获胜后领取战利品，学习磨锋与破浪，合成星钢锭后强化潮刃。回到远征，下一局按本次配置结算。也可以切换手动施法，或用快进和单步观察战斗。
+
+```ts
+import { createProgression, progressionGear, progressionStats } from '@wevu/pixijs'
+
+// 使用 benchmark/forge/guild.json。胜利结算标识应来自可信的战斗记录，重试时保持不变。
+const role = createProgression(guild)
+const result = role.award('shoal', 'fight-001')
+if (result.ok) {
+  role.learn('edge')
+  role.craft('smelt')
+  role.enhance('saber')
+}
+const stats = progressionStats(role, baseHero.stats)
+const weapon = progressionGear(role, baseWeapon)
+const save = role.save()
+role.restore(save)
+```
+
+- **等级与天赋**：经验按累计门槛跨级结算，满级后不重复发点。天赋需同时达到等级、前置阶数和点数门槛。`refund()` 清空所有已学天赋，等额返还已用点数。强化独立计入装备实例，不随天赋重置。按角色提供独立装备标识；每次从未加成的基础模板计算下一局属性。
+- **商店与锻坊**：`buy`、`sell`、`craft` 支持 1–999 的整数批量。有限商店卖出会补货。合成须先备齐整批材料，不得提前使用产物抵扣。`enhance` 按下一阶扣款扣料。失败时 `ok` 为 `false`，`reason` 给出原因，钱、物品和库存不变。
+- **掉落与存档**：每个 `award` 结算标识在当前进度中只能成功一次。保底与加权掉落先合并，满包拒收时可出售或合成后重试，不重抽、不发部分奖励。「存档」自动保存和导入已结算进度，不保存进行中的战斗。存档仅接受相同配置，按最多 4096 条成功操作重建，不直接载入余额。旧档会回到保存时的进度；这是离线游戏机制，不防本地篡改或回滚，不能替代付费交易或联网奖励的服务端校验。
+
+## 战斗与技能：焰潮试炼
+在 `apps/wevu-graphics-particles` 执行 `pnpm build:combat`，用微信开发者工具打开 `dist/benchmark`；也可从完整工作台进入「技能试炼」。用「潮斩 → 逐浪 → 断潮」打出三连击。看到熔岩重锤蓄力时，用震退打断，或用潮盾吸收伤害。切换练习后对方不主动攻击，仍会结算状态、冷却和伤害。单步推进 50 ms，适合比较换装与调整前后的每段伤害。
+
+```ts
+import { createBattle, createCombatEditor } from '@wevu/pixijs'
+
+// 传入导出的 combat.json，示例见 benchmark/duel/ember.json。
+const editor = createCombatEditor(json)
+editor.retime('cut', 3)
+const battle = createBattle(editor.project)
+if (battle.cast('hero', 'cut', 'boss')) {
+  battle.advance(150)
+  if (battle.comboRemaining('hero', 'wave') > 0) {
+    battle.cast('hero', 'wave', 'boss')
+  }
+}
+```
+
+- `check` 返回拒绝原因，可施放时返回 `undefined`。`cast` 成功后立即扣能并进入冷却；前摇为 0 时立即命中。打断不退款。技能的 `hits` 按相对施放的步号递增，效果按声明顺序执行。目标可选自己、单个友方、单个敌方或全部敌方。联动技能在前招最后一段命中后开启，起点包含、终点不含，可以取消该前招后摇；换装、打断与施放其他技能清除连招。
+- 伤害为 `(攻击 × 倍率 / 100 + 固定值) × 100 / (100 + 防御)`，暴击再乘暴击伤害百分比，最后向下取整，正伤害最少为 1。复用同一种子和输入顺序可重放。状态按 ID 叠层并刷新持续时间，不推迟既有周期；满层刷新不补盾。先处理所有角色的周期效果、每 20 步回能与状态过期，再按角色数组顺序处理施法。可通过 `events` 查看最近 64 条事件；`winner` 为胜方队伍，平局为空字符串，未结束为 `undefined`。
+- 技能工坊可选择单段中的具体效果，调整数值、时序和命中段；同一状态的修改会影响所有引用它的技能。草稿与当前战斗隔离。点击试玩或重开时应用草稿，不保存战斗进度。示例要求 `hero`、`boss` 分属不同队伍，并保留守卫的 `slam`、`claw` 和双方能量可持续的基础攻击（有回能时费用不超过基础能量上限，否则须为零）。通用 SDK 不要求这些示例标识。
+
+## 任务与剧情：雾海来信
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:story`，用微信开发者工具导入 `dist/benchmark`，或从完整工作台打开「任务剧情」。接下点灯任务，点海岸两枚金色光点，领取透镜后选择收信人，点塔顶投递。分别给归港的船或云鲸发信可看到两个结局。
+
+```ts
+import { createStoryPlayer } from '@wevu/pixijs'
+
+// 传入导出的 story.json 内容；ID 取自 benchmark/tale/letter.json。
+const player = createStoryPlayer(json)
+player.choose('dock', 'accept')
+player.report('wick', 1, 'wick0')
+const slot = player.save()
+player.restore(slot)
+player.report('wick', 1, 'wick1')
+if (player.available('ignite')) player.choose('shore', 'ignite')
+```
+
+- **任务**：所有前置任务领奖后才可接取。`report(event, count, receipt)` 推进所有活跃且匹配的目标，实际推进后消耗可选的唯一事件 ID。接取与交付由对话选项驱动；同一任务每局只能领取一次奖励。任务也可单独使用 `createQuestLog`。条件为标记值、任务状态或物品下限，须全部成立。剧情资源只描述数据，不执行脚本。
+- **演出**：`advance(ms)` 可跨越连续镜头，在下一次对话或结局停止。`sample(out)` 采样角色、镜头和字幕；`seek(ms)` 定位镜头内部，`skip()` 只跳过当前段。发奖和标记写入属于选项确认，不依赖渲染帧。示例离开页面或切换面板时暂停，读档后点继续。
+- **剧情图**：浏览节点和出边、改对白与选项、插入对话、切换条件和去向，调整目标数量、发奖数量、字幕和演出长度。草稿与游戏独立，点「试玩」重新开局。项目面板读写剧本，来信面板读写进度。允许对话回环，禁止纯演出环及不存在的引用；编辑器提示从起点不可达或没有通往结局的节点。该检查只考虑连线，不推断所有条件组合是否可通关。每剧本最多 96 个节点、48 个任务、每对话 8 个选项；示例场景只提供两个 `wick` 触点和一个 `post` 触点，导入时检查每种目标所需的触点总数；支持 `letter`、`boat`、`whale` 角色。
+- **本地存档**：保存规范剧本、离散操作记录（最多 2048 次）及当前镜头毫秒数。仅同一剧本允许恢复，校验失败保持当前进度。日志重演不直接信任传入的背包和领奖状态，不能替代服务端鉴权；不可用作真实货币结算依据。
+
+## 守卫 AI：感知、行为树与编队
+
+在 `apps/wevu-graphics-particles` 执行 `pnpm build:ai` 后将 `dist/benchmark` 导入微信开发者工具，或从完整工作台进入「守卫 AI」。点击地砖从左下前往右上出口，避开三名守卫。选中 G1–G3 可查看当前状态、动作、仇恨与中断次数。放信标诱导、切换隐身、下达编队指令或模拟低电量，使用「单步」每次推进 50 ms。行动面板上的事件按钮也会推进一步。
+
+- 「感知」可调视距、完整视角、记忆、衰减和换敌分差。`createPerception` 的朝向用弧度，+X 为零，正向转向 +Y。可见敌人优先，威胁取距离分加衰减后的仇恨；当前目标加换敌分差。遮挡用 `NavMesh.lineClear`，看不见时只保留最后一次目击的位置。`provoke` 不会绕过视线。传 `active: false` 可立即移除已退场角色；暂时隐身则从本次候选中省略。
+- 「行为树」按状态查看节点，点击节点后切换动作、判断、等待时间或组合方式；可调整同级分支顺序。「转移」按从上到下的优先级设定来源、目标、条件与最短驻留时间。最短驻留时间只限制切换到其他状态。每步至多切换一次；第一条匹配规则指向当前状态时保持原进度，阻止后面的规则抢占。状态切换先取消旧动作，再退出旧状态、进入新状态。每个角色持有独立的 `createBrain`。同一状态内复用 `world` 的反应式选择、带记忆顺序、守卫和中断语义。
+- 「项目」保存或复制 `brain.json`，仅含规则和感知配置，不包含执行代码、角色位置和局内记忆。修改后重启三个控制器，支持 32 步撤销。单份配置最多 16 个状态、64 条转移、128 个节点和 16 层嵌套。节点标识全局唯一。游戏只执行显式注册的动作与条件。
+
+```ts
+import { createBrain, createBrainEditor, createPerception } from '@wevu/pixijs'
+
+// bindings 由游戏提供，行为素材及注册示例见 benchmark/signal/watch.json 和 scenario.ts。
+const editor = createBrainEditor(json, p => createBrain(p, bindings).dispose())
+const agent = createBrain(editor.project, bindings)
+const vision = createPerception(editor.project.perception)
+context.contact = vision.observe(self, heading, enemies, 0.05, mesh.lineClear)
+agent.tick(context, 0.05)
+// 场景离开时调用 agent.dispose()，触发运行中动作的 abort。
+```
+
+`createSquad(mesh, specs)` 使用同一张导航网格。可单独 `move(id, goal)`，或 `rally(center, heading, spacing, 'line' | 'wedge' | 'column')`；任一槽位不可达时保持原命令不变。每轮收集所有意图后只调用一次 `step(seconds)`，单次不超过 1 秒。队员共享动态避让，狭窄通道仍可能堵塞。需要停止时传 `move(id, undefined)`。
+
+## 星港对战：房间、输入预测与断线恢复
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:arena` 并用微信开发者工具导入 `dist/benchmark`。也可以从工作台打开「星港联机」。初始的「本机练习」在进程内运行两个客户端和一个权威房间，可调模拟往返延迟，不代表网络实测。拖动飞船、点击脉冲锁定最近的在线对手，先得 7 分后休整 3 秒再开局。
+
+1. 构建 `@wevu/pixijs` 后，另开终端在示例目录运行 `pnpm arena:serve`（Node 22.23 或更新）。在隔离的本地开发工程中使用开发者工具的「不校验合法域名」选项测试回环服务（不要用于发布配置）。点「多人联机 → 创建房间」，另一客户端填同一服务地址和六位房间号加入。每房 4 席。`pnpm test:arena` 使用临时回环端口测试真实 WebSocket。
+2. 示例仅监听 `ws://127.0.0.1:18728/arena`。回环地址始终指当前设备；真机跨设备联机须自行部署 WSS 反向代理、转发 `/arena` 的 WebSocket Upgrade，并在微信后台设置合法 Socket 域名。示例不含用户鉴权、跨进程存档或公网防护；生产入口需额外做身份授权和连接限流。不要把重连凭证写入 URL、日志或页面数据。
+3. 「断线演练」断开传输，再按退避策略自动续连，默认保留 300 个服务端 tick（正常时约 15 秒）。「离开」主动释放席位；切换在线房间前须先离开。首次握手失败不会自动重建房间；服务端重启、房间销毁、页面卸载或超时均需重新加入。
+
+`@wevu/pixijs/net` 不依赖 WebSocket 实现。游戏定义 `NetRules<Input, State>`，由 `spawn` 和 `advance` 生成不可变状态，`parseInput` 和 `parseState` 限定入站值；参见示例的 `benchmark/arena/match.ts` 和 `scripts/arenaServer.mjs`。服务端为每个连接创建独立 `NetChannel`，调用 `rooms.open`、`rooms.receive` 和 `rooms.disconnect`，每 50 ms 调用一次 `rooms.tick()`。`roomCode` 生成六位非零开头数字，`token` 使用密码学安全随机源生成至少 24 个 URL 安全字符。每席每步最多处理一条连续序号的输入，未确认队列上限 12 条。服务端按 `turn.seen` 查询最多 5 步前的位置（不早于本次加入或重连），仍须检查当前席位和保护状态。
+
+```ts
+import { createNetClient, wechatConnector } from '@wevu/pixijs'
+
+// rules 是游戏规则；url 为已经配置的服务地址。
+const client = createNetClient(rules, wechatConnector(fail => wx.connectSocket({ url, fail })))
+client.create() // 或 client.join('123456')
+// 在帧循环中持续调用，包括连接和退避阶段。
+client.step(nowMs)
+if (client.status === 'online') {
+  // 每个固定步最多调用一次；返回 false 时尚未入队。
+  client.input(command)
+}
+const frame = client.view()
+// 离场时调用 client.dispose()。
+```
+
+本机显示已确认状态加未确认输入重演；远端延后两个 tick 插值，缺帧时不向未来外推。只有服务器能计分。重连后丢弃旧预测，从服务端最后确认序号继续。自定义连接器须在返回通道后再投递事件，收发有序文本帧，不能把房间号当作身份凭证。
+
+## 世界工坊：造岛、植被、水面和天气
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:landscape`，将 `dist/benchmark` 导入微信开发者工具；也可从完整工作台进入「世界工坊」。拖动画面，松手完成一次笔触；用「转动」切换视角。水位淹没的植物仍保留在场景中，退水后会恢复。播放可查看风、波浪、雨雪；天候里的「循环」将一天压缩为 90 秒，「定格」保存此刻的时间。项目可在本机保存，也可将复制的 JSON 存为 `island.json`。
+
+```ts
+import { createIslandEditor, createIslandRenderer, readIslandProject } from '@wevu/pixijs'
+
+const editor = createIslandEditor()
+editor.sculpt([{ x: 1, z: 0 }], { mode: 'raise', strength: 0.4, radius: 1.5 })
+editor.plant([{ x: 1, z: 2 }], { kind: 'pine', radius: 1, density: 5 })
+editor.water({ level: 0.15, amplitude: 0.05 })
+editor.climate({ hour: 17, daySeconds: 90, weather: 'rain' })
+const island = readIslandProject(editor.exportScene())
+
+// gl 使用带深度缓冲的 WebGL 上下文；准备好视口后每帧传入从开场起的秒数。
+const stage = createIslandRenderer(gl)
+const view = { aspect: gl.drawingBufferWidth / gl.drawingBufferHeight }
+stage.render(island, 0, view)
+// 离场后释放，恢复上下文时重建并重用 island。
+stage.dispose()
+```
+
+- 水平面为 XZ，Y 向上，原点在网格中心。高度图每边 3–65 个采样点，格宽 0.25–2，高度和水位均为 −8 至 8。`terrainHeight` 返回三角面插值，越界返回 `undefined`。与 `createHeightfield3D` 配合时将 X、Z 平移 `-(size - 1) * cellSize / 2`。`pickIslandTerrain` 使用视口左上角坐标，穿过树冠与水面选择地表。
+- 每个笔触最多 512 个点，支持撤销最近 32 次更改。最多 384 株植被，根部随地形更新。`render` 返回未淹没株数。`sampleIslandSky` 接收绝对秒数，`islandWave` 返回相对静水位的位移。存档保存起始时刻与周期，不包含观察视角或已播放时长。WebGL 渲染使用当前视口、清空深度，需要独立深度缓冲；可在其后绘制角色和 UI。
+
+## 游戏特效工坊：粒子、时间轴与材质图
+
+在 `apps/wevu-graphics-particles` 运行 `pnpm build:vfx`，用微信开发者工具打开 `dist/benchmark`，或从完整工作台打开「特效工坊」。本入口 `@wevu/pixijs/vfx` 负责制作和播放粒子特效；已有的 `@wevu/pixijs/effects` 用于画面后处理。
+
+- **粒子**：拖动舞台放置发射器，松手提交一次编辑。按「换层」选择发射器。修改速度、角度、散角、重力、大小、透明度或每秒数量会写入当前帧；寿命、首帧爆发、形状和混合方式属于整层。已出生的粒子保留出生时的参数。
+- **时间轴**：拖动时间尺定位，青色条是起止帧均计入的发射区间，白点为关键帧。第 0 帧必须存在。可移动、插入、删除关键帧，选择线性、平滑或保持；结束发射后已产生的粒子继续运动到各自寿命终点。循环从初始状态重新采样，不把上一轮粒子带入下一轮。
+- **材质**：拖动节点排版，点选颜色或数值节点修改常量。选中来源后点「开始连线」，再点运算节点选择端口，或点最右侧输出框。混色的 a、b 是颜色，t 是标量；加、乘、反相和弧度正弦接标量。寿命与稳定随机量在 0–1 内，时间使用项目秒数。颜色、透明度、尺寸三个输出直接影响粒子。节点图不执行用户脚本，拒绝环路、悬空引用及类型不匹配。
+- **项目**：支持复制、排序、隐藏、删除图层，最多撤销 40 步。点「预览」从当前帧用独立播放器打开，或导出为 `effect.json` 交给游戏。示例文件为 `benchmark/vfx/nebula.json`。
+
+```ts
+import { createVfxPlayer, createVfxRenderer } from '@wevu/pixijs'
+import effect from './effect.json'
+
+const player = createVfxPlayer(effect)
+const renderer = createVfxRenderer(gl)
+player.play()
+// 游戏帧循环中传入秒数；先由游戏设置视口并绘制背景，再叠加特效。
+renderer.render(player.advance(deltaSeconds))
+// 拖动预览可以 player.pause() 后直接 renderer.render(player.seek(54))。
+// 离开场景时 renderer.dispose()；上下文丢失后使用新上下文重建渲染器。
+```
+
+`wevu-vfx` v1 使用左上角原点、向下为正 Y，角度单位为度，速度和重力按秒计算。可用 `readVfxProject` 校验并冻结数据。项目最多 8 层、每层 32 个节点和 4096 个同时存活的粒子，所有层容量之和最多 8192。播放支持整数或分数帧定位。同一项目同一帧不依赖播放步长。`VfxFrame.data` 只在下一次采样前有效，按 x、y、直径、旋转弧度、R、G、B、透明度连续排列。WebGL 1 渲染器不清屏，每个非空层一次绘制，使用当前帧缓冲和视口；交还给其他绘制代码前由调用方重新绑定自己的状态。
+
+## 游戏混音器与空间音效
+
+`@wevu/pixijs/audio` 是独立按需入口，不改变小游戏 `context.playSound()` 的生命周期或体积。使用单声道或立体声 `Float32Array`，也可用 `decodeWav(bytes)` 读取未压缩 WAV（PCM 8/16/24/32 位或 float32，8000–192000 Hz）。不负责下载或解码压缩音频。播放期间请保持源数组可读且不修改；同一份 PCM 可以多次复用。
+
+```ts
+import { createAudioMixer, createWebAudioOutput, decodeWav } from '@wevu/pixijs'
+
+const mixer = createAudioMixer({ sampleRate: 24000, maxVoices: 12, interruptionHost: wx })
+const weather = mixer.createBus('weather')
+const impacts = mixer.createBus('impacts')
+const hit = decodeWav(hitBytes)
+const sea = decodeWav(seaBytes)
+const rain = decodeWav(rainBytes)
+// 请在用户手势中创建、启动。H5 可以传入浏览器的 AudioContext。
+const context = wx.createWebAudioContext()
+const output = createWebAudioOutput(mixer, context)
+let loop = mixer.play(sea, { bus: weather, loop: true, priority: 3, fadeIn: 0.3 })
+await output.start()
+const pulse = mixer.play(hit, { bus: impacts, position: { x: -2, y: 0 }, near: 1, far: 8 })
+pulse?.setPosition({ x: 2, y: 1 })
+weather.fadeTo(0.6, 0.25)
+if (loop) {
+  loop = mixer.crossfade(loop, rain, 1) ?? loop
+}
+// 切后台先 output.stop()，再 mixer.pause()。返回时由手势恢复 mixer.resume()、output.start()。
+// 离开页面时 output.dispose()、mixer.dispose()，最后关闭由本页面创建的 context。
+```
+
+- `master` 和各子总线逐级相乘，支持音量、静音、线性过渡及按组停止。静音仍推进时间；暂停与系统中断独立冻结混音时钟。`interruptionHost` 需提供完整注册/解绑接口。`render(left, right)` 直接覆写两个等长且互不重叠的浮点声道，不要把源数据作为输出。`encodeWav({ sampleRate, channels: [left, right] })` 导出立体声 PCM16。
+- `setListener(position, yaw)` 的角度为弧度，默认世界 +X 为听者右侧。距离按 XYZ 计算，内圈等响，外圈静音，中间线性衰减。单声道使用等功率声像，双声道使用左右平衡；这是距离和左右定位，不模拟 HRTF 或环境反射。`setPosition()` 清除空间定位，回到 `setPan(-1…1)`。
+- 播放达到上限时，从不高于本次优先级的声部中选择最低优先级、最早启动的声部。无可用声部返回 `undefined`；交叉淡变期间不抢占传入的旧声部。`state` 可区分自然结束、主动停止与抢占，旧句柄不能控制复用后的声音。混合完成再限幅，`clippedFrames` 用于检查失真风险。
+- 输出适配器按宿主时钟排队三块立体声缓冲，每块至少 10 毫秒，默认约 20 毫秒。`stop()` 会丢弃已提交但尚未播放的块，不回退混音器游标。`submittedFrames` 是提交量，不是设备发声证明。无 Web Audio 的宿主仍可离线混音。`apps/wevu-graphics-particles` 的 `pnpm build:audio` 构建潮汐混音台；`node scripts/checkAudio.mjs demo.wav` 检查实际样本并保存一段原创环境音效（不覆盖已有文件）。
+
+## 跨端短音效
 在玩家操作时调用 `context.playSound('assets/hit.wav')`。可用 `volume`、`loop` 调整单次播放，或调用返回的停止函数。多个音效可以重叠；顺序播放同一音效时可复用已结束的播放器。切后台或停止游戏时释放当前音效，返回前台不重播。返回停止函数表示已发起请求，不表示已出声；播放失败通过 `onError` 报告原始错误，未提供时记录警告。宿主销毁音效时的异常单独记录，不会覆盖播放错误。
 
 换关、离开场景或重开时，用 `context.stopSounds()` 一次停止并释放本局通过 `playSound()` 分配的音效，包括循环音效。它不停止游戏、不更改音量，也不影响其他游戏或项目自管的音乐；之后仍可播放新音效。《靶场对抗》重开时用它停止上一局残留的命中音。
 
-类似 [PixiJS Sound 的 `HTMLAudioInstance`](https://github.com/pixijs/sound/blob/main/src/htmlaudio/HTMLAudioInstance.ts)，每次并发播放使用独立播放器。这里不引入全局音效注册、混音器或 Web Audio 解锁流程。
+类似 [PixiJS Sound 的 `HTMLAudioInstance`](https://github.com/pixijs/sound/blob/main/src/htmlaudio/HTMLAudioInstance.ts)，每次并发播放使用独立播放器。这个短音效接口不接管独立混音器或 Web Audio 解锁流程。
 
 微信、百度和京东使用原生 `createInnerAudioContext()`（[微信](https://developers.weixin.qq.com/minigame/dev/api/media/audio/wx.createInnerAudioContext.html)、[百度](https://smartprogram.baidu.com/docs/game/api/media/audio/)、[京东](https://mp-docs.jd.com/doc/minigame/gamdedev/gameapi/3005)），不会修改系统静音或混音策略。京东 App 的 iOS 端不支持 WAV，跨设备短音效可用 MP3。H5 使用浏览器 [`HTMLMediaElement.play()`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/play)，路径相对于页面的 `baseURI`；优先在 `click`、`keydown` 或触点抬起事件内同步调用，别等素材回调后再播放。浏览器或 App WebView 可能限制自动播放、音量或音源；原生 App 的离线音频、来电中断尚未验收。
-
 不返回 Promise 的旧 WebView 也可以通过 `playSound()` 播放。此时 `onError` 只能收到浏览器实际发出的媒体错误；没有返回值本身不算播放失败。
 
 小红书试验入口使用 [`xhs.createInnerAudioContext()`](https://miniapp.xiaohongshu.com/doc/DC806216)，支持 [`InnerAudioContext`](https://miniapp.xiaohongshu.com/doc/DC092632) 的音量和循环，只销毁本局创建的实例；不接管系统音频中断。官方示例使用 MP3，Chromium 模拟的播放结果不代表小红书客户端已验证相同的格式和并发行为。
@@ -1695,7 +2213,7 @@ function finish(score: number) {
 H5／App WebView 使用同一个 `context.createOffscreenCanvas()`。未指定类型或指定 `2d` 时，优先用浏览器的 `OffscreenCanvas`，缺少构造器时用屏幕画布所属文档中未挂载的 `<canvas>`。显式指定 `webgl` 时也使用未挂载的 `<canvas>`，避免部分 WebView 的 `OffscreenCanvas` 只支持 2D。Web 端默认初始大小为 1×1，不会向页面插入第二块画布，也不会先占用绘图上下文；实际能否获取 `webgl` 仍取决于宿主。
 
 ```ts
-import { createRasterLayer2D, createRenderer2D } from '@wevu/pixijs/2d'
+import { createRasterLayer2D, createRenderer2D } from '@wevu/pixijs'
 
 const renderer = createRenderer2D(canvas)
 renderer.resize(320, 180, 2)
@@ -1737,7 +2255,7 @@ const { map, palette } = await assets.loadBundle({
 换关或离开加载页时，从 `@wevu/pixijs/game` 导入 `createGameAbortController()`：
 
 ```ts
-import { createGameAbortController } from '@wevu/pixijs/game'
+import { createGameAbortController } from '@wevu/pixijs'
 
 const loading = createGameAbortController()
 const assetsReady = assets.loadBundle(loaders, { subpackage: 'level2', signal: loading.signal })
@@ -1791,7 +2309,7 @@ H5／App WebView 使用 `loadBundle` 时可保留非空的 `subpackage` 名称�
 `@wevu/pixijs/gltf` 的 `loadGltfAnimation` 复用静态加载器的场景选择、图片和缓冲回调。可加载 glTF 2.0 JSON / GLB，返回场景网格、节点、片段和播放器。微信 benchmark 构建的 `robot` 页面提供[四关节巡航机器人](../../apps/wevu-graphics-particles/benchmark/robot.vue)，可切换挥手、巡航和暂停。
 
 ```ts
-import { loadGltfAnimation } from '@wevu/pixijs/gltf'
+import { loadGltfAnimation } from '@wevu/pixijs'
 
 const actor = await loadGltfAnimation(renderer, glb)
 actor.play(0, { loop: true, speed: 1 })
@@ -1811,8 +2329,7 @@ actor.dispose()
 含 `targets` 的模型使用 `@wevu/pixijs/studio/character` 的 `withGltfMorphs`：
 
 ```ts
-import { loadGltfAnimation } from '@wevu/pixijs/gltf'
-import { withGltfMorphs, withSparseGltf } from '@wevu/pixijs/studio/character'
+import { loadGltfAnimation, withGltfMorphs, withSparseGltf } from '@wevu/pixijs'
 
 const actor = await loadGltfAnimation(renderer, withGltfMorphs(withSparseGltf(model)), { skinning: 'auto' })
 actor.play(0)
@@ -1840,7 +2357,7 @@ actor.play('Run', { fade: 0.4, speed: 1.2 })
 `loadGltfCrowd` 适用于同一场景、同一组材质的角色。每个图元只创建一份几何、关节和权重缓冲；每个角色独立控制动画、姿态和世界变换。同一动画采样器的只读关键帧在组内共享。
 
 ```ts
-import { loadGltfCrowd } from '@wevu/pixijs/gltf'
+import { loadGltfCrowd } from '@wevu/pixijs'
 
 const crowd = await loadGltfCrowd(renderer, glb, 25)
 for (const [i, actor] of crowd.actors.entries()) {
@@ -1866,7 +2383,7 @@ function frame(seconds: number) {
 #### 可选骨骼纹理
 
 ```ts
-import { boneTexture, loadGltfCrowd } from '@wevu/pixijs/gltf'
+import { boneTexture, loadGltfCrowd } from '@wevu/pixijs'
 
 const crowd = await loadGltfCrowd(renderer, model, 512, { boneTexture })
 ```
@@ -1881,7 +2398,7 @@ const crowd = await loadGltfCrowd(renderer, model, 512, { boneTexture })
 
 ```ts
 import init from '@wevu/pixijs/animation.wasm?init'
-import { boneTexture, loadGltfCrowd, wasmAnimation } from '@wevu/pixijs/gltf'
+import { boneTexture, loadGltfCrowd, wasmAnimation } from '@wevu/pixijs'
 
 const crowd = await loadGltfCrowd(renderer, model, 1024, {
   animation: wasmAnimation(() => init({})),
@@ -1910,7 +2427,7 @@ function frame(seconds: number) {
 #### 视锥剔除与骨骼动画 LOD
 
 ```ts
-import { createCrowdLod } from '@wevu/pixijs/gltf'
+import { createCrowdLod } from '@wevu/pixijs'
 
 const lod = createCrowdLod(crowd, { radius: 2.8, medium: 7.5, far: 9.5, hysteresis: 0.25 })
 function frame(seconds: number) {
@@ -1942,7 +2459,7 @@ function frame(seconds: number) {
 工作台 `studio?unit=hangar` 使用同一台 glTF 机器人对照日光、双灯、清漆与远景。`/gltf` 的高级渲染器按需导入，原有基础光照与动画入口不要求开启高级路径。
 
 ```ts
-import { createAdvancedPbrRenderer, createGeometryLod, loadGltfPbrCharacter, simplifyPbrGeometry } from '@wevu/pixijs/gltf'
+import { createAdvancedPbrRenderer, createGeometryLod, loadGltfPbrCharacter, simplifyPbrGeometry } from '@wevu/pixijs'
 
 const renderer = createAdvancedPbrRenderer(gl, 512)
 const actor = await loadGltfPbrCharacter(source, { resolveBuffer, resolveImage })
@@ -1967,7 +2484,7 @@ renderer.dispose()
 ### 静态 glTF 场景
 从同一包的可选入口 `@wevu/pixijs/gltf` 加载整个场景。输入为 glTF 2.0 对象、JSON 文本或 GLB ArrayBuffer。默认选择文件声明的场景（缺省为 0）；传 `scene` 可切换。示例见 [水晶星群](../../apps/wevu-graphics-particles/benchmark/gltf.vue)，微信 benchmark 构建后打开 `gltf` 页面。
 ```ts
-import { loadGltfScene } from '@wevu/pixijs/gltf'
+import { loadGltfScene } from '@wevu/pixijs'
 
 const scene = await loadGltfScene(renderer, model, {
   resolveBuffer: uri => buffers.get(uri),
@@ -1998,7 +2515,7 @@ scene.dispose()
 从 `@wevu/pixijs/3d` 按需导入。`scene.box()`、`scene.plane()` 和 `renderer.createMesh()` 均可在创建时指定 `material`。省略时仍走无光照路径，不生成法线或编译光照程序。
 
 ```ts
-import { createLitMaterial3D, createMaterial3D, createScene3D, createShader3D } from '@wevu/pixijs/3d'
+import { createLitMaterial3D, createMaterial3D, createScene3D, createShader3D } from '@wevu/pixijs'
 
 const scene = createScene3D(canvas, { contextRecovery: true })
 scene.resize(320, 240)

@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createExperiment } from '../benchmark/tether/lab.ts'
+
+test('同一步的高速弹体：开启扫掠反弹，离散对照穿过薄壁', () => {
+  const lab = createExperiment(0)
+  lab.trigger()
+  const snap = lab.report()
+  assert.ok(snap.stops >= 1)
+  assert.ok(snap.time > 0 && snap.time < 1)
+  assert.ok(snap.measure < 0)
+  assert.ok([...lab.world.bodies()][2].position[0] > 0)
+  lab.reset()
+  lab.trigger()
+  assert.deepEqual(lab.report(), snap)
+  lab.dispose()
+  const off = createExperiment(0, false)
+  off.trigger()
+  assert.equal(off.report().stops, 0)
+  assert.ok(off.report().measure > 0)
+  off.dispose()
+})
+test('折叠时非相邻尖端自碰撞，固定中面不受力，关闭后允许穿过', () => {
+  for (const enabled of [true, false]) {
+    const lab = createExperiment(1, enabled)
+    const pins = lab.layers[0].points.slice(0, 3).map(p => [...p])
+    lab.trigger()
+    const r = lab.report()
+    assert.equal(r.self > 0, enabled)
+    assert.equal(r.measure > 0, enabled)
+    assert.deepEqual(lab.layers[0].points.slice(0, 3), pins)
+    lab.reset()
+    assert.equal(lab.report().self, 0)
+    lab.dispose()
+  }
+})
+test('双软体相撞反推，关闭组间接触后保持来向', () => {
+  for (const enabled of [true, false]) {
+    const lab = createExperiment(2, enabled)
+    lab.trigger()
+    const r = lab.report()
+    assert.equal(r.between > 0, enabled)
+    assert.equal(r.measure < 0, enabled)
+    lab.dispose()
+  }
+})
+test('悬索轻推、过载与关闭断裂的对照', () => {
+  const lab = createExperiment(3)
+  lab.light()
+  assert.equal(lab.report().joints, 1)
+  assert.equal(lab.report().broken, 0)
+  lab.trigger()
+  assert.equal(lab.report().joints, 0)
+  assert.equal(lab.report().broken, 1)
+  lab.steps(10)
+  assert.equal(lab.report().broken, 1)
+  lab.reset()
+  assert.equal(lab.report().joints, 1)
+  assert.equal(lab.report().broken, 0)
+  lab.dispose()
+  const off = createExperiment(3, false)
+  off.trigger()
+  assert.equal(off.report().joints, 1)
+  assert.equal(off.report().broken, 0)
+  off.dispose()
+})
