@@ -22,6 +22,7 @@ import { denseTimeline } from '../benchmark/denseTimeline.ts'
 import { denseTouch } from '../benchmark/denseTouch.ts'
 import { runDenseWorker } from '../benchmark/denseWorker.ts'
 import { runEffectMotion } from '../benchmark/effectsMotion.ts'
+import { graphicsSample, SamplingClockError, textureCycle } from '../benchmark/field/trialStats.ts'
 import { frameDrivers, measure, pathLabel, planTrials, realtimeFrames } from '../benchmark/scheduling.ts'
 
 test('effects count only sampled submissions, including stalls, and restore the original pose', () => {
@@ -1365,7 +1366,7 @@ test('lean endurance bounds lookahead, isolates warmup and counts the pending ta
   assert.equal(trial.prefetch(step, step), false)
   assert.match(report, /3250 ms · 16 次提交 · 全程 4\.92 Hz/)
   assert.match(report, /第 5 段 · 4\.71 Hz · 4 步 \/ 850 ms/)
-  assert.match(report, /通信排队 10\.00 .* Worker 165\.00 \(整步，不拆分\) · 页面提交 3\.00/)
+  assert.match(report, /往返余量 10\.00 .* Worker 165\.00 \(整步，不拆分\) · 页面提交 3\.00/)
   assert.match(report, /原始位姿 · 280000 B\/步/)
   assert.match(report, /Worker 超 16\.67 ms 4\/4/)
   assert.match(report, /Worker 超预算 16\/16 · 最长连续 16 步/)
@@ -1464,13 +1465,71 @@ test('five full wall-clock minutes count fresh snapshots, not warmup, idle ticks
   assert.equal(result, undefined)
   submit(40, 25)
   assert.match(result, /300000 ms · 13500 次提交 · 全程 45.00 Hz/)
-  assert.match(result, /全程每步：Worker 整步 8\.44 ms · 通信排队估算 4\.11 ms/)
+  assert.match(result, /全程每步：Worker 整步 8\.44 ms · 往返余量 4\.11 ms/)
   assert.match(result, /慢帧 1500 \(11.11%\) · 最长间隔 40 ms/)
   assert.match(result, /-25.00 Hz · Worker 4.00 ms · 往返 P95 5 ms/)
   assert.match(result, /往返 10\/20\/20\/20/)
-  assert.match(result, /通信排队 3.00 \(P95\/P99 12\/12\)/)
+  assert.match(result, /往返余量 3.00 \(P95\/P99 12\/12\)/)
   assert.match(result, /差分 1500\/1500 · 192 B\/步/)
 })
+test('graphics samples exclude warmup but retain the last delayed submission and separate it from CPU work', () => {
+  const { submitFrame: trial } = graphicsSample(1000, 2000)
+  trial(1000, 1800)
+  trial(1992, 2000)
+  for (let i = 1; i < 120; i++) {
+    const end = 2000 + Math.round(i * 1000 / 60)
+    assert.equal(trial(end - 2, end), undefined)
+  }
+  const result = trial(4030, 4032)
+  assert.equal(result.realtime, false)
+  assert.match(result.text, /120 帧 \/ 2032 ms .*慢帧 1 /)
+  assert.match(result.text, /最长 17\/17\/17\/49 ms/)
+  assert.match(result.text, /首绘 800 ms .*提交均值 2.00 ms/)
+  assert.throws(() => graphicsSample(1000, 2000).submitFrame(50, 49), /绘制时钟异常/)
+  assert.throws(() => graphicsSample(1000, 2000).submitFrame(0, 15001), SamplingClockError)
+  const { submitFrame: stalled } = graphicsSample(1000, 2000)
+  stalled(50, 51)
+  assert.throws(() => stalled(16000, 16001), /绘制时钟异常/)
+})
+
+test('a slow shader compilation cannot skip the first budget step after warmup', () => {
+  const sample = graphicsSample(250, 1800)
+  sample.submitFrame(10, 1510)
+  assert.equal(sample.elapsed(1527), 17)
+  assert.equal(sample.submitFrame(2050, 2060), undefined)
+  assert.equal(sample.elapsed(2110), 600)
+  assert.equal(sample.submitFrame(3290, 3309), undefined)
+  assert.match(sample.submitFrame(3318, 3319).text, /3 帧 \/ 1809 ms/)
+})
+
+test('cache recovery requires actual reclamation, quality restoration and zero resident bytes', () => {
+  const run = textureCycle(1)
+  run.observe(0, 0.5, 700, 720)
+  assert.throws(() => run.pressure(700, 700), /未释放/)
+  run.pressure(700, 200)
+  assert.throws(() => run.observe(1, 0.5, 530, 580), /采样/)
+  assert.throws(() => run.observe(1, 0.25, 590, 580), /纹理/)
+  run.observe(1, 0.25, 530, 580)
+  assert.throws(() => run.finish(0, 3), /未完成/)
+  run.observe(2, 0.5, 690, 720)
+  assert.throws(() => run.finish(1, 3), /仍有 1 B/)
+  assert.match(run.finish(0, 3), /峰值 700 B .*最多回收 500 B/)
+})
+
+test('one full pressure cycle does not certify a two-cycle test', () => {
+  const run = textureCycle(2)
+  for (let cycle = 0; cycle < 2; cycle++) {
+    run.observe(0, 0.5, 701, 720)
+    run.pressure(701, 190)
+    run.observe(1, 0.25, 523, 580)
+    run.observe(2, 0.5, 693, 720)
+    if (cycle === 0) {
+      assert.throws(() => run.finish(0, 1), /未完成/)
+    }
+  }
+  assert.match(run.finish(0, 4), /半幅 × 2/)
+})
+
 test('an isolated minute can fail endurance despite a fast aggregate; short runs never certify it', () => {
   function observe(short, gap) {
     const run = denseEndurance(short, () => {}, 'pipeline')

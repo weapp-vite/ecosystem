@@ -50,6 +50,44 @@ const { heading, unit, action, kind, options, message, playing, clock, dragActio
     </view>
     <view class="readout">示例库</view>
     <view class="row library">
+      <button id="world" @tap="launch('world/index')">关卡工坊</button>
+      <button id="ui" @tap="launch('ui/index')">游戏背包</button>
+    </view>
+    <view class="row library">
+      <button id="vfx" @tap="launch('vfx/index')">特效工坊</button>
+      <button id="audio" @tap="launch('audio/index')">声音实验室</button>
+    </view>
+    <view class="row library">
+      <button id="island" @tap="launch('island/index')">世界工坊</button>
+      <button id="arena" @tap="launch('arena/index')">星港联机</button>
+    </view>
+    <view class="row library">
+      <button id="signal" @tap="launch('signal/index')">守卫 AI</button>
+      <button id="tale" @tap="launch('tale/index')">任务剧情</button>
+    </view>
+    <view class="row library">
+      <button id="duel" @tap="launch('duel/index')">技能试炼</button>
+      <button id="forge" @tap="launch('forge/index')">成长与存档</button>
+    </view>
+    <view class="row library">
+      <button id="scope" @tap="launch('scope/index')">星港弹珠 · 调试台</button>
+      <button id="beacon" @tap="launch('beacon/index')">灯塔邮航 · 资源热更新</button>
+    </view>
+    <view class="row library">
+      <button id="cosmos" @tap="launch('cosmos/index')">星核 · 三维物理</button>
+      <button id="prism" @tap="launch('prism/index')">棱镜工坊 · 物理扩展</button>
+    </view>
+    <view class="row library">
+      <button id="trail" @tap="launch('trail/index')">云脊步道 · 角色控制器</button>
+    </view>
+    <view class="row library">
+      <button id="rover" @tap="launch('rover/index')">山脊试车场 · 车辆物理</button>
+      <button id="tether" @tap="launch('tether/index')">临界速度 · 碰撞与约束</button>
+    </view>
+    <view class="row library">
+      <button id="trial" @tap="launch('field/trial')">P20 联合压测 · 万体 / 显存 / 光影</button>
+    </view>
+    <view class="row library">
       <button v-for="(name, idx) in labels" :id="`module${idx}`" :key="name" :class="{ chosen: unit === idx }" @tap="open(idx)">{{ name }}</button>
     </view>
     <view class="row library">

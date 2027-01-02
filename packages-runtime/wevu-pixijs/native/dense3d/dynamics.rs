@@ -1,6 +1,9 @@
-use super::sqrt;
+use super::{sqrt, Real};
 use super::{Body, Contact, V};
+#[cfg(not(feature = "single"))]
 use libm::{atan2, hypot, sincos};
+#[cfg(feature = "single")]
+use libm::{atan2f as atan2, hypotf as hypot, sincosf as sincos};
 
 #[derive(Clone, Copy)]
 pub(super) struct Derived {
@@ -9,7 +12,7 @@ pub(super) struct Derived {
 }
 
 #[inline]
-fn dot(a: V, b: V) -> f64 {
+fn dot(a: V, b: V) -> Real {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
@@ -28,13 +31,13 @@ fn sub(a: V, b: V) -> V {
 }
 
 #[inline]
-fn add(a: &mut V, b: V, scale: f64) {
+fn add(a: &mut V, b: V, scale: Real) {
     for i in 0..3 {
         a[i] += b[i] * scale;
     }
 }
 
-fn normalize(v: &mut V) -> f64 {
+fn normalize(v: &mut V) -> Real {
     let length = sqrt(dot(*v, *v));
     if length != 0. {
         for x in v {
@@ -44,7 +47,8 @@ fn normalize(v: &mut V) -> f64 {
     length
 }
 
-#[inline]
+#[cfg_attr(feature = "voxel", inline(never))]
+#[cfg_attr(not(feature = "voxel"), inline)]
 fn tensor([x, y, z]: &[V; 3], diagonal: V, v: V) -> V {
     let u = dot(*x, v) * diagonal[0];
     let mut result = x.map(|n| n * u);
@@ -53,7 +57,7 @@ fn tensor([x, y, z]: &[V; 3], diagonal: V, v: V) -> V {
     result
 }
 
-fn bounds(b: &Body) -> V {
+pub(super) fn bounds(b: &Body) -> V {
     if b.radius > 0. {
         return [b.radius; 3];
     }
@@ -125,7 +129,7 @@ pub(super) fn initialize(b: &mut Body) -> Option<Derived> {
     })
 }
 
-fn rotate(from: &[V; 3], mut axis: V, dt: f64) -> [V; 3] {
+fn rotate(from: &[V; 3], mut axis: V, dt: Real) -> [V; 3] {
     let (s, c) = sincos(normalize(&mut axis) * dt);
     let turn = |v: V| {
         let mut result = v.map(|n| n * c);
@@ -140,7 +144,7 @@ fn rotate(from: &[V; 3], mut axis: V, dt: f64) -> [V; 3] {
     [x, cross(z, x), z]
 }
 
-pub(super) fn integrate(b: &mut Body, d: &mut Derived, dt: f64) {
+pub(super) fn integrate(b: &mut Body, d: &mut Derived, dt: Real) {
     if b.inverse == 0. {
         return;
     }
@@ -191,8 +195,18 @@ struct Endpoint<'a> {
 }
 
 impl Endpoint<'_> {
-    #[cfg_attr(feature = "large", inline(always))]
-    fn inverse_mass(&self, direction: V) -> f64 {
+    #[cfg_attr(
+        all(
+            feature = "large",
+            not(any(feature = "incremental", feature = "voxel", feature = "outline"))
+        ),
+        inline(always)
+    )]
+    #[cfg_attr(
+        any(feature = "incremental", feature = "voxel", feature = "outline"),
+        inline(never)
+    )]
+    fn inverse_mass(&self, direction: V) -> Real {
         let b = &self.body;
         if b.inverse == 0. {
             return 0.;
@@ -205,8 +219,18 @@ impl Endpoint<'_> {
             )
     }
 
-    #[cfg_attr(feature = "large", inline(always))]
-    fn apply(&mut self, direction: V, magnitude: f64) {
+    #[cfg_attr(
+        all(
+            feature = "large",
+            not(any(feature = "incremental", feature = "voxel", feature = "outline"))
+        ),
+        inline(always)
+    )]
+    #[cfg_attr(
+        any(feature = "incremental", feature = "voxel", feature = "outline"),
+        inline(never)
+    )]
+    fn apply(&mut self, direction: V, magnitude: Real) {
         let b = &mut self.body;
         if b.inverse != 0. {
             add(&mut b.momentum, cross(self.arm, direction), magnitude);
@@ -216,7 +240,8 @@ impl Endpoint<'_> {
     }
 }
 
-#[cfg_attr(feature = "large", inline(always))]
+#[cfg_attr(feature = "voxel", inline(never))]
+#[cfg_attr(all(feature = "large", not(feature = "voxel")), inline(always))]
 fn relative(a: &Endpoint, b: &Endpoint) -> V {
     let mut v = sub(a.body.velocity, b.body.velocity);
     add(&mut v, cross(a.body.angular_velocity, a.arm), 1.);
@@ -225,14 +250,15 @@ fn relative(a: &Endpoint, b: &Endpoint) -> V {
 }
 
 #[cfg_attr(feature = "large", inline(always))]
-fn solve_point(a: &mut Endpoint, b: &mut Endpoint, normal: V, point: V, bounce: f64) -> bool {
+fn solve_point(a: &mut Endpoint, b: &mut Endpoint, normal: V, point: V, bounce: Real) -> bool {
     a.arm = sub(point, a.body.position);
     b.arm = sub(point, b.body.position);
     let speed = dot(relative(a, b), normal);
     if speed >= 0. {
         return false;
     }
-    let j = -(1. + restitution(speed, bounce)) * speed / (a.inverse_mass(normal) + b.inverse_mass(normal));
+    let j = -(1. + restitution(speed, bounce)) * speed
+        / (a.inverse_mass(normal) + b.inverse_mass(normal));
     a.apply(normal, j);
     b.apply(normal, -j);
     if a.body.friction > 0. && b.body.friction > 0. {
@@ -250,14 +276,16 @@ fn solve_point(a: &mut Endpoint, b: &mut Endpoint, normal: V, point: V, bounce: 
     true
 }
 
-#[cfg_attr(feature = "large", inline(always))]
+// SI 仅在补检与回退使用这段响应，不必在三份扫描中展开。
+#[cfg_attr(all(feature = "large", not(feature = "sequential")), inline(always))]
+#[cfg_attr(feature = "sequential", inline(never))]
 pub(super) fn solve(
     a: &mut Body,
     b: &mut Body,
     da: &Derived,
     db: &Derived,
     hit: &Contact,
-    depth: f64,
+    depth: Real,
 ) -> bool {
     let mut bounce = a.restitution.min(b.restitution);
     let mut left = Endpoint {
@@ -310,10 +338,14 @@ pub(super) fn solve(
 mod joints;
 
 #[inline(always)]
-fn restitution(_speed: f64, bounce: f64) -> f64 {
+fn restitution(_speed: Real, bounce: Real) -> Real {
     #[cfg(feature = "joints")]
     if -_speed <= joints::threshold() {
         return 0.;
     }
     bounce
 }
+
+#[cfg(feature = "sequential")]
+#[path = "sequential.rs"]
+pub(crate) mod sequential;

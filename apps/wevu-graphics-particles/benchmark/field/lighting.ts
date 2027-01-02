@@ -39,7 +39,7 @@ function observatory(): PbrScene {
   }
 }
 
-export const daylight: Showcase = {
+export const daylight = {
   title: '追光阵列',
   kind: 'webgl',
   actions: ['两级', '三级', '点光', '联合'],
@@ -52,22 +52,26 @@ export const daylight: Showcase = {
     const full = { splits: [4.8, 7.5, 15], blend: 0.18, padding: 4 }
     const modes = [{ ...scene, cascades: near }, { ...scene, cascades: full }, { ...scene, point }, { ...scene, point, cascades: full }]
     let offset = 0
+    function draw(time: number, action: number) {
+      position[0] = offset - 1.3 + Math.sin(time) * 1.7
+      renderer.render(modes[action]!)
+    }
     return {
       dragAction: 3,
       pick(x) { offset = (x - 192) / 64 },
       reset() { offset = 0 },
+      draw,
       render(time, action) {
-        position[0] = offset - 1.3 + Math.sin(time) * 1.7
+        draw(time, action)
         const cascade = action === 0 ? near : full
-        renderer.render(modes[action]!)
         return `平行光 ${action === 2 ? 0 : cascade.splits.length} 级 · 点光 ${action < 2 ? 0 : 6} 面 · 每面 256 px`
       },
       dispose: () => renderer.dispose(),
     }
   },
-}
+} satisfies Showcase
 
-export const optics: Showcase = {
+export const optics = {
   title: '夜航观测台',
   kind: 'webgl',
   actions: ['原图', '反射', '遮蔽', '体积光', '合成'],
@@ -80,19 +84,23 @@ export const optics: Showcase = {
     const ssao = { radius: 0.8, strength: 2.4, samples: 14 }
     const modes = [{}, { ssr }, { ssao }, { volumetric }, { ssr, ssao, volumetric }]
     let x = -1
+    function draw(time: number, action: number) {
+      position[0] = x + Math.cos(time) * 1.4
+      renderer.render(scene, modes[action]!)
+    }
     return {
       dragAction: 4,
       pick(u) { x = (u - 192) / 60 },
       reset() { x = -1 },
+      draw,
       render(time, action) {
-        position[0] = x + Math.cos(time) * 1.4
-        renderer.render(scene, modes[action]!)
+        draw(time, action)
         return `颜色 + 线性深度 · 384 × 288 · ${['无后处理', '反射 32 步', '遮蔽 14 样本', '散射 12 步', '三项合成'][action]}`
       },
       dispose: () => renderer.dispose(),
     }
   },
-}
+} satisfies Showcase
 
 export const actor: Showcase = {
   title: '边界巡游',

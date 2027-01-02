@@ -1,0 +1,6 @@
+export type { MiniGameStorage } from './gameSave'
+export { connectSaveCloud } from './save/http'
+export type { LocalSave, SaveOptions } from './save/journal'
+export { createSaveSlots } from './save/slots'
+export type { SaveResolution, SaveSyncResult } from './save/slots'
+export type { SaveCloud, SaveSnapshot, SaveValue } from './save/types'

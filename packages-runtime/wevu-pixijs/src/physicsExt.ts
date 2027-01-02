@@ -1,0 +1,8 @@
+export { fracturePolygon2D } from './physics-ext/fracture'
+export { createExtendedWorld } from './physics-ext/world'
+export type { ExtendedWorldOptions, ParticleSurface, PolygonSpec } from './physics-ext/world'
+export type { ClothOptions3D, FluidOptions3D, SoftBodyOptions3D } from './studio/particles'
+export type { Polygon, PolygonContact2D, PolygonSweep2D } from './studio/surfaces/polygon'
+export { collideConvex2D, sweepConvex2D } from './studio/surfaces/polygon'
+export { createPolygonBody2D, resolvePolygonContact2D } from './studio/surfaces/polygon-body'
+export type { PolygonBody2D } from './studio/surfaces/polygon-body'

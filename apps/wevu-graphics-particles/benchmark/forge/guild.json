@@ -1,0 +1,451 @@
+{
+  "kind": "wevu-progression",
+  "version": 1,
+  "id": "ember-expedition",
+  "seed": 3201,
+  "initial": {
+    "gold": 25,
+    "items": [
+      {
+        "item": "ore",
+        "count": 1
+      }
+    ]
+  },
+  "levels": [
+    {
+      "xp": 0,
+      "points": 0,
+      "bonus": {}
+    },
+    {
+      "xp": 40,
+      "points": 2,
+      "bonus": {
+        "attack": 3,
+        "maxHp": 15
+      }
+    },
+    {
+      "xp": 100,
+      "points": 2,
+      "bonus": {
+        "defense": 5,
+        "maxHp": 30
+      }
+    },
+    {
+      "xp": 190,
+      "points": 2,
+      "bonus": {
+        "attack": 6,
+        "maxMp": 12
+      }
+    },
+    {
+      "xp": 320,
+      "points": 2,
+      "bonus": {
+        "defense": 6,
+        "crit": 5
+      }
+    },
+    {
+      "xp": 510,
+      "points": 2,
+      "bonus": {
+        "attack": 9,
+        "maxHp": 35
+      }
+    }
+  ],
+  "talents": [
+    {
+      "id": "edge",
+      "name": "磨锋",
+      "level": 2,
+      "requires": [],
+      "ranks": [
+        {
+          "cost": 1,
+          "bonus": {
+            "attack": 5
+          }
+        },
+        {
+          "cost": 1,
+          "bonus": {
+            "attack": 6
+          }
+        },
+        {
+          "cost": 1,
+          "bonus": {
+            "attack": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "burst",
+      "name": "破浪",
+      "level": 2,
+      "requires": [
+        {
+          "id": "edge",
+          "rank": 1
+        }
+      ],
+      "ranks": [
+        {
+          "cost": 1,
+          "bonus": {
+            "crit": 10
+          }
+        },
+        {
+          "cost": 1,
+          "bonus": {
+            "critPower": 22
+          }
+        }
+      ]
+    },
+    {
+      "id": "ward",
+      "name": "磐石",
+      "level": 2,
+      "requires": [],
+      "ranks": [
+        {
+          "cost": 1,
+          "bonus": {
+            "defense": 8
+          }
+        },
+        {
+          "cost": 1,
+          "bonus": {
+            "maxHp": 35
+          }
+        }
+      ]
+    },
+    {
+      "id": "focus",
+      "name": "凝神",
+      "level": 3,
+      "requires": [
+        {
+          "id": "ward",
+          "rank": 1
+        }
+      ],
+      "ranks": [
+        {
+          "cost": 1,
+          "bonus": {
+            "regen": 4
+          }
+        },
+        {
+          "cost": 1,
+          "bonus": {
+            "maxMp": 18
+          }
+        }
+      ]
+    },
+    {
+      "id": "tide",
+      "name": "潮汐共鸣",
+      "level": 4,
+      "requires": [
+        {
+          "id": "edge",
+          "rank": 2
+        },
+        {
+          "id": "ward",
+          "rank": 1
+        }
+      ],
+      "ranks": [
+        {
+          "cost": 1,
+          "bonus": {
+            "attack": 16,
+            "defense": 12
+          }
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "ore",
+      "name": "潮铁矿",
+      "buy": 5,
+      "sell": 2,
+      "stock": 20,
+      "capacity": 99
+    },
+    {
+      "id": "shard",
+      "name": "熔晶",
+      "buy": 18,
+      "sell": 7,
+      "stock": 8,
+      "capacity": 60
+    },
+    {
+      "id": "ingot",
+      "name": "星钢锭",
+      "sell": 12,
+      "capacity": 50
+    },
+    {
+      "id": "core",
+      "name": "辉光核心",
+      "sell": 30,
+      "capacity": 25
+    },
+    {
+      "id": "pearl",
+      "name": "月白珠",
+      "sell": 40,
+      "capacity": 20
+    }
+  ],
+  "recipes": [
+    {
+      "id": "smelt",
+      "name": "熔炼星钢",
+      "level": 1,
+      "cost": {
+        "gold": 3,
+        "items": [
+          {
+            "item": "ore",
+            "count": 3
+          }
+        ]
+      },
+      "output": {
+        "item": "ingot",
+        "count": 1
+      }
+    },
+    {
+      "id": "infuse",
+      "name": "凝聚核心",
+      "level": 2,
+      "cost": {
+        "gold": 8,
+        "items": [
+          {
+            "item": "ingot",
+            "count": 1
+          },
+          {
+            "item": "shard",
+            "count": 2
+          }
+        ]
+      },
+      "output": {
+        "item": "core",
+        "count": 1
+      }
+    }
+  ],
+  "enhancements": [
+    {
+      "gear": "saber",
+      "name": "潮刃",
+      "ranks": [
+        {
+          "level": 2,
+          "cost": {
+            "gold": 10,
+            "items": [
+              {
+                "item": "ingot",
+                "count": 1
+              }
+            ]
+          },
+          "bonus": {
+            "attack": 8
+          }
+        },
+        {
+          "level": 3,
+          "cost": {
+            "gold": 20,
+            "items": [
+              {
+                "item": "ingot",
+                "count": 1
+              },
+              {
+                "item": "shard",
+                "count": 2
+              }
+            ]
+          },
+          "bonus": {
+            "attack": 12
+          }
+        },
+        {
+          "level": 4,
+          "cost": {
+            "gold": 30,
+            "items": [
+              {
+                "item": "core",
+                "count": 1
+              }
+            ]
+          },
+          "bonus": {
+            "attack": 15,
+            "crit": 5
+          }
+        }
+      ]
+    },
+    {
+      "gear": "mail",
+      "name": "礁甲",
+      "ranks": [
+        {
+          "level": 2,
+          "cost": {
+            "gold": 8,
+            "items": [
+              {
+                "item": "shard",
+                "count": 1
+              }
+            ]
+          },
+          "bonus": {
+            "defense": 6
+          }
+        },
+        {
+          "level": 3,
+          "cost": {
+            "gold": 12,
+            "items": [
+              {
+                "item": "ingot",
+                "count": 1
+              },
+              {
+                "item": "shard",
+                "count": 1
+              }
+            ]
+          },
+          "bonus": {
+            "maxHp": 28
+          }
+        },
+        {
+          "level": 4,
+          "cost": {
+            "gold": 20,
+            "items": [
+              {
+                "item": "core",
+                "count": 1
+              }
+            ]
+          },
+          "bonus": {
+            "defense": 10
+          }
+        }
+      ]
+    }
+  ],
+  "loot": [
+    {
+      "id": "shoal",
+      "name": "浅滩",
+      "xp": 50,
+      "gold": 30,
+      "guaranteed": [
+        {
+          "item": "ore",
+          "count": 3
+        },
+        {
+          "item": "shard",
+          "count": 1
+        }
+      ],
+      "rolls": 1,
+      "pool": [
+        {
+          "item": "ore",
+          "weight": 6,
+          "min": 1,
+          "max": 3
+        },
+        {
+          "item": "shard",
+          "weight": 3,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "item": "pearl",
+          "weight": 1,
+          "min": 1,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "id": "rift",
+      "name": "深渊",
+      "xp": 95,
+      "gold": 52,
+      "guaranteed": [
+        {
+          "item": "ore",
+          "count": 4
+        },
+        {
+          "item": "shard",
+          "count": 2
+        }
+      ],
+      "rolls": 2,
+      "pool": [
+        {
+          "item": "shard",
+          "weight": 4,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "item": "pearl",
+          "weight": 3,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "ingot",
+          "weight": 3,
+          "min": 1,
+          "max": 1
+        }
+      ]
+    }
+  ]
+}

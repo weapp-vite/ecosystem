@@ -38,7 +38,7 @@ interface Voice {
   report?: (error: unknown) => void
 }
 
-function watchInterruption(host: MiniGameAudioInterruptionHost, begin: (ongoing: boolean) => void, end: () => void) {
+export function watchInterruption(host: MiniGameAudioInterruptionHost, begin: (ongoing: boolean) => void, end: () => void) {
   const { onAudioInterruptionBegin, offAudioInterruptionBegin, onAudioInterruptionEnd, offAudioInterruptionEnd } = host
   if (!onAudioInterruptionBegin || !offAudioInterruptionBegin || !onAudioInterruptionEnd || !offAudioInterruptionEnd) {
     return

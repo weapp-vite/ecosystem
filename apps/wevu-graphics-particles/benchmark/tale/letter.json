@@ -1,0 +1,448 @@
+{
+  "kind": "wevu-story",
+  "version": 1,
+  "id": "sky-post",
+  "title": "雾海来信",
+  "start": "dock",
+  "quests": [
+    {
+      "id": "light",
+      "title": "点亮旧灯塔",
+      "requires": [],
+      "goals": [
+        {
+          "event": "wick",
+          "label": "寻找两枚灯芯",
+          "count": 2
+        }
+      ],
+      "rewards": [
+        {
+          "item": "lens",
+          "count": 1
+        },
+        {
+          "item": "shell",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "title": "寄出最后一封信",
+      "requires": [
+        "light"
+      ],
+      "goals": [
+        {
+          "event": "post",
+          "label": "把信送上塔顶",
+          "count": 1
+        }
+      ],
+      "rewards": [
+        {
+          "item": "stamp",
+          "count": 1
+        },
+        {
+          "item": "shell",
+          "count": 5
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "kind": "talk",
+      "id": "dock",
+      "speaker": "守灯人 · 阿岚",
+      "text": "最后一班船还没靠岸，信却先到了。你愿意帮我点亮这座灯塔吗？",
+      "choices": [
+        {
+          "id": "accept",
+          "label": "接下点灯任务",
+          "to": "shore",
+          "when": [],
+          "quest": {
+            "id": "light",
+            "action": "accept"
+          }
+        },
+        {
+          "id": "ask",
+          "label": "这是谁的信？",
+          "to": "note",
+          "when": []
+        }
+      ],
+      "backdrop": "twilight"
+    },
+    {
+      "kind": "talk",
+      "id": "note",
+      "speaker": "邮差 · 禾",
+      "text": "没有落款，只有一句话：天黑以后，请替我照亮回家的路。",
+      "choices": [
+        {
+          "id": "back",
+          "label": "回到码头",
+          "to": "dock",
+          "when": []
+        }
+      ],
+      "backdrop": "twilight"
+    },
+    {
+      "kind": "talk",
+      "id": "shore",
+      "speaker": "守灯人 · 阿岚",
+      "text": "点海岸上的两处金色光点，找回被浪冲走的灯芯。",
+      "choices": [
+        {
+          "id": "ignite",
+          "label": "装上灯芯，领取透镜",
+          "to": "tower",
+          "when": [],
+          "quest": {
+            "id": "light",
+            "action": "claim"
+          }
+        }
+      ],
+      "backdrop": "twilight"
+    },
+    {
+      "kind": "talk",
+      "id": "tower",
+      "speaker": "邮差 · 禾",
+      "text": "透镜里浮出两行地址。一行写着归港的船，一行写着迁徙的云鲸。",
+      "choices": [
+        {
+          "id": "carry",
+          "label": "接下投递任务",
+          "to": "route",
+          "when": [
+            {
+              "kind": "item",
+              "id": "lens",
+              "count": 1
+            },
+            {
+              "kind": "quest",
+              "id": "light",
+              "status": "claimed"
+            }
+          ],
+          "quest": {
+            "id": "deliver",
+            "action": "accept"
+          }
+        }
+      ],
+      "backdrop": "night"
+    },
+    {
+      "kind": "talk",
+      "id": "route",
+      "speaker": "守灯人 · 阿岚",
+      "text": "灯塔只能朝一个方向发信。你想把光送给谁？",
+      "choices": [
+        {
+          "id": "ship",
+          "label": "寄给归港的船",
+          "to": "summit",
+          "when": [],
+          "flag": {
+            "id": "whale",
+            "value": false
+          }
+        },
+        {
+          "id": "whale",
+          "label": "寄给迁徙的云鲸",
+          "to": "summit",
+          "when": [],
+          "flag": {
+            "id": "whale",
+            "value": true
+          }
+        }
+      ],
+      "backdrop": "night"
+    },
+    {
+      "kind": "talk",
+      "id": "summit",
+      "speaker": "邮差 · 禾",
+      "text": "点灯塔顶端的光，投递信件。地址决定哪一束光会被点亮。",
+      "choices": [
+        {
+          "id": "harbor",
+          "label": "向港湾发信",
+          "to": "sail",
+          "when": [
+            {
+              "kind": "flag",
+              "id": "whale",
+              "value": false
+            }
+          ],
+          "quest": {
+            "id": "deliver",
+            "action": "claim"
+          }
+        },
+        {
+          "id": "cloud",
+          "label": "向云海发信",
+          "to": "sing",
+          "when": [
+            {
+              "kind": "flag",
+              "id": "whale",
+              "value": true
+            }
+          ],
+          "quest": {
+            "id": "deliver",
+            "action": "claim"
+          }
+        }
+      ],
+      "backdrop": "night"
+    },
+    {
+      "id": "sail",
+      "kind": "cutscene",
+      "backdrop": "dawn",
+      "next": "port",
+      "shot": {
+        "duration": 4800,
+        "camera": [
+          {
+            "at": 0,
+            "x": 0.5,
+            "y": 0.48,
+            "scale": 1,
+            "alpha": 1,
+            "ease": "smooth"
+          },
+          {
+            "at": 0.6,
+            "x": 0.42,
+            "y": 0.46,
+            "scale": 1.13,
+            "alpha": 1,
+            "ease": "smooth"
+          },
+          {
+            "at": 1,
+            "x": 0.5,
+            "y": 0.49,
+            "scale": 1,
+            "alpha": 1,
+            "ease": "smooth"
+          }
+        ],
+        "actors": [
+          {
+            "id": "letter",
+            "keys": [
+              {
+                "at": 0,
+                "x": 0.28,
+                "y": 0.55,
+                "scale": 0.6,
+                "alpha": 1,
+                "ease": "smooth"
+              },
+              {
+                "at": 0.46,
+                "x": 0.49,
+                "y": 0.25,
+                "scale": 1,
+                "alpha": 1,
+                "ease": "smooth"
+              },
+              {
+                "at": 1,
+                "x": 0.92,
+                "y": 0.53,
+                "scale": 0.5,
+                "alpha": 0.15,
+                "ease": "smooth"
+              }
+            ]
+          },
+          {
+            "id": "boat",
+            "keys": [
+              {
+                "at": 0,
+                "x": 0.91,
+                "y": 0.79,
+                "scale": 0.6,
+                "alpha": 0.16,
+                "ease": "smooth"
+              },
+              {
+                "at": 0.62,
+                "x": 0.72,
+                "y": 0.72,
+                "scale": 1.03,
+                "alpha": 1,
+                "ease": "smooth"
+              },
+              {
+                "at": 1,
+                "x": 0.6,
+                "y": 0.73,
+                "scale": 1.1,
+                "alpha": 1,
+                "ease": "smooth"
+              }
+            ]
+          }
+        ],
+        "captions": [
+          {
+            "at": 0,
+            "text": "灯塔把来信折成一束光。"
+          },
+          {
+            "at": 0.45,
+            "text": "远处有船应了两声短笛。"
+          },
+          {
+            "at": 0.78,
+            "text": "舷窗次第亮了起来。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sing",
+      "kind": "cutscene",
+      "backdrop": "night",
+      "next": "song",
+      "shot": {
+        "duration": 4800,
+        "camera": [
+          {
+            "at": 0,
+            "x": 0.5,
+            "y": 0.48,
+            "scale": 1,
+            "alpha": 1,
+            "ease": "smooth"
+          },
+          {
+            "at": 0.6,
+            "x": 0.55,
+            "y": 0.46,
+            "scale": 1.13,
+            "alpha": 1,
+            "ease": "smooth"
+          },
+          {
+            "at": 1,
+            "x": 0.5,
+            "y": 0.49,
+            "scale": 1,
+            "alpha": 1,
+            "ease": "smooth"
+          }
+        ],
+        "actors": [
+          {
+            "id": "letter",
+            "keys": [
+              {
+                "at": 0,
+                "x": 0.28,
+                "y": 0.55,
+                "scale": 0.6,
+                "alpha": 1,
+                "ease": "smooth"
+              },
+              {
+                "at": 0.46,
+                "x": 0.49,
+                "y": 0.25,
+                "scale": 1,
+                "alpha": 1,
+                "ease": "smooth"
+              },
+              {
+                "at": 1,
+                "x": 0.83,
+                "y": 0.53,
+                "scale": 0.5,
+                "alpha": 0.15,
+                "ease": "smooth"
+              }
+            ]
+          },
+          {
+            "id": "whale",
+            "keys": [
+              {
+                "at": 0,
+                "x": 0.91,
+                "y": 0.79,
+                "scale": 0.6,
+                "alpha": 0.16,
+                "ease": "smooth"
+              },
+              {
+                "at": 0.62,
+                "x": 0.72,
+                "y": 0.6,
+                "scale": 1.03,
+                "alpha": 1,
+                "ease": "smooth"
+              },
+              {
+                "at": 1,
+                "x": 0.6,
+                "y": 0.66,
+                "scale": 1.1,
+                "alpha": 1,
+                "ease": "smooth"
+              }
+            ]
+          }
+        ],
+        "captions": [
+          {
+            "at": 0,
+            "text": "灯塔把来信折成一束光。"
+          },
+          {
+            "at": 0.45,
+            "text": "云鲸从雾里抬起背脊。"
+          },
+          {
+            "at": 0.78,
+            "text": "它一直记得回家的路。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "port",
+      "kind": "end",
+      "backdrop": "dawn",
+      "title": "一盏归灯",
+      "text": "最后一班船在拂晓靠了岸。邮筒里多了一枚盖着潮汐印的船票。"
+    },
+    {
+      "id": "song",
+      "kind": "end",
+      "backdrop": "night",
+      "title": "星海回声",
+      "text": "群鲸唱着古老的航线穿过夜色，寄回了一封只有星光的信。"
+    }
+  ]
+}

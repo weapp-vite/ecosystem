@@ -1,6 +1,36 @@
 import assert from 'node:assert/strict'
 
+async function verifyVfxTint(page) {
+  const pixels = await page.evaluate(async () => {
+    const { createVfxRenderer } = await import('/vfx.mjs')
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 32
+    const gl = canvas.getContext('webgl', { antialias: false })
+    const ext = gl.getExtension('ANGLE_instanced_arrays')
+    const renderer = createVfxRenderer(gl)
+    const data = new Float32Array([8, 16, 20, 0, 1, 0, 0, 1, 24, 16, 20, 0, 0, 1, 0, 1])
+    const frame = { width: 32, height: 32, frame: 0, data, count: 2, batches: [{ id: 'tint', shape: 'glow', blend: 'normal', start: 0, count: 2 }] }
+    function sample() {
+      // 上一个实例批次留下的颜色步长不应改变下一次逐顶点绘制。
+      ext.vertexAttribDivisorANGLE(1, 1)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      renderer.render(frame)
+      const row = new Uint8Array(32 * 4)
+      gl.readPixels(0, 15, 32, 1, gl.RGBA, gl.UNSIGNED_BYTE, row)
+      return [row[32], row[33], row[96], row[97], gl.getError()]
+    }
+    try {
+      return [sample(), sample()]
+    }
+    finally {
+      renderer.dispose()
+    }
+  })
+  assert.deepEqual(pixels, [[255, 0, 0, 255, 0], [255, 0, 0, 255, 0]])
+}
+
 export async function verifyParticles(page) {
+  await verifyVfxTint(page)
   const results = await page.evaluate(async () => {
     const { createParticleBatch2D, sliceSpriteSheet } = await import('/2d.mjs')
     const sheet = document.createElement('canvas')

@@ -35,6 +35,74 @@
       "types": "./dist/effects.d.mts",
       "import": "./dist/effects.mjs"
     },
+    "./audio": {
+      "types": "./dist/audio.d.mts",
+      "import": "./dist/audio.mjs"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.mts",
+      "import": "./dist/ui.mjs"
+    },
+    "./vfx": {
+      "types": "./dist/vfx.d.mts",
+      "import": "./dist/vfx.mjs"
+    },
+    "./physics-ext/vehicle": {
+      "types": "./dist/physicsVehicle.d.mts",
+      "import": "./dist/physicsVehicle.mjs"
+    },
+    "./physics-ext/advanced": {
+      "types": "./dist/physicsAdvanced.d.mts",
+      "import": "./dist/physicsAdvanced.mjs"
+    },
+    "./physics-ext/3d": {
+      "types": "./dist/physicsSpace.d.mts",
+      "import": "./dist/physicsSpace.mjs"
+    },
+    "./physics-ext": {
+      "types": "./dist/physicsExt.d.mts",
+      "import": "./dist/physicsExt.mjs"
+    },
+    "./devtools": {
+      "types": "./dist/devtools.d.mts",
+      "import": "./dist/devtools.mjs"
+    },
+    "./resources": {
+      "types": "./dist/resources.d.mts",
+      "import": "./dist/resources.mjs"
+    },
+    "./save": {
+      "types": "./dist/save.d.mts",
+      "import": "./dist/save.mjs"
+    },
+    "./progression": {
+      "types": "./dist/progression.d.mts",
+      "import": "./dist/progression.mjs"
+    },
+    "./combat": {
+      "types": "./dist/combat.d.mts",
+      "import": "./dist/combat.mjs"
+    },
+    "./story": {
+      "types": "./dist/story.d.mts",
+      "import": "./dist/story.mjs"
+    },
+    "./ai": {
+      "types": "./dist/ai.d.mts",
+      "import": "./dist/ai.mjs"
+    },
+    "./net": {
+      "types": "./dist/net.d.mts",
+      "import": "./dist/net.mjs"
+    },
+    "./landscape": {
+      "types": "./dist/landscape.d.mts",
+      "import": "./dist/landscape.mjs"
+    },
+    "./world": {
+      "types": "./dist/world.d.mts",
+      "import": "./dist/world.mjs"
+    },
     "./studio": {
       "types": "./dist/studio.d.mts",
       "import": "./dist/studio.mjs"
@@ -167,6 +235,7 @@
   },
   "devDependencies": {
     "@h00w/basis-universal-transcoder": "2.1.0",
+    "@noble/hashes": "1.8.2",
     "draco3d": "1.5.9",
     "esbuild": "catalog:",
     "ktx-parse": "2.0.0",

@@ -1,6 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
@@ -10,7 +9,7 @@ await build({
   entryPoints: {
     'draco': resolve('draco3d/draco_decoder.wasm'),
     'basis': resolve('@h00w/basis-universal-transcoder/basis_capi_transcoder.wasm'),
-    'codec-bindings': 'wevu-codec-bindings',
+    'codec-bindings': resolve('../src/codec-bindings.mjs'),
   },
   bundle: true,
   format: 'esm',
@@ -23,17 +22,6 @@ await build({
   external: ['node:fs', 'fs'],
   outExtension: { '.js': '.mjs' },
   outdir: 'dist',
-  plugins: [{
-    name: 'codec-bindings',
-    setup(builder) {
-      builder.onResolve({ filter: /^wevu-codec-bindings$/ }, () => ({ path: 'bindings', namespace: 'codecs' }))
-      builder.onLoad({ filter: /.*/, namespace: 'codecs' }, () => ({
-        resolveDir: fileURLToPath(new URL('../', import.meta.url)),
-        contents: `export { default as createDraco } from 'draco3d/draco_decoder_nodejs.js'
-export { BasisUniversal } from '@h00w/basis-universal-transcoder'`,
-      }))
-    },
-  }],
 })
 
 // 上游把普通版和 SIMD 版二进制嵌在解码器里。只在构建时让其解包普通版，

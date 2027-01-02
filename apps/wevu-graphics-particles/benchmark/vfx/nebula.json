@@ -1,0 +1,555 @@
+{
+  "kind": "wevu-vfx",
+  "version": 1,
+  "width": 384,
+  "height": 240,
+  "fps": 30,
+  "lastFrame": 150,
+  "seed": 26,
+  "loop": true,
+  "layers": [
+    {
+      "id": "sparks",
+      "name": "流星",
+      "shape": "star",
+      "blend": "add",
+      "enabled": true,
+      "start": 0,
+      "end": 150,
+      "life": 48,
+      "burst": 18,
+      "keys": [
+        {
+          "frame": 0,
+          "ease": "smooth",
+          "x": 69,
+          "y": 181,
+          "rate": 92,
+          "speed": 76,
+          "size": 10,
+          "gravity": 42,
+          "angle": -28,
+          "spread": 325,
+          "opacity": 0.94
+        },
+        {
+          "frame": 24,
+          "ease": "smooth",
+          "x": 126,
+          "y": 114,
+          "rate": 92,
+          "speed": 76,
+          "size": 10,
+          "gravity": 42,
+          "angle": -78,
+          "spread": 325,
+          "opacity": 0.94
+        },
+        {
+          "frame": 48,
+          "ease": "smooth",
+          "x": 210,
+          "y": 96,
+          "rate": 92,
+          "speed": 76,
+          "size": 10,
+          "gravity": 42,
+          "angle": 1,
+          "spread": 325,
+          "opacity": 0.94
+        },
+        {
+          "frame": 72,
+          "ease": "smooth",
+          "x": 299,
+          "y": 169,
+          "rate": 92,
+          "speed": 76,
+          "size": 10,
+          "gravity": 42,
+          "angle": 68,
+          "spread": 325,
+          "opacity": 0.94
+        },
+        {
+          "frame": 92,
+          "ease": "smooth",
+          "x": 318,
+          "y": 135,
+          "rate": 92,
+          "speed": 76,
+          "size": 10,
+          "gravity": 42,
+          "angle": -62,
+          "spread": 325,
+          "opacity": 0.94
+        },
+        {
+          "frame": 116,
+          "ease": "smooth",
+          "x": 254,
+          "y": 91,
+          "rate": 92,
+          "speed": 76,
+          "size": 10,
+          "gravity": 42,
+          "angle": -142,
+          "spread": 325,
+          "opacity": 0.94
+        },
+        {
+          "frame": 136,
+          "ease": "smooth",
+          "x": 164,
+          "y": 178,
+          "rate": 92,
+          "speed": 76,
+          "size": 10,
+          "gravity": 42,
+          "angle": -210,
+          "spread": 325,
+          "opacity": 0.94
+        },
+        {
+          "frame": 150,
+          "ease": "smooth",
+          "x": 69,
+          "y": 181,
+          "rate": 92,
+          "speed": 76,
+          "size": 10,
+          "gravity": 42,
+          "angle": -28,
+          "spread": 325,
+          "opacity": 0.94
+        }
+      ],
+      "material": {
+        "color": "blend",
+        "opacity": "fade",
+        "scale": "size",
+        "nodes": [
+          {
+            "id": "hot",
+            "kind": "color",
+            "x": 0.04,
+            "y": 0.05,
+            "value": [
+              1,
+              0.83,
+              0.32
+            ]
+          },
+          {
+            "id": "cold",
+            "kind": "color",
+            "x": 0.04,
+            "y": 0.36,
+            "value": [
+              1,
+              0.12,
+              0.23
+            ]
+          },
+          {
+            "id": "age",
+            "kind": "age",
+            "x": 0.04,
+            "y": 0.7
+          },
+          {
+            "id": "blend",
+            "kind": "mix",
+            "x": 0.87,
+            "y": 0.21,
+            "a": "hot",
+            "b": "cold",
+            "t": "age"
+          },
+          {
+            "id": "fade",
+            "kind": "invert",
+            "x": 0.87,
+            "y": 0.54,
+            "input": "age"
+          },
+          {
+            "id": "size",
+            "kind": "number",
+            "x": 0.87,
+            "y": 0.91,
+            "value": 1
+          },
+          {
+            "id": "random",
+            "kind": "random",
+            "x": 0.424,
+            "y": 0.92
+          }
+        ]
+      }
+    },
+    {
+      "id": "mist",
+      "name": "星云",
+      "shape": "glow",
+      "blend": "add",
+      "enabled": true,
+      "start": 0,
+      "end": 150,
+      "life": 58,
+      "burst": 24,
+      "keys": [
+        {
+          "frame": 0,
+          "ease": "smooth",
+          "x": 69,
+          "y": 181,
+          "rate": 104,
+          "speed": 44,
+          "size": 34,
+          "gravity": 14,
+          "angle": -28,
+          "spread": 280,
+          "opacity": 0.28
+        },
+        {
+          "frame": 24,
+          "ease": "smooth",
+          "x": 126,
+          "y": 114,
+          "rate": 104,
+          "speed": 44,
+          "size": 34,
+          "gravity": 14,
+          "angle": -78,
+          "spread": 280,
+          "opacity": 0.28
+        },
+        {
+          "frame": 48,
+          "ease": "smooth",
+          "x": 210,
+          "y": 96,
+          "rate": 104,
+          "speed": 44,
+          "size": 34,
+          "gravity": 14,
+          "angle": 1,
+          "spread": 280,
+          "opacity": 0.28
+        },
+        {
+          "frame": 72,
+          "ease": "smooth",
+          "x": 299,
+          "y": 169,
+          "rate": 104,
+          "speed": 44,
+          "size": 34,
+          "gravity": 14,
+          "angle": 68,
+          "spread": 280,
+          "opacity": 0.28
+        },
+        {
+          "frame": 92,
+          "ease": "smooth",
+          "x": 318,
+          "y": 135,
+          "rate": 104,
+          "speed": 44,
+          "size": 34,
+          "gravity": 14,
+          "angle": -62,
+          "spread": 280,
+          "opacity": 0.28
+        },
+        {
+          "frame": 116,
+          "ease": "smooth",
+          "x": 254,
+          "y": 91,
+          "rate": 104,
+          "speed": 44,
+          "size": 34,
+          "gravity": 14,
+          "angle": -142,
+          "spread": 280,
+          "opacity": 0.28
+        },
+        {
+          "frame": 136,
+          "ease": "smooth",
+          "x": 164,
+          "y": 178,
+          "rate": 104,
+          "speed": 44,
+          "size": 34,
+          "gravity": 14,
+          "angle": -210,
+          "spread": 280,
+          "opacity": 0.28
+        },
+        {
+          "frame": 150,
+          "ease": "smooth",
+          "x": 69,
+          "y": 181,
+          "rate": 104,
+          "speed": 44,
+          "size": 34,
+          "gravity": 14,
+          "angle": -28,
+          "spread": 280,
+          "opacity": 0.28
+        }
+      ],
+      "material": {
+        "color": "blend",
+        "opacity": "fade",
+        "scale": "size",
+        "nodes": [
+          {
+            "id": "hot",
+            "kind": "color",
+            "x": 0.04,
+            "y": 0.05,
+            "value": [
+              0.015,
+              0.47,
+              1
+            ]
+          },
+          {
+            "id": "cold",
+            "kind": "color",
+            "x": 0.04,
+            "y": 0.36,
+            "value": [
+              0.34,
+              0.025,
+              0.86
+            ]
+          },
+          {
+            "id": "age",
+            "kind": "age",
+            "x": 0.04,
+            "y": 0.7
+          },
+          {
+            "id": "blend",
+            "kind": "mix",
+            "x": 0.87,
+            "y": 0.21,
+            "a": "hot",
+            "b": "cold",
+            "t": "age"
+          },
+          {
+            "id": "fade",
+            "kind": "invert",
+            "x": 0.87,
+            "y": 0.54,
+            "input": "age"
+          },
+          {
+            "id": "size",
+            "kind": "number",
+            "x": 0.87,
+            "y": 0.91,
+            "value": 1
+          },
+          {
+            "id": "random",
+            "kind": "random",
+            "x": 0.424,
+            "y": 0.92
+          }
+        ]
+      }
+    },
+    {
+      "id": "tail",
+      "name": "弧光",
+      "shape": "spark",
+      "blend": "add",
+      "enabled": true,
+      "start": 0,
+      "end": 150,
+      "life": 46,
+      "burst": 16,
+      "keys": [
+        {
+          "frame": 0,
+          "ease": "smooth",
+          "x": 69,
+          "y": 181,
+          "rate": 55,
+          "speed": 109,
+          "size": 18,
+          "gravity": 44,
+          "angle": -93,
+          "spread": 92,
+          "opacity": 0.85
+        },
+        {
+          "frame": 24,
+          "ease": "smooth",
+          "x": 126,
+          "y": 114,
+          "rate": 55,
+          "speed": 109,
+          "size": 18,
+          "gravity": 44,
+          "angle": -143,
+          "spread": 92,
+          "opacity": 0.85
+        },
+        {
+          "frame": 48,
+          "ease": "smooth",
+          "x": 210,
+          "y": 96,
+          "rate": 55,
+          "speed": 109,
+          "size": 18,
+          "gravity": 44,
+          "angle": -64,
+          "spread": 92,
+          "opacity": 0.85
+        },
+        {
+          "frame": 72,
+          "ease": "smooth",
+          "x": 299,
+          "y": 169,
+          "rate": 55,
+          "speed": 109,
+          "size": 18,
+          "gravity": 44,
+          "angle": 3,
+          "spread": 92,
+          "opacity": 0.85
+        },
+        {
+          "frame": 92,
+          "ease": "smooth",
+          "x": 318,
+          "y": 135,
+          "rate": 55,
+          "speed": 109,
+          "size": 18,
+          "gravity": 44,
+          "angle": -127,
+          "spread": 92,
+          "opacity": 0.85
+        },
+        {
+          "frame": 116,
+          "ease": "smooth",
+          "x": 254,
+          "y": 91,
+          "rate": 55,
+          "speed": 109,
+          "size": 18,
+          "gravity": 44,
+          "angle": -207,
+          "spread": 92,
+          "opacity": 0.85
+        },
+        {
+          "frame": 136,
+          "ease": "smooth",
+          "x": 164,
+          "y": 178,
+          "rate": 55,
+          "speed": 109,
+          "size": 18,
+          "gravity": 44,
+          "angle": -275,
+          "spread": 92,
+          "opacity": 0.85
+        },
+        {
+          "frame": 150,
+          "ease": "smooth",
+          "x": 69,
+          "y": 181,
+          "rate": 55,
+          "speed": 109,
+          "size": 18,
+          "gravity": 44,
+          "angle": -93,
+          "spread": 92,
+          "opacity": 0.85
+        }
+      ],
+      "material": {
+        "color": "blend",
+        "opacity": "fade",
+        "scale": "size",
+        "nodes": [
+          {
+            "id": "hot",
+            "kind": "color",
+            "x": 0.04,
+            "y": 0.05,
+            "value": [
+              0.15,
+              0.95,
+              0.82
+            ]
+          },
+          {
+            "id": "cold",
+            "kind": "color",
+            "x": 0.04,
+            "y": 0.36,
+            "value": [
+              0.06,
+              0.25,
+              1
+            ]
+          },
+          {
+            "id": "age",
+            "kind": "age",
+            "x": 0.04,
+            "y": 0.7
+          },
+          {
+            "id": "blend",
+            "kind": "mix",
+            "x": 0.87,
+            "y": 0.21,
+            "a": "hot",
+            "b": "cold",
+            "t": "age"
+          },
+          {
+            "id": "fade",
+            "kind": "invert",
+            "x": 0.87,
+            "y": 0.54,
+            "input": "age"
+          },
+          {
+            "id": "size",
+            "kind": "number",
+            "x": 0.87,
+            "y": 0.91,
+            "value": 1
+          },
+          {
+            "id": "random",
+            "kind": "random",
+            "x": 0.424,
+            "y": 0.92
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import { createPoseStreamEncoder3D } from '@wevu/pixijs/studio/simulation'
 import { denseScene } from '../../../../packages-runtime/wevu-pixijs/scripts/dense3D.mjs'
 import { denseHeat } from '../denseAnalyzer'
 import { maxPrefix, maxSteps, unpackRecording } from '../denseArchive'
-import { applyForce, driveFlow } from '../denseForce'
+import { applyForce, checkMovingBodies, driveFlow } from '../denseForce'
 import { debugBytes, debugViews, denseProbe } from '../denseProbe'
 import { denseTape, restoreRecording } from '../denseTape'
 
@@ -213,17 +213,8 @@ async function build(count: number, driven: boolean, smooth: boolean, diagnostic
         }
         tape?.append(step, liveContacts, input, dynamics)
       }
-      if (driven && seq >= 32) {
-        for (let j = 0; j < 100; j++) {
-          const body = bodies[((seq - 32) * 100 + j) % count]!
-          const [x, y, z] = body.position
-          const v = body.velocity
-          const w = body.angularVelocity
-          if (!(x! >= 0 && x! <= 10 && y! >= 0 && y! <= 10 && z! >= 0 && z! <= count / 100)
-            || !Number.isFinite(v[0]! + v[1]! + v[2]! + w[0]! + w[1]! + w[2]!)) {
-            throw new Error('Worker 刚体越界或速度无效')
-          }
-        }
+      if (driven) {
+        checkMovingBodies(bodies, seq)
       }
       // 差分只用于单在途交互帧，复用上一包的位姿作基准；普通压测保留双槽。
       const slot = delta ? 0 : seq % 2

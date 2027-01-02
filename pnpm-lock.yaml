@@ -1106,6 +1106,9 @@ importers:
       '@wevu/pixijs':
         specifier: workspace:*
         version: link:../../packages-runtime/wevu-pixijs
+      binaryen:
+        specifier: 130.0.0
+        version: 130.0.0
       miniprogram-api-typings:
         specifier: catalog:latest
         version: 5.3.2
@@ -1121,6 +1124,9 @@ importers:
       wevu:
         specifier: workspace:*
         version: link:../../weapp-vite/packages-runtime/wevu
+      ws:
+        specifier: 8.23.4
+        version: 8.23.4(bufferutil@4.3.0)
 
   apps/wevu-json-render-demo:
     dependencies:
@@ -1310,6 +1316,9 @@ importers:
       '@h00w/basis-universal-transcoder':
         specifier: 2.1.0
         version: 2.1.0
+      '@noble/hashes':
+        specifier: 1.8.2
+        version: 1.8.2
       draco3d:
         specifier: 1.5.9
         version: 1.5.9
@@ -11526,6 +11535,10 @@ packages:
   binary-extensions@2.3.0:
     resolution: {integrity: sha512-Ceh+7ox5qe7LJuLHoY0feh3pHuUDHAcRUeyL2VYghZwfpkNIy/+8Ocg0a3UuSoYzavmylwuLWQOf3hl0jjMMIw==}
     engines: {node: '>=8'}
+
+  binaryen@130.0.0:
+    resolution: {integrity: sha512-XDrb+zql0RbFPKgj7MuH9zOc78R3Fa/P/VSGnnpdwYsvNZPWjcMYMdAkKCOQEL2A7yqgjSMTDRFp6gfSDW+/QQ==}
+    hasBin: true
 
   birpc@2.9.0:
     resolution: {integrity: sha512-KrayHS5pBi69Xi9JmvoqrIgYGDkD6mcSe/i6YKi3w5kekCLzrX4+nawcXqrj2tIp50Kw/mT/s3p+GVK0A0sKxw==}
@@ -25293,6 +25306,8 @@ snapshots:
       is-stream: 2.0.1
 
   binary-extensions@2.3.0: {}
+
+  binaryen@130.0.0: {}
 
   birpc@2.9.0: {}
 

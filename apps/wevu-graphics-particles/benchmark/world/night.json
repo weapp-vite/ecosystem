@@ -1,0 +1,86 @@
+[
+  {
+    "id": "A",
+    "team": "watch",
+    "radius": 0.3,
+    "waypoints": [
+      {
+        "x": 3,
+        "y": 4
+      },
+      {
+        "x": 4,
+        "y": 4
+      },
+      {
+        "x": 4,
+        "y": 3
+      },
+      {
+        "x": 2,
+        "y": 3
+      }
+    ],
+    "sight": 3.5,
+    "speed": 1.05,
+    "chaseSpeed": 2.05,
+    "stopDistance": 0.75,
+    "searchSeconds": 1.45
+  },
+  {
+    "id": "B",
+    "team": "watch",
+    "radius": 0.3,
+    "waypoints": [
+      {
+        "x": 6,
+        "y": 1
+      },
+      {
+        "x": 8,
+        "y": 2
+      },
+      {
+        "x": 8,
+        "y": 4
+      },
+      {
+        "x": 6,
+        "y": 4
+      }
+    ],
+    "sight": 3.2,
+    "speed": 1.05,
+    "chaseSpeed": 2.05,
+    "stopDistance": 0.75,
+    "searchSeconds": 1.45
+  },
+  {
+    "id": "C",
+    "team": "watch",
+    "radius": 0.3,
+    "waypoints": [
+      {
+        "x": 8,
+        "y": 4
+      },
+      {
+        "x": 6,
+        "y": 4
+      },
+      {
+        "x": 6,
+        "y": 2
+      },
+      {
+        "x": 8,
+        "y": 2
+      }
+    ],
+    "sight": 3.2,
+    "speed": 1.05,
+    "chaseSpeed": 2.05,
+    "stopDistance": 0.75,
+    "searchSeconds": 1.45
+  }
+]

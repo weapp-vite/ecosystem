@@ -72,7 +72,7 @@ export function trialStep(trial: DenseTrial, delta = false) {
   return trial.prefetch ? poseStep : delta ? deltaStep : profileStep
 }
 
-function distribution() {
+export function distribution() {
   const bins = new Map<number, number>()
   let sum = 0
   let max = 0
@@ -144,7 +144,7 @@ function summarize(w: ReturnType<typeof windowStats>, elapsed: number, lean: boo
     p95: rtt.p95,
     text: `${hz.toFixed(2)} Hz · ${n} 步 / ${elapsed} ms · 慢帧 ${w.slow} (${(100 * w.slow / n).toFixed(2)}%)
 帧间隔 ${gap.p50}/${gap.p95}/${gap.p99}/${gap.max} · 往返 ${rtt.p50}/${rtt.p95}/${rtt.p99}/${rtt.max}
-均值：往返 ${rtt.mean.toFixed(2)} · 通信排队 ${residual.mean.toFixed(2)} (P95/P99 ${residual.p95}/${residual.p99}) · Worker ${mean(w.worker)}${lean ? ' (整步，不拆分)' : ` (求解 ${mean(w.solve)})`} · 页面提交 ${mean(w.submit)}
+均值：往返 ${rtt.mean.toFixed(2)} · 往返余量 ${residual.mean.toFixed(2)} (P95/P99 ${residual.p95}/${residual.p99}) · Worker ${mean(w.worker)}${lean ? ' (整步，不拆分)' : ` (求解 ${mean(w.solve)})`} · 页面提交 ${mean(w.submit)}
 Worker P50/P95/P99/峰值 ${costs.p50}/${costs.p95}/${costs.p99}/${costs.max} ms
 Worker 超 16.67 ms ${w.overBudget}/${n} · 收包等绘制均值 ${mean(w.readyWait)} ms
 间隔 ≥20 ms ${w.missed} 帧 · 预算内已收包 ${w.readyInTime} · 预算后收包 ${w.missed - w.readyInTime}
@@ -270,7 +270,7 @@ export function denseEndurance(short: boolean, progress: (seconds: number, repor
         const verdict = short ? '短测不判耐久' : passed ? '五段实时达标' : '未达到连续实时要求'
         return `采样 ${elapsed} ms · ${frames} 次提交 · 全程 ${hz.toFixed(2)} Hz
 ${verdict} · 最低 ${minHz.toFixed(2)} Hz · 最差段 P99 ${worstP99} ms · 最高段慢帧率 ${(100 * worstSlow).toFixed(3)}%
-全程每步：Worker 整步 ${trial.summary.worker.toFixed(2)} ms · 通信排队估算 ${(transport / frames).toFixed(2)} ms
+全程每步：Worker 整步 ${trial.summary.worker.toFixed(2)} ms · 往返余量 ${(transport / frames).toFixed(2)} ms
 Worker 超预算 ${over}/${frames} · 最长连续 ${longest} 步 · 单步平均余量 ${(1000 / 60 - trial.summary.worker).toFixed(2)} ms
 慢帧 ${slow} (${(slow * 100 / frames).toFixed(2)}%) · 最长间隔 ${maxGap} ms
 末段比首段：${(row.hz - first.hz).toFixed(2)} Hz · Worker ${(row.worker - first.worker).toFixed(2)} ms · 往返 P95 ${row.p95 - first.p95} ms

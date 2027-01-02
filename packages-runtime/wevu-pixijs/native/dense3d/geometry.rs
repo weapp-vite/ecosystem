@@ -1,8 +1,8 @@
-use super::sqrt;
+use super::{sqrt, Real};
 use super::{Body, Contact, V};
 
 #[inline]
-fn dot(a: V, b: V) -> f64 {
+fn dot(a: V, b: V) -> Real {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
@@ -21,21 +21,22 @@ fn sub(a: V, b: V) -> V {
 }
 
 #[inline]
-fn scale(a: V, s: f64) -> V {
+fn scale(a: V, s: Real) -> V {
     [a[0] * s, a[1] * s, a[2] * s]
 }
 
 #[inline]
-fn add(a: V, b: V, s: f64) -> V {
+fn add(a: V, b: V, s: Real) -> V {
     [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
 }
 
-fn clamp(x: f64, half: f64) -> f64 {
+fn clamp(x: Real, half: Real) -> Real {
     x.min(half).max(-half)
 }
 
-#[inline(always)]
-fn projection(body: &Body, n: V) -> f64 {
+#[cfg_attr(not(feature = "voxel"), inline(always))]
+#[cfg_attr(feature = "voxel", inline(never))]
+fn projection(body: &Body, n: V) -> Real {
     dot(n, body.axes[0]).abs() * body.half_size[0]
         + dot(n, body.axes[1]).abs() * body.half_size[1]
         + dot(n, body.axes[2]).abs() * body.half_size[2]
@@ -44,8 +45,11 @@ fn projection(body: &Body, n: V) -> f64 {
 // 非零距离的平方可能下溢为零。只在该尺度按 2 的幂放大，避免把
 // 非重合的球心当成重合，或在极薄盒外计算 0 × infinity。
 #[cold]
-fn tiny_normal(delta: V) -> (V, f64) {
-    const FACTOR: f64 = f64::from_bits((1023u64 + 600) << 52);
+fn tiny_normal(delta: V) -> (V, Real) {
+    #[cfg(not(feature = "single"))]
+    const FACTOR: Real = Real::from_bits((1023u64 + 600) << 52);
+    #[cfg(feature = "single")]
+    const FACTOR: Real = Real::from_bits((127u32 + 90) << 23);
     let v = scale(delta, FACTOR);
     let length = sqrt(dot(v, v));
     if length == 0. {
@@ -56,8 +60,8 @@ fn tiny_normal(delta: V) -> (V, f64) {
 }
 
 #[inline(always)]
-fn sphere_surface(delta: V, squared: f64, limit: f64, radius: f64, normal: &mut V) -> f64 {
-    if squared < f64::MIN_POSITIVE {
+fn sphere_surface(delta: V, squared: Real, limit: Real, radius: Real, normal: &mut V) -> Real {
+    if squared < Real::MIN_POSITIVE {
         let (direction, distance) = tiny_normal(delta);
         *normal = direction;
         return limit - distance;
@@ -70,8 +74,25 @@ fn sphere_surface(delta: V, squared: f64, limit: f64, radius: f64, normal: &mut 
     depth
 }
 
-#[inline(always)]
-fn sphere_contact(sphere: &Body, other: &Body, hit: &mut Contact, sign: f64) -> f64 {
+#[cfg_attr(
+    any(
+        feature = "tuned",
+        feature = "incremental",
+        feature = "voxel",
+        feature = "tiered"
+    ),
+    inline(never)
+)]
+#[cfg_attr(
+    not(any(
+        feature = "tuned",
+        feature = "incremental",
+        feature = "voxel",
+        feature = "tiered"
+    )),
+    inline(always)
+)]
+fn sphere_contact(sphere: &Body, other: &Body, hit: &mut Contact, sign: Real) -> Real {
     let delta = sub(sphere.position, other.position);
     let mut normal = [0.0; 3];
     let depth;
@@ -121,7 +142,7 @@ fn sphere_contact(sphere: &Body, other: &Body, hit: &mut Contact, sign: f64) -> 
     depth.max(0.0)
 }
 
-fn edge_center(body: &Body, edge: usize, normal: V, sign: f64) -> V {
+fn edge_center(body: &Body, edge: usize, normal: V, sign: Real) -> V {
     let mut center = body.position;
     for i in 0..3 {
         if i != edge {
@@ -149,7 +170,7 @@ fn edge_point(a: &Body, b: &Body, i: usize, j: usize, normal: V) -> V {
 }
 
 // 凸四边形依次裁剪四个侧面和一个接触面，每次至多增加一个顶点。
-fn clip(src: &[V], dst: &mut [V; 9], axis: V, sign: f64, limit: f64) -> usize {
+fn clip(src: &[V], dst: &mut [V; 9], axis: V, sign: Real, limit: Real) -> usize {
     let mut previous = src[src.len() - 1];
     let mut d = sign * dot(previous, axis) - limit;
     let mut size = 0;
@@ -183,7 +204,7 @@ fn centroid(vertices: &[V], normal: V) -> V {
     if area != 0.0 {
         add(scale(point, 1.0 / (3.0 * area)), origin, 1.0)
     } else {
-        let weight = 1.0 / vertices.len() as f64;
+        let weight = 1.0 / vertices.len() as Real;
         for &vertex in vertices {
             point = add(point, vertex, weight);
         }
@@ -191,7 +212,7 @@ fn centroid(vertices: &[V], normal: V) -> V {
     }
 }
 
-fn face_point(reference: &Body, inc: &Body, face: usize, sign: f64, hit: &mut Contact, tol: f64) {
+fn face_point(reference: &Body, inc: &Body, face: usize, sign: Real, hit: &mut Contact, tol: Real) {
     let normal = hit.normal;
     let mut incident = 0;
     for i in 1..3 {
@@ -268,7 +289,7 @@ fn face_point(reference: &Body, inc: &Body, face: usize, sign: f64, hit: &mut Co
     hit.point = midpoint(point);
 }
 
-fn aligned_points(a: &Body, b: &Body, face: usize, depth: f64, hit: &mut Contact) {
+fn aligned_points(a: &Body, b: &Body, face: usize, depth: Real, hit: &mut Contact) {
     hit.count = 4;
     for k in 0..3 {
         let lo = (a.position[k] - a.half_size[k]).max(b.position[k] - b.half_size[k]);
@@ -293,8 +314,9 @@ fn aligned_points(a: &Body, b: &Body, face: usize, depth: f64, hit: &mut Contact
 }
 
 /// 调用方已剔除包围盒分离的盒体对。法线从 B 指向 A，分离返回 -1，相切返回零。
-#[inline(always)]
-pub(super) fn collide(a: &Body, b: &Body, hit: &mut Contact) -> f64 {
+#[cfg_attr(not(feature = "voxel"), inline(always))]
+#[cfg_attr(feature = "voxel", inline(never))]
+pub(super) fn collide(a: &Body, b: &Body, hit: &mut Contact) -> Real {
     hit.count = 0;
     if a.radius != 0.0 {
         return sphere_contact(a, b, hit, 1.0);
@@ -308,32 +330,40 @@ pub(super) fn collide(a: &Body, b: &Body, hit: &mut Contact) -> f64 {
         hit,
         #[cfg(feature = "diagnostic")]
         false,
+        #[cfg(feature = "voxel")]
+        false,
     )
 }
 
 // 大内核在扫掠循环内直接短路分离对；小内核和关节内核优先控制体积。
-#[cfg_attr(feature = "large", inline(always))]
-#[cfg_attr(not(feature = "large"), inline(never))]
+#[cfg_attr(all(feature = "large", not(feature = "sequential")), inline(always))]
+#[cfg_attr(any(not(feature = "large"), feature = "sequential"), inline(never))]
 pub(super) fn boxes(
     a: &Body,
     b: &Body,
     hit: &mut Contact,
     #[cfg(feature = "diagnostic")] sat_only: bool,
-) -> f64 {
+    #[cfg(feature = "voxel")] matrix: bool,
+) -> Real {
     let delta = sub(a.position, b.position);
     let aligned = a.rotation_mode != super::DIRTY
         && b.rotation_mode != super::DIRTY
         && a.rotation == [0.0; 3]
         && b.rotation == [0.0; 3];
-    let mut best = f64::INFINITY;
+    let mut best = Real::INFINITY;
     let mut feature = 0;
     let mut tolerance = 0.0;
     // 先测六个面法线，再测九对棱的叉积，等深时优先面接触。
-    let mut test = |k: usize, n: V, span: f64| {
+    let mut test = |k: usize, n: V, span: Real| {
         let distance = dot(delta, n);
         let depth = span - distance.abs();
         let epsilon = span * 1e-12;
         if depth < -epsilon {
+            #[cfg(feature = "tuned")]
+            {
+                hit.face = k;
+                hit.span = span;
+            }
             return false;
         }
         if depth < best - epsilon {
@@ -354,15 +384,30 @@ pub(super) fn boxes(
             }
         }
     } else {
-        for k in 0..3 {
-            let n = a.axes[k];
-            if !test(k, n, projection(a, n) + projection(b, n)) {
+        #[cfg(not(feature = "voxel"))]
+        let matrix = cfg!(feature = "matrix");
+        // 逐行生成 |R|。第二组面轴复用转置；自投影与棱轴仍使用原运算和容差。
+        let mut r = [[0.; 3]; 3];
+        for (i, row) in r.iter_mut().enumerate() {
+            let n = a.axes[i];
+            let other = if matrix {
+                *row = b.axes.map(|axis| dot(n, axis).abs());
+                dot(*row, b.half_size)
+            } else {
+                projection(b, n)
+            };
+            if !test(i, n, projection(a, n) + other) {
                 return -1.;
             }
         }
-        for k in 0..3 {
-            let n = b.axes[k];
-            if !test(k + 3, n, projection(a, n) + projection(b, n)) {
+        for j in 0..3 {
+            let n = b.axes[j];
+            let other = if matrix {
+                dot([r[0][j], r[1][j], r[2][j]], a.half_size)
+            } else {
+                projection(a, n)
+            };
+            if !test(j + 3, n, other + projection(b, n)) {
                 return -1.;
             }
         }

@@ -61,6 +61,42 @@ interface Glyph {
   v1: number
 }
 
+function hasInkBounds(metrics: TextMetrics) {
+  return metrics.actualBoundingBoxRight + metrics.actualBoundingBoxLeft > 0 && metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent > 0
+}
+
+// 扫描覆盖率而非颜色：纯黑和仅有一阶抗锯齿的边缘也属于墨迹。
+function cropInk(data: Uint8ClampedArray, width: number, height: number) {
+  let x0 = width
+  let y0 = height
+  let x1 = -1
+  let y1 = -1
+  for (let row = 0; row < height; row++) {
+    const offset = row * width * 4 + 3
+    let left = 0
+    while (left < width && !data[offset + left * 4]) {
+      left++
+    }
+    if (left === width) {
+      continue
+    }
+    let right = width - 1
+    while (right > left && !data[offset + right * 4]) {
+      right--
+    }
+    x0 = Math.min(x0, left)
+    x1 = Math.max(x1, right)
+    y0 = Math.min(y0, row)
+    y1 = row
+  }
+  if (x1 < 0) {
+    return
+  }
+  const x = Math.max(0, x0 - 1)
+  const y = Math.max(0, y0 - 1)
+  return { x, y, width: Math.min(width, x1 + 2) - x, height: Math.min(height, y1 + 2) - y }
+}
+
 let segmenter: Intl.Segmenter | undefined
 
 function* clusters(line: string) {
@@ -207,7 +243,9 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, idl
     // 微信的离屏画布可能不允许挂属性，或只能向 WebGL 上传字节数组。
     const native = (typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement)
       || (typeof OffscreenCanvas !== 'undefined' && canvas instanceof OffscreenCanvas)
-    const image = (native || !context.getImageData) && Object.isExtensible(canvas) && !('version' in canvas)
+    // 仅有 advance 时，画布是可清空的栅格化工作区，已排好的图集像素独立保存。
+    const direct = !context.getImageData || (native && hasInkBounds(context.measureText('M')))
+    const image = direct && Object.isExtensible(canvas) && !('version' in canvas)
       ? Object.assign(canvas, { version: 0 })
       : { width: size, height: size, version: 0, pixels: new Uint8Array(size * size * 4) }
     const page: Page = { frame, image, context, x: 0, y: 0, bottom: 0 }
@@ -215,6 +253,22 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, idl
     stats.pages++
     stats.pixels += size * size
     return page
+  }
+
+  function paint(context: CanvasRenderingContext2D, text: string, color: string, x: number, y: number, left: number, top: number, width: number, height: number) {
+    context.save()
+    try {
+      // 限定写入范围，宿主度量误差也不能污染相邻字形。相邻格之间另留一像素给线性采样。
+      context.beginPath()
+      context.rect(x, y, width, height)
+      context.clip()
+      context.scale(pixelRatio, pixelRatio)
+      context.fillStyle = color
+      context.fillText(text, (x - left) / pixelRatio, (y - top) / pixelRatio)
+    }
+    finally {
+      context.restore()
+    }
   }
 
   function rasterize(text: string, font: string, color: string, baseline: CanvasTextBaseline): Glyph | number {
@@ -227,17 +281,38 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, idl
       return metrics.width
     }
     // 微信部分版本只返回 advance，按基线预留字体上下伸出范围，仍由宿主定位笔画。
-    const measured = metrics.actualBoundingBoxRight + metrics.actualBoundingBoxLeft > 0 && metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent > 0
+    const measured = hasInkBounds(metrics)
     const em = measured ? 0 : Number.parseFloat(/[\d.]+px/u.exec(font)?.[0] ?? '16')
     const above = baseline === 'top' || baseline === 'hanging' ? 0.5 : baseline === 'middle' ? 1 : 1.5
-    const left = -Math.ceil((measured ? metrics.actualBoundingBoxLeft : em / 2) * pixelRatio) - 1
-    const top = -Math.ceil((measured ? metrics.actualBoundingBoxAscent : em * above) * pixelRatio) - 1
+    let left = -Math.ceil((measured ? metrics.actualBoundingBoxLeft : em / 2) * pixelRatio) - 1
+    let top = -Math.ceil((measured ? metrics.actualBoundingBoxAscent : em * above) * pixelRatio) - 1
     const right = Math.ceil((measured ? metrics.actualBoundingBoxRight : metrics.width + em / 2) * pixelRatio) + 1
     const bottom = Math.ceil((measured ? metrics.actualBoundingBoxDescent : em * (2 - above)) * pixelRatio) + 1
-    const width = right - left
-    const height = bottom - top
+    let width = right - left
+    let height = bottom - top
     if (width > size || height > size) {
       throw new RangeError('Glyph exceeds atlas page size')
+    }
+    const sourceWidth = width
+    let sourceX = 0
+    let sourceY = 0
+    let tile: ImageData | undefined
+    if (!measured && 'pixels' in page.image) {
+      // 仅在字形未命中时读取一次。保守尺寸只用于试画，不能让透明留白占满整页。
+      measure.clearRect(0, 0, width, height)
+      paint(measure, text, color, 0, 0, left, top, width, height)
+      tile = measure.getImageData(0, 0, width, height)
+      measure.clearRect(0, 0, width, height)
+      const ink = cropInk(tile.data, width, height)
+      if (!ink) {
+        return metrics.width
+      }
+      sourceX = ink.x
+      sourceY = ink.y
+      width = ink.width
+      height = ink.height
+      left += sourceX
+      top += sourceY
     }
     // 大字换页后，较小的字形仍可填入旧页的行尾和页底。
     let x = 0
@@ -260,24 +335,16 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, idl
       page.context.textBaseline = baseline
     }
     const { context, image } = page
-    context.save()
-    try {
-      // 限定写入范围，宿主度量误差也不能污染相邻字形。相邻格之间另留一像素给线性采样。
-      context.beginPath()
-      context.rect(x, y, width, height)
-      context.clip()
-      context.scale(pixelRatio, pixelRatio)
-      context.fillStyle = color
-      context.fillText(text, (x - left) / pixelRatio, (y - top) / pixelRatio)
-    }
-    finally {
-      context.restore()
+    if (!tile) {
+      paint(context, text, color, x, y, left, top, width, height)
     }
     if ('pixels' in image) {
-      const { data } = context.getImageData(x, y, width, height)
-      const stride = width * 4
+      const { data } = tile ?? context.getImageData(x, y, width, height)
+      const stride = tile ? sourceWidth : width
+      let offset = (sourceY * stride + sourceX) * 4
       for (let row = 0; row < height; row++) {
-        image.pixels.set(data.subarray(row * stride, (row + 1) * stride), ((y + row) * size + x) * 4)
+        image.pixels.set(data.subarray(offset, offset + width * 4), ((y + row) * size + x) * 4)
+        offset += stride * 4
       }
     }
     page.x = x + width + 1
@@ -290,8 +357,8 @@ export function createGlyphAtlas2D({ createCanvas, size = 512, maxPages = 4, idl
       advance: metrics.width,
       left: left / pixelRatio,
       top: top / pixelRatio,
-      right: right / pixelRatio,
-      bottom: bottom / pixelRatio,
+      right: (left + width) / pixelRatio,
+      bottom: (top + height) / pixelRatio,
       u0: x / size,
       v0: y / size,
       u1: (x + width) / size,

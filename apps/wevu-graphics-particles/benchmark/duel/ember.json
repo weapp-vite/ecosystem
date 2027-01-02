@@ -1,0 +1,361 @@
+{
+  "kind": "wevu-combat",
+  "version": 1,
+  "seed": 31,
+  "fighters": [
+    {
+      "id": "hero",
+      "name": "潮汐剑士",
+      "team": "tide",
+      "stats": {
+        "maxHp": 255,
+        "maxMp": 80,
+        "attack": 30,
+        "defense": 16,
+        "crit": 12,
+        "critPower": 165,
+        "regen": 6
+      },
+      "skills": [
+        "cut",
+        "wave",
+        "surge",
+        "shock",
+        "guard",
+        "brand"
+      ],
+      "equipment": [
+        "saber"
+      ]
+    },
+    {
+      "id": "boss",
+      "name": "熔核守卫",
+      "team": "magma",
+      "stats": {
+        "maxHp": 470,
+        "maxMp": 30,
+        "attack": 28,
+        "defense": 32,
+        "crit": 0,
+        "critPower": 150,
+        "regen": 0
+      },
+      "skills": [
+        "slam",
+        "claw"
+      ],
+      "equipment": []
+    }
+  ],
+  "skills": [
+    {
+      "id": "cut",
+      "name": "潮斩",
+      "cost": 0,
+      "cooldown": 18,
+      "windup": 2,
+      "recovery": 9,
+      "target": "enemy",
+      "hits": [
+        {
+          "at": 2,
+          "effects": [
+            {
+              "kind": "damage",
+              "power": 115,
+              "flat": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wave",
+      "name": "逐浪",
+      "cost": 10,
+      "cooldown": 22,
+      "windup": 2,
+      "recovery": 8,
+      "target": "enemy",
+      "hits": [
+        {
+          "at": 2,
+          "effects": [
+            {
+              "kind": "damage",
+              "power": 65,
+              "flat": 0
+            },
+            {
+              "kind": "aura",
+              "id": "crack"
+            }
+          ]
+        },
+        {
+          "at": 6,
+          "effects": [
+            {
+              "kind": "damage",
+              "power": 80,
+              "flat": 0
+            }
+          ]
+        }
+      ],
+      "combo": {
+        "window": 32,
+        "from": "cut"
+      }
+    },
+    {
+      "id": "surge",
+      "name": "断潮",
+      "cost": 18,
+      "cooldown": 32,
+      "windup": 5,
+      "recovery": 10,
+      "target": "enemy",
+      "hits": [
+        {
+          "at": 5,
+          "effects": [
+            {
+              "kind": "damage",
+              "power": 255,
+              "flat": 6
+            },
+            {
+              "kind": "aura",
+              "id": "burn"
+            }
+          ]
+        }
+      ],
+      "combo": {
+        "window": 30,
+        "from": "wave"
+      }
+    },
+    {
+      "id": "shock",
+      "name": "震退",
+      "cost": 14,
+      "cooldown": 95,
+      "windup": 0,
+      "recovery": 5,
+      "target": "enemy",
+      "hits": [
+        {
+          "at": 0,
+          "effects": [
+            {
+              "kind": "interrupt"
+            },
+            {
+              "kind": "aura",
+              "id": "stun"
+            },
+            {
+              "kind": "damage",
+              "power": 55,
+              "flat": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guard",
+      "name": "潮盾",
+      "cost": 12,
+      "cooldown": 92,
+      "windup": 0,
+      "recovery": 3,
+      "target": "self",
+      "hits": [
+        {
+          "at": 0,
+          "effects": [
+            {
+              "kind": "aura",
+              "id": "shield"
+            },
+            {
+              "kind": "aura",
+              "id": "mend"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "brand",
+      "name": "焰印",
+      "cost": 9,
+      "cooldown": 24,
+      "windup": 1,
+      "recovery": 4,
+      "target": "enemy",
+      "hits": [
+        {
+          "at": 1,
+          "effects": [
+            {
+              "kind": "aura",
+              "id": "burn"
+            },
+            {
+              "kind": "damage",
+              "power": 48,
+              "flat": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "slam",
+      "name": "熔岩重锤",
+      "cost": 0,
+      "cooldown": 65,
+      "windup": 38,
+      "recovery": 10,
+      "target": "enemy",
+      "hits": [
+        {
+          "at": 38,
+          "effects": [
+            {
+              "kind": "damage",
+              "power": 230,
+              "flat": 8
+            },
+            {
+              "kind": "aura",
+              "id": "daze"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "claw",
+      "name": "裂地钳",
+      "cost": 0,
+      "cooldown": 27,
+      "windup": 10,
+      "recovery": 7,
+      "target": "enemy",
+      "hits": [
+        {
+          "at": 10,
+          "effects": [
+            {
+              "kind": "damage",
+              "power": 105,
+              "flat": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "auras": [
+    {
+      "id": "burn",
+      "name": "灼烧",
+      "duration": 70,
+      "maxStacks": 3,
+      "stats": {},
+      "pulse": {
+        "every": 10,
+        "kind": "damage",
+        "amount": 4
+      }
+    },
+    {
+      "id": "shield",
+      "name": "潮盾",
+      "duration": 50,
+      "maxStacks": 1,
+      "stats": {},
+      "shield": 54
+    },
+    {
+      "id": "mend",
+      "name": "回春",
+      "duration": 50,
+      "maxStacks": 1,
+      "stats": {},
+      "pulse": {
+        "every": 10,
+        "kind": "heal",
+        "amount": 6
+      }
+    },
+    {
+      "id": "crack",
+      "name": "破甲",
+      "duration": 90,
+      "maxStacks": 2,
+      "stats": {
+        "defense": -14
+      }
+    },
+    {
+      "id": "stun",
+      "name": "眩晕",
+      "duration": 18,
+      "maxStacks": 1,
+      "stats": {},
+      "stun": true
+    },
+    {
+      "id": "daze",
+      "name": "踉跄",
+      "duration": 9,
+      "maxStacks": 1,
+      "stats": {},
+      "stun": true
+    }
+  ],
+  "gear": [
+    {
+      "id": "saber",
+      "name": "潮刃",
+      "slot": "hand",
+      "stats": {
+        "attack": 8
+      }
+    },
+    {
+      "id": "fang",
+      "name": "烬牙",
+      "slot": "hand",
+      "stats": {
+        "crit": 28,
+        "critPower": 45
+      }
+    },
+    {
+      "id": "mail",
+      "name": "礁甲",
+      "slot": "armor",
+      "stats": {
+        "defense": 26,
+        "maxHp": 35
+      }
+    },
+    {
+      "id": "stone",
+      "name": "海晶",
+      "slot": "charm",
+      "stats": {
+        "maxMp": 20,
+        "regen": 4
+      }
+    }
+  ]
+}
