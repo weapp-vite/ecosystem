@@ -28,7 +28,7 @@ import { createCharacterWorld3D, createRenderer2D, createVehicleWorld3D } from '
 点「试玩」会加载独立副本。在示例中，点木闸开路，点右上角驿站自动寻路，途经星晶会触发收集。试完返回，地图和物件不变。点「项目 → 导出 JSON」，将复制的内容保存为 `level.json`，使用和 `benchmark/world/play.vue` 相同的入口：
 
 ```ts
-import { createPbrRenderer, createGameLevel, createLevelView, createSceneManager } from '@wevu/pixijs'
+import { createGameLevel, createLevelView, createPbrRenderer, createSceneManager } from '@wevu/pixijs'
 import level from './level.json'
 
 const scenes = createSceneManager()
@@ -67,7 +67,8 @@ const list = createVirtualList(ui.content, { x: 0, y: 64, width: 360, height: 36
   create(parent, scroll) {
     let current = 0
     const row = ui.button(parent, { x: 0, y: 0, width: 360, height: 44 }, {
-      scroll, onPress: () => console.log('选择', current),
+      scroll,
+      onPress: () => console.log('选择', current),
     })
     return {
       bind(index, width) {
@@ -99,7 +100,11 @@ import { createNavMesh, createPatrolSystem } from '@wevu/pixijs'
 
 const mesh = createNavMesh(8, 6) // 格心用整数表示，角色可以停在连续坐标
 const guards = createPatrolSystem(mesh, [{
-  id: 'A', team: 'watch', speed: 1, chaseSpeed: 2, sight: 3,
+  id: 'A',
+  team: 'watch',
+  speed: 1,
+  chaseSpeed: 2,
+  sight: 3,
   waypoints: [{ x: 1, y: 1 }, { x: 6, y: 1 }],
 }])
 const player = { id: 'hero', team: 'courier', position: { x: 2, y: 3 }, active: true }
@@ -307,7 +312,7 @@ batch.render(actors, 384, 288)
 `dragonBonesBlendSpace2D` 可播放普通、一维混合和 **wevu 扩展** `blendType: '2d'`（或 `2`）。二维片段用 40 号进度轨的 `x`、`y` 定位，用 41 号轨调整权重，42 号轨控制嵌套片段的双轴参数。平面按三角形重心插值，超出凸包投影到最近边；共线片段沿线插值，重复位置会报错。二维权重规则是本库扩展，不是官方编辑器兼容性承诺。
 
 ```ts
-import { dragonBonesBlendSpace2D, dragonBonesSurface2D, createDragonBones2D } from '@wevu/pixijs'
+import { createDragonBones2D, dragonBonesBlendSpace2D, dragonBonesSurface2D } from '@wevu/pixijs'
 
 const axes: [number, number] = [0, 0]
 const rig = createDragonBones2D(data, regions, {
@@ -421,8 +426,8 @@ wevu-assets atlas icons.json sun.png moon.png --padding 1
 `@wevu/pixijs/codecs` 负责格式读写，不带第三方解码器。微信端在需要解码的页面引入 `@wevu/pixijs/decoders` 和用到的 WASM 文件，建议放在资源分包。代码只读取调用者提供的数据和包内 WASM，不会自动下载外部 URI。示例中 `model` 为已读取的 glTF 对象或 GLB ArrayBuffer：
 
 ```ts
+import { loadBasisTranscoder, loadDracoDecoder, readDracoGltfMesh, readGltfKtx2 } from '@wevu/pixijs'
 import basis from '@wevu/pixijs/basis.wasm?init'
-import { readDracoGltfMesh, readGltfKtx2, loadBasisTranscoder, loadDracoDecoder } from '@wevu/pixijs'
 import draco from '@wevu/pixijs/draco.wasm?init'
 
 const decoder = await loadDracoDecoder(draco)
@@ -440,7 +445,7 @@ const image = readGltfKtx2(model, { texture: 0, level: 0, basis: await loadBasis
 `withMeshoptGltf` 和 `withDracoGltf` 返回供 `loadGltfScene`、`loadGltfAnimation`、`loadGltfCrowd`、`createGltfCharacter3D` 等加载器使用的模型来源。无需先另存未压缩模型。`withSparseGltf` 可以包在两者的内层或外层。外部缓冲仍由最终加载器的 `resolveBuffer` 提供，纹理与材质仍由各加载器按其支持范围处理。
 
 ```ts
-import { withMeshoptGltf, loadMeshoptDecoder, loadGltfAnimation } from '@wevu/pixijs'
+import { loadGltfAnimation, loadMeshoptDecoder, withMeshoptGltf } from '@wevu/pixijs'
 import initMeshopt from '@wevu/pixijs/meshopt.wasm?init'
 
 const decoder = await loadMeshoptDecoder(initMeshopt)
@@ -850,7 +855,7 @@ const stop = startXiaohongshuGame(createGame)
 在模板中声明 `<canvas id="scene-2d" type="2d" />`，用 CSS 设置展开时的宽高。只有目标宿主支持 WebGL 时才声明 `<canvas id="scene-3d" type="webgl" />` 并注册下方 3D 场景。在同步 setup 中注册：
 
 ```ts
-import { useGraphicsPage, createRenderer2D, createScene3D } from '@wevu/pixijs'
+import { createRenderer2D, createScene3D, useGraphicsPage } from '@wevu/pixijs'
 
 const graphics = useGraphicsPage()
 graphics.mount('#scene-2d', createRenderer2D, ({ stage }) => {
@@ -1729,21 +1734,27 @@ import { createVehicleWorld3D } from '@wevu/pixijs'
 const world = createVehicleWorld3D({ step: 1 / 120 })
 world.addMesh({
   positions: [-6, 0, -20, 6, 0, -20, 6, 0, 200, -6, 0, 200],
-  indices: [0, 2, 1, 0, 3, 2], friction: 1,
+  indices: [0, 2, 1, 0, 3, 2],
+  friction: 1,
 })
 const chassis = world.addHull({
   points: Array.from({ length: 8 }, (_, i) => [i & 1 ? 0.82 : -0.82, i & 2 ? 0.22 : -0.22, i & 4 ? 1.7 : -1.7] as const),
-  mass: 1100, position: [0, 0.73, 0],
+  mass: 1100,
+  position: [0, 0.73, 0],
 })
 const car = world.addVehicle(chassis, {
   wheels: [
-    { mount: [-0.89, 0, 1.17], steer: 1 }, { mount: [0.89, 0, 1.17], steer: 1 },
-    { mount: [-0.89, 0, -1.17], handbrake: true }, { mount: [0.89, 0, -1.17], handbrake: true },
+    { mount: [-0.89, 0, 1.17], steer: 1 },
+    { mount: [0.89, 0, 1.17], steer: 1 },
+    { mount: [-0.89, 0, -1.17], handbrake: true },
+    { mount: [0.89, 0, -1.17], handbrake: true },
   ],
 })
 car.setInput({ throttle: 0.75, steering: 0.2 })
 world.advance(1 / 60)
-for (const wheel of car.wheels) console.log(wheel.center, wheel.grounded, wheel.normalForce)
+for (const wheel of car.wheels) {
+  console.log(wheel.center, wheel.grounded, wheel.normalForce)
+}
 ```
 
 - **坐标与驱动**：米、秒、千克，车头朝局部 +Z，+X 为右侧，+Y 为上方。`mount` 是相对底盘质心的安装点。可自行配置轮数，`powered: false` 为从动轮；`steer` 为转向比例，负值可用于反向转向。`engineTorque` 和 `brakeTorque` 按每个车轮计算，`maxSpeed` 控制驱动衰减，不硬截断车速。
@@ -1760,18 +1771,30 @@ import { createAdvancedWorld3D } from '@wevu/pixijs'
 
 const world = createAdvancedWorld3D({ step: 1 / 120, gravity: [0, 0, 0] })
 const wall = world.addMesh({
-  positions: [0, -4, -4, 0, 4, -4, 0, 0, 5], indices: [0, 1, 2], restitution: 0.8,
+  positions: [0, -4, -4, 0, 4, -4, 0, 0, 5],
+  indices: [0, 1, 2],
+  restitution: 0.8,
 })
 const dart = world.addHull({
   points: [[0.2, 0, 0], [-0.1, 0.1, 0.1], [-0.1, -0.1, 0.1], [-0.1, 0, -0.2]],
-  position: [-2, 0, 0], velocity: [480, 0, 0], continuous: true, restitution: 0.8,
+  position: [-2, 0, 0],
+  velocity: [480, 0, 0],
+  continuous: true,
+  restitution: 0.8,
 })
 const cable = world.addJoint(wall, dart, {
-  type: 'rope', length: 2, breakImpulse: 3, collideConnected: true,
+  type: 'rope',
+  length: 2,
+  breakImpulse: 3,
+  collideConnected: true,
 })
 world.step()
-for (const hit of world.impacts) console.log(hit.tick, hit.fraction, hit.point, hit.normal)
-for (const e of world.jointBreaks) console.log(e.joint === cable, e.impulse, e.angularImpulse)
+for (const hit of world.impacts) {
+  console.log(hit.tick, hit.fraction, hit.point, hit.normal)
+}
+for (const e of world.jointBreaks) {
+  console.log(e.joint === cable, e.impulse, e.angularImpulse)
+}
 world.reset()
 ```
 
@@ -1789,16 +1812,24 @@ import { createExtendedWorld3D } from '@wevu/pixijs'
 const world = createExtendedWorld3D({ gravity: [0, -9.81, 0], fragmentLifetime: 3 })
 const core = world.addHull({
   points: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
-  position: [0, 3, 0], angularVelocity: [0, 1, 0.2], mass: 2,
-  restitution: 0.45, breakImpulse: 3, separationSpeed: 2,
+  position: [0, 3, 0],
+  angularVelocity: [0, 1, 0.2],
+  mass: 2,
+  restitution: 0.45,
+  breakImpulse: 3,
+  separationSpeed: 2,
 })
 world.addMesh({
   positions: [-4, 0, -3, 4, 0, -3, 4, 0, 3, -4, 0, 3],
-  indices: [0, 2, 1, 0, 3, 2], angularVelocity: [0, 0.5, 0], restitution: 0.4,
+  indices: [0, 2, 1, 0, 3, 2],
+  angularVelocity: [0, 0.5, 0],
+  restitution: 0.4,
 })
 world.impulse(core, [0, 0, 1], [0.3, 3, 0])
 world.advance(1 / 60)
-for (const body of world.bodies()) drawTriangles(body.vertices, body.indices)
+for (const body of world.bodies()) {
+  drawTriangles(body.vertices, body.indices)
+}
 ```
 
 - **凸包**：传入局部点云，构造均匀实体，按质心计算完整惯性张量。`position` 指世界质心，不给时保留点云质心。`rotation` 使用 XYZ 欧拉角（弧度），`axes` 是当前局部到世界的三个基向量。速度、角速度、施力点均使用世界坐标。`mass: 0` 的凸包固定。
@@ -1817,13 +1848,18 @@ import { createExtendedWorld } from '@wevu/pixijs'
 const world = createExtendedWorld({ step: 1 / 120, gravity: [0, 510, 0], fragmentLifetime: 4 })
 const crystal = world.addPolygon({
   vertices: [[132, 60], [180, 22], [228, 60], [180, 98]],
-  mass: 4, restitution: 0.4, breakImpulse: 95, separationSpeed: 150,
+  mass: 4,
+  restitution: 0.4,
+  breakImpulse: 95,
+  separationSpeed: 150,
 })
 world.addPolygon({ vertices: [[0, 210], [360, 210], [360, 224], [0, 224]], mass: 0 })
 const water = world.addFluid({ positions: [[60, 120, 0], [68, 120, 0]], radius: 4, smoothingRadius: 16 })
 water.impulse([50, 0, 0])
 world.advance(1 / 60)
-for (const body of world.polygons()) draw(body.vertices, world.isFragment(body))
+for (const body of world.polygons()) {
+  draw(body.vertices, world.isFragment(body))
+}
 // 也可以主动调用 world.shatter(crystal, [172, 65])，无需等待撞击。
 ```
 
@@ -1836,7 +1872,7 @@ for (const body of world.polygons()) draw(body.vertices, world.isFragment(body))
 在 `apps/wevu-graphics-particles` 运行 `pnpm build:devtools`，用微信开发者工具导入 `dist/benchmark`，或在完整工作台点击「星港弹珠 · 调试台」。三次发射分别点亮三个环。点球台或场景树选择刚体，在「属性」中微调、输入数值或撤销；在「碰撞」中给弹珠设置断点，直射后会停在与太阳环接触的物理步。可继续、单步或在性能面板复制帧记录。
 
 ```ts
-import { createContactMonitor, createDebugClock, createSceneInspector, inspectRigidBody, createRigidWorld2D } from '@wevu/pixijs'
+import { createContactMonitor, createDebugClock, createRigidWorld2D, createSceneInspector, inspectRigidBody } from '@wevu/pixijs'
 
 const contacts = createContactMonitor({ onBreak: () => clock.pause() })
 const world = createRigidWorld2D({ onContact: contacts.onContact })
@@ -1853,7 +1889,10 @@ inspector.select('ball')
 inspector.set('vy', -240)
 let step = 0
 const clock = createDebugClock({
-  update(dt) { contacts.beginStep(++step); world.advance(dt) },
+  update(dt) {
+    contacts.beginStep(++step)
+    world.advance(dt)
+  },
   draw: renderScene,
 })
 clock.play()
@@ -1873,7 +1912,8 @@ clock.play()
 import { createResourceManager, createResourceSource } from '@wevu/pixijs'
 
 const manager = createResourceManager({
-  namespace: 'mail', maxBytes: 2 * 1024 * 1024,
+  namespace: 'mail',
+  maxBytes: 2 * 1024 * 1024,
   storage: {
     get: key => wx.getStorageSync(key),
     set: (key, value) => wx.setStorageSync(key, value),
@@ -1885,7 +1925,9 @@ const manager = createResourceManager({
   },
 })
 const source = createResourceSource({ origin, channel: 'beacon', request: wx.request.bind(wx) })
-if (manager.restore()) draw(manager.current)
+if (manager.restore()) {
+  draw(manager.current)
+}
 await manager.preload(source, ['sky']) // 预载不切换，按内容摘要复用
 const result = await manager.update(source)
 draw(manager.current)
@@ -1903,9 +1945,7 @@ draw(manager.current)
 import { connectSaveCloud, createSaveSlots } from '@wevu/pixijs'
 
 // storage 提供同步 get/set/remove；在共享设备上按本机用户划分 namespace。
-const slots = createSaveSlots({ storage, namespace: 'player1', slots: ['main', 'backup'], version: 2,
-  migrate: (from, text) => upgradeGame(from, text),
-  validate: text => validateGame(text), // 非法数据抛异常，不修改游戏现场
+const slots = createSaveSlots({ storage, namespace: 'player1', slots: ['main', 'backup'], version: 2, migrate: (from, text) => upgradeGame(from, text), validate: text => validateGame(text), // 非法数据抛异常，不修改游戏现场
 })
 slots.save('main', serializeGame())
 const cloud = await connectSaveCloud({ endpoint, token, request: wx.request.bind(wx) })
@@ -1982,7 +2022,9 @@ player.report('wick', 1, 'wick0')
 const slot = player.save()
 player.restore(slot)
 player.report('wick', 1, 'wick1')
-if (player.available('ignite')) player.choose('shore', 'ignite')
+if (player.available('ignite')) {
+  player.choose('shore', 'ignite')
+}
 ```
 
 - **任务**：所有前置任务领奖后才可接取。`report(event, count, receipt)` 推进所有活跃且匹配的目标，实际推进后消耗可选的唯一事件 ID。接取与交付由对话选项驱动；同一任务每局只能领取一次奖励。任务也可单独使用 `createQuestLog`。条件为标记值、任务状态或物品下限，须全部成立。剧情资源只描述数据，不执行脚本。
@@ -2005,7 +2047,7 @@ import { createBrain, createBrainEditor, createPerception } from '@wevu/pixijs'
 const editor = createBrainEditor(json, p => createBrain(p, bindings).dispose())
 const agent = createBrain(editor.project, bindings)
 const vision = createPerception(editor.project.perception)
-context.contact = vision.observe(self, heading, enemies, 0.05, mesh.lineClear)
+context.contact = vision.observe(guard, heading, enemies, 0.05, mesh.lineClear)
 agent.tick(context, 0.05)
 // 场景离开时调用 agent.dispose()，触发运行中动作的 abort。
 ```
@@ -2397,8 +2439,8 @@ const crowd = await loadGltfCrowd(renderer, model, 512, { boneTexture })
 #### 可选 WASM 批量动画
 
 ```ts
-import init from '@wevu/pixijs/animation.wasm?init'
 import { boneTexture, loadGltfCrowd, wasmAnimation } from '@wevu/pixijs'
+import init from '@wevu/pixijs/animation.wasm?init'
 
 const crowd = await loadGltfCrowd(renderer, model, 1024, {
   animation: wasmAnimation(() => init({})),

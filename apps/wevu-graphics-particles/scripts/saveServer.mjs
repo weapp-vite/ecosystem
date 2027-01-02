@@ -81,7 +81,9 @@ async function readChange(request) {
 function reply(response, status, body) {
   response.statusCode = status
   if (body === undefined) {
-    response.setHeader('Connection', 'close')
+    // 可能在上传中途拒绝请求。丢弃剩余字节，不提前断开连接让客户端收到 EPIPE 而非 413。
+    response.req.resume()
+    response.setHeader('Content-Length', 0)
     response.end()
     return
   }
